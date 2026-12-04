@@ -108,11 +108,13 @@ function inspectProjection(index,charge,verified){
     while(changed){
       changed=false;
       const unknown=new Set(related(index.order.filter(e=>blocked.has(e.eventId)).flatMap(e=>e.effects.map(x=>x.entityId))));
+      const tainted=new Set(blocked);
       for(const e of index.order){
         charge();
+        const observesBlocked=e.parentEventIds.some(id=>tainted.has(id));
+        if(observesBlocked)tainted.add(e.eventId);
         if(blocked.has(e.eventId))continue;
-        if(e.parentEventIds.some(id=>blocked.has(id))&&
-          (!verified.has(e.eventId)||e.effects.some(x=>unknown.has(x.entityId)))){
+        if(observesBlocked&&(!verified.has(e.eventId)||e.effects.some(x=>unknown.has(x.entityId)))){
           blocked.add(e.eventId);changed=true;
         }
       }

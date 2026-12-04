@@ -55,6 +55,7 @@ export function projectSelection(index,resolution){
       'UNSUPPORTED_RESOLUTION_CONTINUATION','Gelijktijdige of late wijzigingen na resolutie vereisen aanvullende conflictbehandeling.');
     requireThat(!event.effects.some(e=>e.action==='create'&&reserved.has(e.entityId)),
       'ENTITY_ID_COLLISION','Identiteit uit onderdrukt commando blijft gereserveerd.');
+    requireThat(event.independent!==true,'INVALID_INDEPENDENT_CONTEXT','Onafhankelijke wijziging vereist een geobserveerd conflict.');
     state=applyEffects(state,event.effects);previous=event.eventId;
   }
   return {status:'known',state,frontier:index.frontier,resolved:[{eventId:resolution.eventId,eventIds:[...resolution.resolves],selectedEventIds:[...resolution.selectedEventIds]}]};

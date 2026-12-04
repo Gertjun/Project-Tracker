@@ -56,3 +56,23 @@ test('later concurrent conflict can invalidate formerly safe projection, never e
  assert.equal(validateCandidate(merged.data),false);
  assert.deepEqual(unionCandidate(late,safe),merged);
 });
+
+test('late relationship propagates uncertainty through independent intermediate events',()=>{
+ const category=id(230);
+ const root=add(base,7,D,[{entityType:'category',entityId:category,action:'create',values:{name:'Synthetic category',archived:false}},patch(p,{categoryId:category}),patch(r,{categoryId:category})]);
+ const safeQ=independent(draft,4,C,[patch(q,{title:'Safe Q'})]).data;
+ const safeR=independent(safeQ,5,C,[patch(r,{title:'Safe R'})]).data;
+ const merged=unionCandidate(safeR,root);
+ assert.equal(merged.projection.safeState.has(q),true);
+ assert.equal(merged.projection.safeState.has(r),false);
+ assert.ok(merged.projection.blockedEventIds.includes(id(5)));
+ assert.ok(!merged.projection.blockedEventIds.includes(id(4)));
+ assert.equal(merged.data.events.length,6);
+});
+test('forged independent marker after resolved history is rejected',()=>{
+ const resolved=select(draft).data;
+ const continued=add(resolved,21,D,[patch(q,{title:'Ordinary continuation'})]);
+ const bad=structuredClone(continued);bad.events.at(-1).independent=true;
+ code(()=>assertDraft(bad),'INVALID_INDEPENDENT_CONTEXT');
+ assert.equal(validateCandidate(bad),false);
+});
