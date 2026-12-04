@@ -3,19 +3,29 @@ import {exact,uuid,timestamp,sortedUniqueIds,PROJECTION_VERSION,LIMITS,canonical
 import {indexEvents} from './causality.js';
 import {projectHistory} from './resolution.js';
 function snapshot(state){return [...state.values()].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).map(canonical);}
-export function createCheckpoint(events,{id,actorId,observedAt,frontier=indexEvents(events).frontier}){
+function checkpointMetadata({id,actorId,observedAt,frontier}){
   requireThat(uuid(id)&&uuid(actorId)&&timestamp(observedAt)&&sortedUniqueIds(frontier),'INVALID_CHECKPOINT','Ongeldig observatiepunt.');
-  const observed=indexEvents(events).closure(frontier),projection=projectHistory(observed);
-  requireThat(projection.status==='known','UNKNOWN_CHECKPOINT','Geen betrouwbare projectie op deze frontier.');
-  // A non-maximal, redundant frontier is not a canonical checkpoint.
-  requireThat(equal(projection.frontier,frontier),'INVALID_FRONTIER','Checkpointfrontier is niet maximaal.');
-  return {id,actorId,observedAt,frontier:[...frontier],projectionVersion:PROJECTION_VERSION,snapshot:snapshot(projection.state)};
+  return {id,actorId,observedAt,frontier:[...frontier],projectionVersion:PROJECTION_VERSION};
 }
-export function assertCheckpoint(events,checkpoint){
+function verifiedSnapshot(index,frontier){
+  const projection=projectHistory(index.closure(frontier));
+  requireThat(projection.status==='known','UNKNOWN_CHECKPOINT','Geen betrouwbare projectie op deze frontier.');
+  requireThat(equal(projection.frontier,frontier),'INVALID_FRONTIER','Checkpointfrontier is niet maximaal.');
+  return snapshot(projection.state);
+}
+export function createCheckpoint(events,{id,actorId,observedAt,frontier}){
+  const index=indexEvents(events),meta=checkpointMetadata({id,actorId,observedAt,frontier:frontier===undefined?index.frontier:frontier});
+  return {...meta,snapshot:verifiedSnapshot(index,meta.frontier)};
+}
+function assertCheckpointUsing(checkpoint,getSnapshot){
   requireThat(exact(checkpoint,['id','actorId','observedAt','frontier','projectionVersion','snapshot'])&&checkpoint.projectionVersion===PROJECTION_VERSION&&Array.isArray(checkpoint.snapshot),
     'INVALID_CHECKPOINT','Onbekend checkpointcontract.');
-  const expected=createCheckpoint(events,checkpoint);
+  const meta=checkpointMetadata(checkpoint);
+  const expected={...meta,snapshot:getSnapshot(meta.frontier)};
   requireThat(equal(expected,checkpoint),'CHECKPOINT_MISMATCH','Checkpoint wijkt af van causale replay.');
+}
+export function assertCheckpoint(events,checkpoint){
+  assertCheckpointUsing(checkpoint,frontier=>verifiedSnapshot(indexEvents(events),frontier));
 }
 export function observationAt(events,checkpoints,observedAt){
   const matches=checkpoints.filter(c=>c.observedAt===observedAt);
@@ -33,13 +43,21 @@ export const MAX_CHECKPOINT_REPLAY_EVENTS=2_000_000;
 export function assertCheckpoints(events,checkpoints){
   requireThat(Array.isArray(checkpoints)&&checkpoints.length<=LIMITS.checkpoints,'CHECKPOINT_LIMIT','Te veel observatiepunten.');
   const index=indexEvents(events),seen=new Set();let work=0;
+  // Retain at most one independently reconstructed snapshot, scoped to this
+  // invocation. Adjacent identical frontiers share replay, never trust input.
+  let previousKey=null,previousSnapshot;
+  const getSnapshot=frontier=>{
+    const key=JSON.stringify(frontier);
+    if(key!==previousKey){previousSnapshot=verifiedSnapshot(index,frontier);previousKey=key;}
+    return previousSnapshot;
+  };
   for(const cp of checkpoints){
     requireThat(cp&&uuid(cp.id)&&!seen.has(cp.id)&&!index.byId.has(cp.id),'CHECKPOINT_ID_COLLISION','Dubbele of ongeldige checkpointidentiteit.');
     seen.add(cp.id);
     // Charge a full scan for closure even for a sparse frontier.
     work+=Math.max(1,events.length);
     requireThat(work<=MAX_CHECKPOINT_REPLAY_EVENTS,'CHECKPOINT_REPLAY_LIMIT','Observatiecontrole overschrijdt de veilige werklimiet.');
-    assertCheckpoint(events,cp);
+    assertCheckpointUsing(cp,getSnapshot);
   }
 }
 export function unionCheckpoints(events,a,b){

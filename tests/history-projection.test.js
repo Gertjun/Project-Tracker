@@ -4,7 +4,7 @@ import {emptyDomain} from '../js/data/schema.js';
 import {appendCommand} from '../js/domain/commands.js';
 import {projectUncontested} from '../js/history/projection.js';
 import {unionEvents} from '../js/history/causality.js';
-import {createCheckpoint,assertCheckpoint,observationAt} from '../js/history/checkpoints.js';
+import {createCheckpoint,assertCheckpoint,assertCheckpoints,observationAt} from '../js/history/checkpoints.js';
 const id=n=>'20000000-0000-4000-8000-'+n.toString(16).padStart(12,'0');
 const p=id(200),a=id(201),b=id(202),actorA=id(100),actorB=id(101);
 const create=(entityType,entityId,values)=>({entityType,entityId,action:'create',values});
@@ -67,4 +67,19 @@ test('actor-index search skips observed prefix, not concurrent actor suffix',()=
  assert.equal(result.status,'conflict');assert.deepEqual(result.conflict.eventIds,[id(3),id(4)]);
  const compatible=add(first,5,actorB,[patch('project',p,{description:'Independent'})]);
  assert.equal(projectUncontested(unionEvents(second.events,compatible.events)).status,'known');
+});
+
+test('collection checkpoint verification reuses only the exact independently replayed frontier',()=>{
+ const cp=createCheckpoint(base.events,{id:id(410),actorId:actorA,observedAt:1200});
+ const next=add(base,2,actorA,[patch('project',p,{title:'Later'})]);
+ const later=createCheckpoint(next.events,{id:id(412),actorId:actorA,observedAt:1202});
+ const repeated={...structuredClone(cp),id:id(411),actorId:actorB,observedAt:1201};
+ assertCheckpoints(next.events,[cp,repeated,later,{...structuredClone(cp),id:id(413)}]);
+ const forged=structuredClone(repeated);forged.snapshot.find(r=>r.id===p).fields.title='Forged';
+ assert.throws(()=>assertCheckpoints(next.events,[cp,forged]),e=>e.code==='CHECKPOINT_MISMATCH');
+ assert.throws(()=>assertCheckpoints(next.events,[cp,{...repeated,observedAt:-1}]),e=>e.code==='INVALID_CHECKPOINT');
+ assert.throws(()=>assertCheckpoints(next.events,[cp,{...repeated,frontier:undefined}]),e=>e.code==='INVALID_CHECKPOINT');
+ assert.throws(()=>assertCheckpoints(next.events,[cp,{...repeated,frontier:later.frontier}]),e=>e.code==='CHECKPOINT_MISMATCH');
+ assert.throws(()=>assertCheckpoints(next.events,[cp,{...repeated,id:cp.id}]),e=>e.code==='CHECKPOINT_ID_COLLISION');
+ assert.throws(()=>assertCheckpoints(next.events,[cp,{...repeated,id:id(2)}]),e=>e.code==='CHECKPOINT_ID_COLLISION');
 });
