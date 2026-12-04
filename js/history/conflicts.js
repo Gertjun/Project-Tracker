@@ -164,16 +164,16 @@ export function inspectEpoch(index,anchor,baseState,order,{workLimit=200000}={})
   const segmentIds=new Set(order.map(e=>e.eventId)),reserved=new Set(prefix.flatMap(e=>e.effects.filter(x=>x.action==='create').map(x=>x.entityId)));
   let work=0;
   const charge=(n=1)=>requireThat((work+=n)<=workLimit,'REPLAY_LIMIT','Resolutie-epoch overschrijdt de veilige werklimiet.');
+  const verified=new Set();
   for(const e of order){
     charge(Math.max(1,baseState.size+order.length));
     requireThat(e.type==='command'&&index.happensBefore(anchor,e.eventId)&&e.parentEventIds.every(id=>prefixIds.has(id)||segmentIds.has(id)),
       'UNSUPPORTED_RESOLUTION_CONTINUATION','Nieuwe commando’s moeten op de eerdere resolutie voortbouwen.');
-    requireThat(e.independent!==true,'INVALID_INDEPENDENT_CONTEXT','Onafhankelijke wijziging na resolutie nog niet ondersteund.');
     requireThat(!e.effects.some(x=>x.action==='create'&&reserved.has(x.entityId)),'ENTITY_ID_COLLISION','Historische identiteit blijft gereserveerd.');
     const past=index.closure(e.parentEventIds).filter(x=>segmentIds.has(x.eventId));
-    const prior=inspectProjection(segmentView(index,past,anchor),charge,new Set(),baseState,[...prefix,...past]);
-    requireThat(prior.status==='known','UNSUPPORTED_CONFLICT_DESCENDANT','Commando observeert een nog onopgelost conflict.');
-    applyEffects(prior.state,e.effects);
+    const prior=inspectProjection(segmentView(index,past,anchor),charge,verified,baseState,[...prefix,...past]);
+    if(e.independent===true){assertIndependentEffects(prior,e.effects);verified.add(e.eventId);}
+    else{requireThat(prior.status==='known','UNSUPPORTED_CONFLICT_DESCENDANT','Commando observeert een nog onopgelost conflict.');applyEffects(prior.state,e.effects);}
   }
-  return inspectProjection(segmentView(index,order,anchor),charge,new Set(),baseState,[...prefix,...order]);
+  return inspectProjection(segmentView(index,order,anchor),charge,verified,baseState,[...prefix,...order]);
 }

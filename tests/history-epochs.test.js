@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyDomain} from '../js/data/schema.js';
-import {appendCommand,appendSelection} from '../js/domain/commands.js';
+import {appendCommand,appendSelection,appendIndependentCommand} from '../js/domain/commands.js';
 import {unionCandidate,mergeCandidate,validateCandidate} from '../js/data/candidate.js';
 import {projectHistory} from '../js/history/resolution.js';
 import {appendCheckpoint,observationAt} from '../js/history/checkpoints.js';
@@ -50,4 +50,30 @@ test('new epoch never allows forged independent marker or reuse of suppressed id
  assert.throws(()=>add(chosen,5,A,[create(id(250))]),e=>e.code==='ENTITY_ID_COLLISION');
  const good=add(chosen,5,A,[patch(q,{title:'After'})]),bad=structuredClone(good);
  bad.events.at(-1).independent=true;assert.equal(validateCandidate(bad),false);
+});
+
+test('verified independent writes in a later resolution segment survive the next selection',()=>{
+ const a=add(first,5,A,[patch(q,{title:'Second left'})]),b=add(first,6,B,[patch(q,{title:'Second right'})]);
+ const draft=unionCandidate(a,b).data;
+ const independent=appendIndependentCommand(draft,{eventId:id(7),actorId:D,recordedAt:1007,effects:[patch(p,{description:'Independent after first resolution'})]});
+ assert.equal(independent.projection.safeState.get(p).fields.description,'Independent after first resolution');
+ assert.deepEqual(independent.event.parentEventIds,[id(5),id(6)]);
+ assert.equal(validateCandidate(independent.data),false);
+ const second=choose(independent.data,8,E,[id(6)]);
+ assert.equal(projectHistory(second.events).state.get(p).fields.description,'Independent after first resolution');
+ assert.equal(projectHistory(second.events).state.get(q).fields.title,'Second right');
+ assert.equal(second.events.length,8);
+ assert.equal(validateCandidate(second),true);
+ const bad=structuredClone(independent.data);bad.events.at(-1).effects[0].entityId=q;
+ assert.equal(validateCandidate(bad),false);
+ assert.throws(()=>unionCandidate(bad,a),e=>e.code==='UNSAFE_CONFLICT_WRITE');
+});
+test('late concurrent change to previously safe project in later epoch blocks it, retains event',()=>{
+ const a=add(first,5,A,[patch(q,{title:'Left'})]),b=add(first,6,B,[patch(q,{title:'Right'})]);
+ const draft=unionCandidate(a,b).data;
+ const independent=appendIndependentCommand(draft,{eventId:id(7),actorId:D,recordedAt:1007,effects:[patch(p,{title:'Independent'})]}).data;
+ const late=add(first,9,E,[patch(p,{title:'Late'})]),merged=unionCandidate(independent,late);
+ assert.equal(merged.projection.safeState.has(p),false);assert.equal(merged.projection.safeState.has(q),false);
+ assert.ok(merged.projection.blockedEventIds.includes(id(7)));assert.equal(merged.data.events.length,8);
+ assert.deepEqual(unionCandidate(late,independent),merged);
 });
