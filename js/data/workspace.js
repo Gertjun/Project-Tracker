@@ -4,6 +4,9 @@
 import {validatePayload as validateFoundation} from './foundation.js';
 import {assertDraft,migrateCandidate,unionCandidate} from './candidate.js';
 import {equal,requireThat} from './schema.js';
+// Full inspection is the only supported read boundary for schema-2 clients.
+// A first-conflict projection alone does not establish a safe read subset.
+export function inspectWorkspace(data){return assertDraft(data);}
 export function validateWorkspace(data){
   try{if(validateFoundation(data))return true;assertDraft(data);return true;}catch{return false;}
 }

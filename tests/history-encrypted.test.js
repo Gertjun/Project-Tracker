@@ -7,7 +7,7 @@ import {decryptJSON,encryptJSON} from '../js/core/crypto.js';
 import {emptyDomain} from '../js/data/schema.js';
 import {initialData as foundation,validatePayload as oldValidator,reconcilePayload as oldReconcile,merge as oldMerge,migrate as oldMigrate} from '../js/data/foundation.js';
 import {validateCandidate,migrateCandidate,mergeCandidate,reconcileCandidate,summarizeCandidateRestore} from '../js/data/candidate.js';
-import {validateWorkspace,migrateWorkspace,mergeWorkspace,reconcileWorkspace,summarizeWorkspaceRestore} from '../js/data/workspace.js';
+import {inspectWorkspace,validateWorkspace,migrateWorkspace,mergeWorkspace,reconcileWorkspace,summarizeWorkspaceRestore} from '../js/data/workspace.js';
 import {commitDomainMutation,prepareDomainMutation,commitWorkspaceMutation} from '../js/domain/mutation-boundary.js';
 import {appendCommand} from '../js/domain/commands.js';
 import {appendCheckpoint,observationAt} from '../js/history/checkpoints.js';
@@ -188,7 +188,7 @@ test('isolated encrypted workspace retains conflicts, independent writes, rival 
  assert.equal(sa.snapshot(),before);assert.equal(a.getRevision(),rev);
  await workspaceRequest(a,'independent',4,{effects:[patch(q,{description:'Independent private note'})]});
  await syncA.syncNow(syncOptions);await syncB.syncNow(syncOptions);
- assert.equal(projectHistory(b.getData().events).safeState.get(q).fields.description,'Independent private note');
+ assert.equal(inspectWorkspace(b.getData()).safeState.get(q).fields.description,'Independent private note');
  await workspaceRequest(a,'selection',5,{selectedEventIds:[id(2)]});
  await workspaceRequest(b,'selection',6,{selectedEventIds:[id(3)]});
  await syncA.syncNow(syncOptions);await syncB.syncNow(syncOptions);await syncA.syncNow(syncOptions);
