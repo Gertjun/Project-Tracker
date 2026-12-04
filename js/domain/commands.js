@@ -2,8 +2,7 @@
 // after the complete phase-2 validation/reconciliation contract is ready.
 import {assertDomainEnvelope,EVENT_VERSION,LIMITS,requireThat} from '../data/schema.js';
 import {indexEvents,assertEvent} from '../history/causality.js';
-import {projectHistory} from '../history/resolution.js';
-import {selectionPlan} from '../history/selection.js';
+import {projectHistory,planHistorySelection} from '../history/resolution.js';
 import {inspectConflicts,assertIndependentEffects} from '../history/conflicts.js';
 import {applyEffects} from './state.js';
 import {assertHistoricalRecords} from './historical-records.js';
@@ -21,7 +20,7 @@ export function appendCommand(data,{eventId,actorId,recordedAt,effectiveDate,rea
   if(reason!==undefined)event.reason=reason;
   assertEvent(event);
   const state=applyEffects(projection.state,event.effects);
-  const next=structuredClone(data);next.events.push(event);indexEvents(next.events);assertHistoricalRecords(next.events);projectHistory(next.events);assertCheckpoints(next.events,next.checkpoints);
+  const next=structuredClone(data);next.events.push(event);indexEvents(next.events);assertHistoricalRecords(next.events);requireThat(projectHistory(next.events).status==='known','UNRESOLVED_CONFLICT','Commando levert geen geldige projectie.');assertCheckpoints(next.events,next.checkpoints);
   return {data:next,event:structuredClone(event),state};
 }
 
@@ -45,7 +44,7 @@ export function appendResolution(data,{eventId,actorId,recordedAt,reason,resolve
 
 export function appendSelection(data,{eventId,actorId,recordedAt,reason,selectedEventIds}){
   assertDomainEnvelope(data);
-  const plan=selectionPlan(data.events,selectedEventIds);
+  const plan=planHistorySelection(data.events,selectedEventIds);
   return appendResolution(data,{eventId,actorId,recordedAt,reason,resolves:plan.resolves,effects:plan.effects,selectedEventIds:plan.selectedEventIds});
 }
 

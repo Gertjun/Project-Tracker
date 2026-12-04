@@ -4,8 +4,8 @@ import {equal,requireThat} from '../data/schema.js';
 import {indexEvents} from './causality.js';
 import {projectUncontested} from './projection.js';
 import {applyEffects} from '../domain/state.js';
-import {projectSelection} from './selection.js';
-import {inspectConflicts} from './conflicts.js';
+import {projectSelection,selectionPlan,selectionFromInspection} from './selection.js';
+import {inspectConflicts,inspectEpoch} from './conflicts.js';
 const ids=items=>items.map(x=>x.eventId).sort();
 export function projectHistory(events){
   const index=indexEvents(events), resolutions=index.order.filter(e=>e.type==='resolution');
@@ -14,8 +14,42 @@ export function projectHistory(events){
     const out=inspectConflicts(events);
     return out.status==='conflict'?{...out,conflict:{...out.conflicts[0],reason:out.conflicts[0].reasons[0]}}:out;
   }
-  requireThat(resolutions.length===1,'UNSUPPORTED_RESOLUTION_CHAIN','Meerdere resoluties vereisen nog aanvullende conflictvalidatie.');
-  const resolution=resolutions[0];
+  for(let i=1;i<resolutions.length;i++)requireThat(index.happensBefore(resolutions[i-1].eventId,resolutions[i].eventId),
+    'UNSUPPORTED_RESOLUTION_CHAIN','Gelijktijdige resoluties vereisen expliciete afzonderlijke afhandeling.');
+  const first=resolutions[0],prefix=index.closure([first.eventId]);
+  let result=projectFirstResolution(indexEvents(prefix),first),anchor=first;
+  for(const next of resolutions.slice(1)){
+    requireThat(Object.hasOwn(next,'selectedEventIds'),'UNSUPPORTED_RESOLUTION_CHAIN','Volgende resolutie vereist volledige commandoselectie.');
+    const observed=index.closure(next.parentEventIds);
+    const segment=observed.filter(e=>index.happensBefore(anchor.eventId,e.eventId));
+    assertEpochCoverage(index,anchor,observed,segment);
+    const inspected=inspectEpoch(index,anchor.eventId,result.state,segment);
+    const plan=selectionFromInspection({...index,order:segment,frontier:inspected.frontier},inspected,next.selectedEventIds,result.state);
+    requireThat(equal(plan.resolves,next.resolves)&&equal(plan.effects,next.effects)&&equal(plan.frontier,next.parentEventIds),
+      'INVALID_SELECTION_PLAN','Resolutie wijkt af van geobserveerde epoch.');
+    result={status:'known',state:plan.state,resolved:[...result.resolved,{eventId:next.eventId,eventIds:[...next.resolves],selectedEventIds:[...next.selectedEventIds]}]};
+    anchor=next;
+  }
+  const suffix=index.order.filter(e=>index.happensBefore(anchor.eventId,e.eventId));
+  assertEpochCoverage(index,anchor,index.order,suffix);
+  const out=inspectEpoch(index,anchor.eventId,result.state,suffix);
+  return out.status==='known'?{status:'known',state:out.state,frontier:index.frontier,resolved:result.resolved}:
+    {...out,frontier:index.frontier,conflict:{...out.conflicts[0],reason:out.conflicts[0].reasons[0]},resolved:result.resolved};
+}
+function assertEpochCoverage(index,anchor,all,segment){
+  const allowed=new Set([...index.closure([anchor.eventId]),...segment].map(e=>e.eventId));
+  requireThat(all.every(e=>allowed.has(e.eventId)),'UNSUPPORTED_RESOLUTION_CONTINUATION','Late wijzigingen buiten de geobserveerde resolutiegrens vereisen aanvullende behandeling.');
+}
+export function planHistorySelection(events,selectedEventIds){
+  const index=indexEvents(events),resolutions=index.order.filter(e=>e.type==='resolution');
+  if(!resolutions.length)return selectionPlan(events,selectedEventIds);
+  const result=projectHistory(events);
+  requireThat(result.status==='conflict','INVALID_RESOLUTION_TARGET','Geen commandoconflict.');
+  const anchor=resolutions.at(-1),prefix=index.closure([anchor.eventId]),base=projectHistory(prefix);
+  const order=index.order.filter(e=>index.happensBefore(anchor.eventId,e.eventId));
+  return selectionFromInspection({...index,order,frontier:result.frontier},result,selectedEventIds,base.state);
+}
+function projectFirstResolution(index,resolution){
   if(Object.hasOwn(resolution,'selectedEventIds'))return projectSelection(index,resolution);
   const observed=index.closure(resolution.parentEventIds);
   const candidates=resolution.resolves.map(id=>index.byId.get(id));

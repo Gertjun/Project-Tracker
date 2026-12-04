@@ -12,6 +12,9 @@ export function selectionPlan(events,selectedEventIds){
   const index=indexEvents(events);
   requireThat(index.order.every(e=>e.type==='command'),'UNSUPPORTED_SELECTION_HISTORY','Selectie na eerdere resoluties nog niet ondersteund.');
   const inspected=inspectConflicts(events);
+  return selectionFromInspection(index,inspected,selectedEventIds);
+}
+export function selectionFromInspection(index,inspected,selectedEventIds,baseState=emptyState()){
   requireThat(inspected.status==='conflict','INVALID_RESOLUTION_TARGET','Geen commandoconflict.');
   const resolves=sorted(inspected.conflicts.flatMap(c=>c.eventIds));
   requireThat(equal(resolves,inspected.blockedEventIds),
@@ -28,7 +31,7 @@ export function selectionPlan(events,selectedEventIds){
   const suppressed=new Set(resolves);
   // The inspection already checked each surviving event on its own observed
   // past. Independent patches can retain parent links to suppressed commands.
-  let base=emptyState();
+  let base=baseState;
   for(const e of index.order)if(!suppressed.has(e.eventId))base=applyEffects(base,e.effects);
   const state=applyEffects(base,effects);
   // A chosen subset cannot leave another conflicting group implicit:

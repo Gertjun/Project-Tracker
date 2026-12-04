@@ -66,7 +66,7 @@ export function inspectConflicts(events,{workLimit=200000}={}){
   assertHistoricalRecords(events);
   return inspectProjection(index,charge,verified);
 }
-function inspectProjection(index,charge,verified){
+function inspectProjection(index,charge,verified,baseState=emptyState(),history=index.order){
   const writes=new Map(),edges=[];
   for(const event of index.order)for(const effect of event.effects){
     const old=writes.get(effect.entityId)||[];
@@ -87,7 +87,7 @@ function inspectProjection(index,charge,verified){
     if(!graph.has(a))graph.set(a,new Set());if(!graph.has(b))graph.set(b,new Set());
     graph.get(a).add(b);graph.get(b).add(a);
   }
-  for(const event of index.order)for(const effect of event.effects){
+  for(const event of history)for(const effect of event.effects){
     const v=effect.values||{};
     for(const key of relationKeys)if(v[key])link(effect.entityId,v[key]);
     for(const key of relationLists)for(const id of v[key]||[])link(effect.entityId,id);
@@ -126,7 +126,7 @@ function inspectProjection(index,charge,verified){
   // concurrent structural changes can still violate combined invariants.
   // In that case withhold the entire concurrent group conservatively.
   while(true){
-    state=emptyState();const applied=[];let failure=null;
+    state=baseState;const applied=[];let failure=null;
     for(const e of index.order){
       charge();
       if(blocked.has(e.eventId))continue;
@@ -149,4 +149,31 @@ function inspectProjection(index,charge,verified){
   assertState(safeState);
   const conflicts=groups.map(g=>({...g,entityIds:sorted(g.eventIds.flatMap(id=>index.byId.get(id).effects.map(x=>x.entityId)))}));
   return {status:'conflict',state:null,frontier:index.frontier,conflicts,blockedEventIds:sorted(blocked),unknownEntityIds,safeState};
+}
+
+// A segment is a derived view of the ORIGINAL index, never a rewritten
+// event stream. Original UUIDs, actor sequences and parents remain intact.
+function segmentView(index,order,anchor){
+  const ids=new Set(order.map(e=>e.eventId)),nonTips=new Set();
+  for(const e of order)for(const id of e.parentEventIds)if(ids.has(id))nonTips.add(id);
+  return {...index,order,frontier:order.length?sorted([...ids].filter(id=>!nonTips.has(id))):[anchor]};
+}
+export function inspectEpoch(index,anchor,baseState,order,{workLimit=200000}={}){
+  requireThat(Number.isSafeInteger(workLimit)&&workLimit>0,'REPLAY_LIMIT','Ongeldige replaylimiet.');
+  const prefix=index.closure([anchor]),prefixIds=new Set(prefix.map(e=>e.eventId));
+  const segmentIds=new Set(order.map(e=>e.eventId)),reserved=new Set(prefix.flatMap(e=>e.effects.filter(x=>x.action==='create').map(x=>x.entityId)));
+  let work=0;
+  const charge=(n=1)=>requireThat((work+=n)<=workLimit,'REPLAY_LIMIT','Resolutie-epoch overschrijdt de veilige werklimiet.');
+  for(const e of order){
+    charge(Math.max(1,baseState.size+order.length));
+    requireThat(e.type==='command'&&index.happensBefore(anchor,e.eventId)&&e.parentEventIds.every(id=>prefixIds.has(id)||segmentIds.has(id)),
+      'UNSUPPORTED_RESOLUTION_CONTINUATION','Nieuwe commando’s moeten op de eerdere resolutie voortbouwen.');
+    requireThat(e.independent!==true,'INVALID_INDEPENDENT_CONTEXT','Onafhankelijke wijziging na resolutie nog niet ondersteund.');
+    requireThat(!e.effects.some(x=>x.action==='create'&&reserved.has(x.entityId)),'ENTITY_ID_COLLISION','Historische identiteit blijft gereserveerd.');
+    const past=index.closure(e.parentEventIds).filter(x=>segmentIds.has(x.eventId));
+    const prior=inspectProjection(segmentView(index,past,anchor),charge,new Set(),baseState,[...prefix,...past]);
+    requireThat(prior.status==='known','UNSUPPORTED_CONFLICT_DESCENDANT','Commando observeert een nog onopgelost conflict.');
+    applyEffects(prior.state,e.effects);
+  }
+  return inspectProjection(segmentView(index,order,anchor),charge,new Set(),baseState,[...prefix,...order]);
 }
