@@ -1,5 +1,2 @@
-# NOTES – PWA-template (historische status)
-
-De actuele stand staat in README.md; besluiten in DECISIONS.md en versiehistorie in CHANGELOG.md.
-
-Bijgewerkt: 25 november 2026. Kandidaat 1.6.0 gebruikt PWA-Core 1.4.0 met formele pin, offline-precache, nieuwe QR-koppeling en CI-validatie. Automatische en fysieke acceptatie zijn nog vereist. Automatische distributie van toekomstige Core-releases blijft afzonderlijk werk.
+# NOTES – Project Tracker
+2026-12-04: initiële template onderzocht; fase 0 uitsluitend documentatie en ontwerpillustraties. Geërfde templateversie 1.6.1 en Core 1.6.0 ongewijzigd. Geen productiegebruik. Zie docs/phase-0/PROGRESS.md. Oude templatehistorie staat in de oorspronkelijke main en CHANGELOG.

@@ -47,3 +47,7 @@ Besluiten die een volgende sessie moet kennen. Oude besluiten pas je niet aan; e
 ### D12 – Template met officiële Core-pin (25 nov 2026)
 - Nieuwe apps erven de ongewijzigde Core v1.4.0-release, het manifest, lockbestand en CI-controles. De setup wijzigt alleen app-eigen bestanden en gebruikt voor nieuwe apps `workspaces/<app-id>/pwa-core-v1/vault.json`. Bestaande apps houden hun eigen pad.
 - PAIR-3 overdraagt volledige toegang zonder PIN of wachtwoord. Alleen gebruiken op eigen apparaten; oudere codes en handmatige koppeling behouden. Geen automatische merge.
+
+
+## Project Tracker – fase 0 (2026-12-04)
+App-specifieke voorstelbesluiten [PT-D01–PT-D12](docs/phase-0/DECISIONS.md) staan ter beoordeling. Geen runtimewijziging, merge of publicatie.
