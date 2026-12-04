@@ -46,7 +46,7 @@ try {
   await page.evaluate(async()=>{ const v=await import('./js/core/vault.js'); if(v.getData().appId!=='project-tracker') throw Error('app identity'); try{await v.setData({schema:1,items:[]});}catch{return;}throw Error('foreign payload accepted');});
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
   const names=await page.evaluate(()=>caches.keys());
-  assert.ok(names.includes('shell:/Project-Tracker/:0.1.1'));
+  assert.ok(names.includes('shell:/Project-Tracker/:0.1.2'));
   await page.locator('#btn-lock').click();
   await page.locator('#screen-lock').waitFor();
   await context.setOffline(true);

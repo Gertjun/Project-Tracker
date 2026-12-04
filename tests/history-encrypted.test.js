@@ -7,6 +7,7 @@ import {decryptJSON,encryptJSON} from '../js/core/crypto.js';
 import {emptyDomain} from '../js/data/schema.js';
 import {initialData as foundation,validatePayload as oldValidator,reconcilePayload as oldReconcile,merge as oldMerge,migrate as oldMigrate} from '../js/data/foundation.js';
 import {validateCandidate,migrateCandidate,mergeCandidate,reconcileCandidate,summarizeCandidateRestore} from '../js/data/candidate.js';
+import {commitDomainMutation,prepareDomainMutation} from '../js/domain/mutation-boundary.js';
 import {appendCommand} from '../js/domain/commands.js';
 import {appendCheckpoint,observationAt} from '../js/history/checkpoints.js';
 import {projectHistory} from '../js/history/resolution.js';
@@ -43,8 +44,7 @@ function mockRemote(){
  };
 }
 const append=async(v,n,effects)=>{
- const next=appendCommand(v.getData(),{eventId:id(n),actorId:v.getDeviceId(),recordedAt:1000+n,effects}).data;
- await v.setData(next);return next;
+ return (await commitDomainMutation(v,{kind:'command',input:{eventId:id(n),actorId:v.getDeviceId(),recordedAt:1000+n,effects}})).data;
 };
 const projection=v=>projectHistory(v.getData().events).state;
 const ids=v=>v.getData().events.map(e=>e.eventId).sort();
@@ -138,18 +138,30 @@ test('foundation upgrade and interrupted domain persistence are retryable, no ne
  }finally{storage.fail(null);await v.dispose();}
 });
 
-test('KNOWN BLOCKER PT-D14: characterize stale unguarded Core setData after sync (synthetic only, NOT safety acceptance)',async()=>fixture('domain-stale-write',async({a,b,remote,syncA,syncB})=>{
- const stale=appendCommand(a.getData(),{eventId:id(3),actorId:a.getDeviceId(),recordedAt:1003,effects:[patch(p,{description:'Prepared local change'})]}).data;
- // Simulate ctx.update obtaining a draft before an awaited mutator returns.
+test('PT-D14 stale guarded update after encrypted sync rejects without writes and preserves remote-only event',async()=>fixture('domain-stale-write',async({a,b,sa,remote,syncA,syncB})=>{
+ const handle=a.beginDataUpdate();
+ const request={kind:'command',input:{eventId:id(3),actorId:a.getDeviceId(),recordedAt:1003,effects:[patch(p,{description:'Prepared local change'})]}};
+ const stale=prepareDomainMutation(handle.data,request).data;
  await append(b,2,[patch(q,{description:'Received while mutator awaits'})]);await syncB.syncNow(opts);await syncA.syncNow(opts);
  assert.deepEqual(ids(a),[id(1),id(2)]);
  assert.equal(validateCandidate(stale),true);
- // Core 1.9.0 has no expected-session/revision CAS on setData.
- await a.setData(stale);
- assert.deepEqual(ids(a),[id(1),id(3)]);
- await syncA.syncNow(opts);
+ const before=sa.snapshot(),rev=a.getRevision(),puts=remote.puts;
+ await assert.rejects(a.commitDataUpdate(handle,stale),e=>e.name==='StaleDataUpdateError');
+ assert.equal(sa.snapshot(),before);assert.equal(a.getRevision(),rev);assert.equal(remote.puts,puts);
+ assert.deepEqual(ids(a),[id(1),id(2)]);
+ assert.equal(projection(a).get(q).fields.description,'Received while mutator awaits');
+ await assert.rejects(a.commitDataUpdate(handle,stale),e=>e.name==='StaleDataUpdateError');
+ await commitDomainMutation(a,request);
+ await syncA.syncNow(opts);await syncB.syncNow(opts);
+ assert.deepEqual(ids(a),[id(1),id(2),id(3)]);assert.deepEqual(ids(b),ids(a));
  const remoteData=await decryptJSON(remote.remote.envelope.payload,a.getDataKey());
- assert.deepEqual(remoteData.events.map(e=>e.eventId).sort(),[id(1),id(3)]);
- // This test deliberately proves a missing safety guard; remove/replace with
- // a rejection regression after a separately accepted central Core solution.
+ assert.deepEqual(remoteData.events.map(e=>e.eventId).sort(),[id(1),id(2),id(3)]);
+ assert.equal(projection(b).get(p).fields.description,'Prepared local change');
+}));
+test('guarded domain adapter rejects foreign actor and malformed request without writes',async()=>fixture('domain-actor',async({a,sa,remote})=>{
+ const before=sa.snapshot(),rev=a.getRevision(),puts=remote.puts;
+ const request={kind:'command',input:{eventId:id(2),actorId:id(999),recordedAt:1002,effects:[patch(p,{title:'Foreign actor'})]}};
+ await assert.rejects(commitDomainMutation(a,request),e=>e.code==='INVALID_MUTATION_ACTOR');
+ await assert.rejects(commitDomainMutation(a,{kind:'replace',input:{actorId:a.getDeviceId()}}),e=>e.code==='INVALID_MUTATION_REQUEST');
+ assert.equal(sa.snapshot(),before);assert.equal(a.getRevision(),rev);assert.equal(remote.puts,puts);assert.deepEqual(ids(a),[id(1)]);
 }));

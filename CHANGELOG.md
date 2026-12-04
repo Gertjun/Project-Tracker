@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.2 — officiële Core v1.11.0 (ontwikkelkandidaat)
+- Opt-in revisiegebonden appmutaties, officiële releasepin en bytegetrouwe Core-distributie. Afzonderlijke schema-2-tests met append-only guarded adapter en negatieve PT-D14-regressie. Schema 1 blijft actief.
+
 ## 0.1.1 — officiële Core v1.9.0 (ontwikkelkandidaat)
 - Officiële releasepin en bytegetrouwe Core-distributie, opt-in herstelpreview voor lege foundation; cacheversie gelijk opgehoogd. Geen schema-2-activering.
 

@@ -68,3 +68,6 @@ Begrensde uitbreiding van bestaande resolution wire: eerste concurrerende resolu
 
 ## M2.6f – private replay en lineaire prefix
 createReplay houdt uitsluitend private state; copy-on-write transition valideert gehele state na elk command en installeert alleen succesvol resultaat. snapshot detacheert alle records; openbare applyEffects blijft detached. Conflictinspectie en epoch-validatie gebruiken eenmaal opgebouwde state zolang elk volgend event de vorige event observeert; bij eerste fork blijft eigen causale branchreconstructie vereist. Werklimieten niet verhoogd; telling voor lineaire prefix volgt uitgevoerde stappen in plaats van niet-uitgevoerde volledige reconstructies. Geen claims voor willekeurige grote vertakte historie, native platform of volledige stressacceptatie.
+
+## M2.6g – officiële D32-grens
+APP.revisionBoundUpdates opt-in op schema 1. Afzonderlijke domeinadapter commitDomainMutation(vault,request) gebruikt beginDataUpdate, lokale device-ID, prepareDomainMutation en commitDataUpdate, finally cancel; geen automatische retry, geen arbitrary replacement. Negative raceproef vervangt PT-D14-characterization op officiële v1.11.0. Legacy raw setData blijft vertrouwde Core-route, niet toegestaan voor gewone toekomstige domeinmutaties. Volledige app schema-2-integratie en performance/conflictinstallatie nog open.

@@ -1,5 +1,5 @@
 // Future APP adapter: no arbitrary replacement payloads or mutation callbacks.
-// Pure preparation only. A revision/session-bound Core commit is still required.
+// Preparation plus explicit guarded Core commit. No active schema-2 wiring.
 import {equal,exact,requireThat} from '../data/schema.js';
 import {assertCandidate} from '../data/candidate.js';
 import {appendCommand} from './commands.js';
@@ -25,4 +25,14 @@ export function prepareDomainMutation(data,request){
     result.data.checkpoints.length===data.checkpoints.length+(request.kind==='checkpoint'?1:0),
     'INVALID_MUTATION_COUNT','Mutatie moet precies één registratie toevoegen.');
   return result;
+}
+
+export async function commitDomainMutation(vault,request){
+  const handle=vault.beginDataUpdate();
+  try{
+    requireThat(request?.input?.actorId===vault.getDeviceId(),'INVALID_MUTATION_ACTOR','Gebruik de actuele lokale actoridentiteit.');
+    const prepared=prepareDomainMutation(handle.data,request);
+    await vault.commitDataUpdate(handle,prepared.data);
+    return prepared;
+  }finally{vault.cancelDataUpdate(handle);}
 }
