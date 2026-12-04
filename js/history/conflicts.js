@@ -8,7 +8,7 @@ import {emptyState,applyEffects,assertState} from '../domain/state.js';
 import {assertHistoricalRecords} from '../domain/historical-records.js';
 const sorted=x=>[...new Set(x)].sort();
 const relationKeys=['projectId','parentId','targetId','predecessorId','successorId','categoryId','ownerId','reviewerLabel','relatedId','decisionId','baselineId','actionId','supersedes','workItemId','correctionOf'];
-const relationLists=['criterionIds','evidenceIds'];
+const relationLists=['criterionIds','evidenceIds','supersedesAll'];
 const incompatible=(a,b)=>{
   if(a.entityType!==b.entityType||a.action!=='patch'||b.action!=='patch')return 'entity-lifecycle';
   return Object.keys(a.values).some(k=>Object.hasOwn(b.values,k)&&!equal(a.values[k],b.values[k]))?'concurrent-field':null;

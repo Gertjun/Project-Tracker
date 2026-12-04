@@ -19,7 +19,8 @@ const revisions=x=>Array.isArray(x)&&x.length<=256&&Array.from(x).every((r,i)=>
 const observation={observedFrontier:sortedUniqueIds,recordedAt:timestamp};
 const attempt={targetId:uuid,criterionIds:x=>sortedUniqueIds(x,256),scopeRevision:uuid,
   criterionRevisionRefs:revisions,evidenceIds:x=>sortedUniqueIds(x,256),evidenceRevisionRefs:revisions,...observation};
-const attemptOptions={reviewerLabel:ref,candidateRef:str,supersedes:ref,reason:text};
+const multiPredecessors=x=>sortedUniqueIds(x,256)&&x.length>=2;
+const attemptOptions={reviewerLabel:ref,candidateRef:str,supersedes:ref,supersedesAll:multiPredecessors,reason:text};
 
 const immutable=new Set(['acceptanceAttempt','testRecord','baseline','timeEntry','costEntry']);
 const spec=(required,optional={})=>({required,optional});
@@ -38,7 +39,7 @@ const fieldSpecs={
   finding:spec({projectId:uuid,title,severity:oneOf('low','medium','high','critical'),status:oneOf('open','doing','verified','closed'),archived:boolean},{targetId:ref,ownerId:ref,description:text,source:text,actionId:ref}),
   acceptanceAttempt:spec({...attempt,result:oneOf('accepted','rejected','notApplicable','reopened')},attemptOptions),
   testRecord:spec({...attempt,result:oneOf('passed','failed','notApplicable')},attemptOptions),
-  baseline:spec({projectId:uuid,title,reason:title,...observation},{supersedes:ref}),
+  baseline:spec({projectId:uuid,title,reason:title,...observation},{supersedes:ref,supersedesAll:multiPredecessors}),
   timeEntry:spec({projectId:uuid,date:dateOnly,minutes:positiveInt},{workItemId:ref,correctionOf:ref}),
   costEntry:spec({projectId:uuid,date:dateOnly,minorUnits:nonnegativeInt,currency:x=>typeof x==='string'&&/^[A-Z]{3}$/.test(x)},{workItemId:ref,correctionOf:ref}),
 };
@@ -68,6 +69,7 @@ export function assertEntity(type,fields) {
     requireThat(fields.status!=='blocked'||!!fields.blockedReason?.trim(),'INVALID_STATUS','Blokkadereden ontbreekt.');
   }
   if(type==='dependency')requireThat(fields.predecessorId!==fields.successorId,'SELF_EDGE','Afhankelijkheid naar zichzelf.');
+  if(['acceptanceAttempt','testRecord','baseline'].includes(type)&&Object.hasOwn(fields,'supersedesAll'))requireThat(fields.supersedes===null&&!!fields.reason?.trim(),'INVALID_SUPERSEDES','Expliciete multi-voorganger vereist motivatie.');
   if(type==='acceptanceAttempt'||type==='testRecord'){
     requireThat(fields.criterionIds.length===fields.criterionRevisionRefs.length&&fields.criterionIds.every((id,i)=>id===fields.criterionRevisionRefs[i].id)&&fields.evidenceIds.length===fields.evidenceRevisionRefs.length&&fields.evidenceIds.every((id,i)=>id===fields.evidenceRevisionRefs[i].id),'INVALID_CRITERION_REVISIONS','Criteria en revisies zijn niet volledig.');
     requireThat(!['notApplicable','reopened'].includes(fields.result)||!!fields.reason?.trim(),'MISSING_REASON','Reden voor niet van toepassing ontbreekt.');

@@ -59,7 +59,7 @@ export function assertState(state){
     if(r.type==='action'&&f.relatedId)sameProject(ref(f.relatedId,['risk','decision','workItem','finding','change','action']),f.projectId);
     if(r.type==='change'&&f.decisionId)sameProject(ref(f.decisionId,['decision']),f.projectId);
     if(r.type==='change'&&f.baselineId)sameProject(ref(f.baselineId,['baseline']),f.projectId);
-    if(r.type==='baseline'&&f.supersedes){requireThat(f.supersedes!==id,'INVALID_SUPERSEDES','Baseline verwijst naar zichzelf.');sameProject(ref(f.supersedes,['baseline']),f.projectId);}
+    if(r.type==='baseline')for(const previousId of f.supersedesAll||(f.supersedes?[f.supersedes]:[])){requireThat(previousId!==id,'INVALID_SUPERSEDES','Baseline verwijst naar zichzelf.');sameProject(ref(previousId,['baseline']),f.projectId);}
     if(r.type==='finding'&&f.actionId)sameProject(ref(f.actionId,['action']),f.projectId);
     if(['acceptanceAttempt','testRecord'].includes(r.type)){
       const t=target(f.targetId),p=projectOf(t);
@@ -67,7 +67,7 @@ export function assertState(state){
       for(const cid of f.criterionIds)ref(cid,['criterion']);
       for(const eid of f.evidenceIds)sameProject(ref(eid,['reference']),p);
       optional(f.reviewerLabel,['personLabel']);
-      if(f.supersedes){const previous=ref(f.supersedes,[r.type]);requireThat(previous.id!==id&&previous.fields.targetId===t.id,'INVALID_SUPERSEDES','Ongeldige voorgaande poging.');}
+      for(const previousId of f.supersedesAll||(f.supersedes?[f.supersedes]:[])){const previous=ref(previousId,[r.type]);requireThat(previous.id!==id&&previous.fields.targetId===t.id,'INVALID_SUPERSEDES','Ongeldige voorgaande poging.');}
     }
     if(['timeEntry','costEntry'].includes(r.type)){
       if(f.workItemId)sameProject(ref(f.workItemId,['workItem']),f.projectId);

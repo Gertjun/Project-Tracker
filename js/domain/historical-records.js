@@ -22,11 +22,22 @@ function checkEvidence(state,targetId,ids){
   }
 }
 function tips(state,type,targetId){
-  const rows=[...state.values()].filter(r=>r.type===type&&r.fields.targetId===targetId);
-  const old=new Set(rows.map(r=>r.fields.supersedes).filter(Boolean));
+  const key=type==='baseline'?'projectId':'targetId';
+  const rows=[...state.values()].filter(r=>r.type===type&&r.fields[key]===targetId);
+  const old=new Set(rows.flatMap(r=>r.fields.supersedesAll||[r.fields.supersedes]).filter(Boolean));
   return sortIds(rows.filter(r=>!old.has(r.id)));
 }
-export function attemptFields(events,{eventId,targetId,recordedAt,result,evidenceIds=[],reviewerLabel=null,candidateRef=null,supersedes=null,reason=''},type='acceptanceAttempt'){
+function predecessorFields(previous,supersedes,supersedesAll,reason,code){
+  if(supersedesAll!==undefined){
+    requireThat(supersedes===null&&previous.length>=2&&equal(supersedesAll,previous.map(r=>r.id))&&typeof reason==='string'&&reason.trim().length>0,
+      'INVALID_SUPERSEDES','Resolutie vereist alle actuele geobserveerde voorgangers en expliciete motivering.');
+    return {supersedes:null,supersedesAll:[...supersedesAll]};
+  }
+  requireThat(previous.length<=1,code,'Gelijktijdige registraties vereisen expliciete afhandeling.');
+  requireThat((previous[0]?.id||null)===supersedes,'INVALID_SUPERSEDES','Verwijs naar de actuele geobserveerde registratie.');
+  return {supersedes};
+}
+export function attemptFields(events,{eventId,targetId,recordedAt,result,evidenceIds=[],reviewerLabel=null,candidateRef=null,supersedes=null,supersedesAll,reason=''},type='acceptanceAttempt'){
   const index=indexEvents(events),frontier=index.frontier,{history,state}=observed(events,frontier);
   const scope=leafScope(state,targetId);
   requireThat(type==='testRecord'||scope.content.acceptanceRequired===true,'NOT_APPLICABLE','Geen formele acceptatiescope.');
@@ -34,12 +45,11 @@ export function attemptFields(events,{eventId,targetId,recordedAt,result,evidenc
   checkEvidence(state,targetId,ev);
   if(reviewerLabel!==null)requireThat(state.get(reviewerLabel)?.type==='personLabel'&&live(state.get(reviewerLabel)),'INVALID_REVIEWER','Onbekend beoordelaarlabel.');
   const previous=tips(state,type,targetId);
-  requireThat(previous.length<=1,'AMBIGUOUS_ATTEMPTS','Gelijktijdige pogingen vereisen expliciete afhandeling.');
-  requireThat((previous[0]?.id||null)===supersedes,'INVALID_SUPERSEDES','Verwijs naar de actuele geobserveerde poging.');
+  const predecessors=predecessorFields(previous,supersedes,supersedesAll,reason,'AMBIGUOUS_ATTEMPTS');
   if(result==='reopened')requireThat(previous.length===1&&previous[0].fields.result==='accepted','INVALID_REOPEN','Alleen een geaccepteerde poging kan worden heropend.');
   if(type==='acceptanceAttempt'&&result==='accepted')requireThat(ev.length>0||reason.trim().length>0,'MISSING_ACCEPTANCE_BASIS','Leg bewijs of expliciete motivering vast.');
   return {targetId,criterionIds,scopeRevision:eventId,criterionRevisionRefs:revisionRefs(history,criterionIds),
-    evidenceIds:ev,evidenceRevisionRefs:revisionRefs(history,ev),observedFrontier:frontier,recordedAt,result,reviewerLabel,candidateRef,supersedes,reason};
+    evidenceIds:ev,evidenceRevisionRefs:revisionRefs(history,ev),observedFrontier:frontier,recordedAt,result,reviewerLabel,candidateRef,...predecessors,reason};
 }
 export function baselineSnapshot(events,projectId,frontier=indexEvents(events).frontier){
   const {state}=observed(events,frontier),project=state.get(projectId);
@@ -55,14 +65,11 @@ export function baselineSnapshot(events,projectId,frontier=indexEvents(events).f
     (itemIds.has(r.fields.predecessorId)||itemIds.has(r.fields.successorId))).map(r=>({id:r.id,...r.fields})));
   return canonical({projectId,frontier:[...frontier],calendar,scopeUnitLabel:project.fields.scopeUnitLabel??null,items,dependencies});
 }
-export function baselineFields(events,{projectId,title,reason,recordedAt,supersedes=null}){
+export function baselineFields(events,{projectId,title,reason,recordedAt,supersedes=null,supersedesAll}){
   const frontier=indexEvents(events).frontier,{state}=observed(events,frontier);
   baselineSnapshot(events,projectId,frontier);
-  const rows=[...state.values()].filter(r=>r.type==='baseline'&&r.fields.projectId===projectId);
-  const old=new Set(rows.map(r=>r.fields.supersedes).filter(Boolean)),heads=rows.filter(r=>!old.has(r.id));
-  requireThat(heads.length<=1,'AMBIGUOUS_BASELINES','Kies expliciet tussen concurrerende baselines.');
-  requireThat((heads[0]?.id||null)===supersedes,'INVALID_SUPERSEDES','Verwijs naar de actuele geobserveerde baseline.');
-  return {projectId,title,reason,recordedAt,observedFrontier:frontier,supersedes};
+  const predecessors=predecessorFields(tips(state,'baseline',projectId),supersedes,supersedesAll,reason,'AMBIGUOUS_BASELINES');
+  return {projectId,title,reason,recordedAt,observedFrontier:frontier,...predecessors};
 }
 const historical=new Set(['acceptanceAttempt','testRecord','baseline']);
 export function assertHistoricalRecords(events){
@@ -111,4 +118,14 @@ export function acceptanceStatus(events,targetId){
   const index=indexEvents(events),refs=revisionRefs(index.order,f.evidenceIds);
   if(!equal(refs,f.evidenceRevisionRefs))return {status:'notAccepted',reason:'EVIDENCE_CHANGED',attemptId:record.id};
   return {status:'accepted',attemptId:record.id,scopeRevision:f.scopeRevision};
+}
+
+export function currentBaselineStatus(events,projectId){
+  assertHistoricalRecords(events);
+  const p=projectHistory(events);
+  if(p.status!=='known')return {status:'unknown',reason:'CONFLICT'};
+  const heads=tips(p.state,'baseline',projectId);
+  if(heads.length===0)return {status:'none'};
+  if(heads.length!==1)return {status:'unknown',reason:'CONCURRENT_BASELINES',baselineIds:heads.map(r=>r.id)};
+  return {status:'known',baselineId:heads[0].id};
 }

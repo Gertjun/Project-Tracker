@@ -1,7 +1,7 @@
 # Project Tracker
 Nederlandstalige offline-first PWA voor persoonlijke, technische en professionele projecten. Gebaseerd op [PWA-Template](https://github.com/Gertjun/PWA-Template) en [PWA-Core](https://github.com/Gertjun/PWA-Core).
 ## Stand 4 december 2026
-Fase 0 formeel geaccepteerd op fed524b32a1abc102ddf8d9b11246f44ddc3cb10; fase 1 formeel geaccepteerd op 5f326a7df7e446832d5fac38d65c2e40b26b32fd (0.1.0 / Core 1.8.0, 17/17 Node en Chromium); fase 2 in uitvoering (M2.1 CI 29/29; M2.2a CI 35/35; M2.2b CI 39/39; M2.3c CI 47/47; M2.4b CI 54/54; M2.5a conflictinspectie). PT-D13 geaccepteerd, centrale [Core PR #79](https://github.com/Gertjun/PWA-Core/pull/79) gemerged; officiële v1.9.0 immutable gepubliceerd; pin 1.9.0, versie 0.1.1, onafhankelijke distributiecontrole geslaagd. Geen productiegebruik of publicatie.
+Fase 0 formeel geaccepteerd op fed524b32a1abc102ddf8d9b11246f44ddc3cb10; fase 1 formeel geaccepteerd op 5f326a7df7e446832d5fac38d65c2e40b26b32fd (0.1.0 / Core 1.8.0, 17/17 Node en Chromium); fase 2 in uitvoering (M2.1 CI 29/29; M2.2a CI 35/35; M2.2b CI 39/39; M2.3c CI 47/47; M2.4b CI 54/54; M2.5a CI 60/60; M2.5b registratieresolutie). PT-D13 geaccepteerd, centrale [Core PR #79](https://github.com/Gertjun/PWA-Core/pull/79) gemerged; officiële v1.9.0 immutable gepubliceerd; pin 1.9.0, versie 0.1.1, onafhankelijke distributiecontrole geslaagd. Geen productiegebruik of publicatie.
 - [Ontwerpdossier](docs/phase-0/README.md)
 - [Roadmap](ROADMAP.md)
 - [Besluiten](DECISIONS.md)
