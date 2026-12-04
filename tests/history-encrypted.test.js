@@ -137,3 +137,19 @@ test('foundation upgrade and interrupted domain persistence are retryable, no ne
   assert.equal(storage.snapshot(),before);assert.equal(v.getRevision(),rev);
  }finally{storage.fail(null);await v.dispose();}
 });
+
+test('KNOWN BLOCKER PT-D14: characterize stale unguarded Core setData after sync (synthetic only, NOT safety acceptance)',async()=>fixture('domain-stale-write',async({a,b,remote,syncA,syncB})=>{
+ const stale=appendCommand(a.getData(),{eventId:id(3),actorId:a.getDeviceId(),recordedAt:1003,effects:[patch(p,{description:'Prepared local change'})]}).data;
+ // Simulate ctx.update obtaining a draft before an awaited mutator returns.
+ await append(b,2,[patch(q,{description:'Received while mutator awaits'})]);await syncB.syncNow(opts);await syncA.syncNow(opts);
+ assert.deepEqual(ids(a),[id(1),id(2)]);
+ assert.equal(validateCandidate(stale),true);
+ // Core 1.9.0 has no expected-session/revision CAS on setData.
+ await a.setData(stale);
+ assert.deepEqual(ids(a),[id(1),id(3)]);
+ await syncA.syncNow(opts);
+ const remoteData=await decryptJSON(remote.remote.envelope.payload,a.getDataKey());
+ assert.deepEqual(remoteData.events.map(e=>e.eventId).sort(),[id(1),id(3)]);
+ // This test deliberately proves a missing safety guard; remove/replace with
+ // a rejection regression after a separately accepted central Core solution.
+}));

@@ -19,6 +19,8 @@ export function selectionFromInspection(index,inspected,selectedEventIds,baseSta
   const resolves=sorted(inspected.conflicts.flatMap(c=>c.eventIds));
   requireThat(equal(resolves,inspected.blockedEventIds),
     'UNSUPPORTED_SELECTION_DESCENDANTS','Afstammelingen van conflicten vereisen expliciete afzonderlijke afhandeling.');
+  requireThat(resolves.every((id,i)=>resolves.slice(i+1).every(other=>!index.happensBefore(id,other)&&!index.happensBefore(other,id))),
+    'UNSUPPORTED_SELECTION_DESCENDANTS','Causaal afhankelijke conflictkandidaten vereisen expliciete afzonderlijke afhandeling.');
   const selected=sorted(selectedEventIds);
   requireThat(selected.length>0&&equal(selected,selectedEventIds)&&selected.every(id=>resolves.includes(id)),
     'INVALID_SELECTION','Selecteer expliciet volledige conflictkandidaten.');

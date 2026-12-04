@@ -75,3 +75,13 @@ test('immutable records in a conflicting command cannot be suppressed by selecti
  const a=add(base,2,actorA,[record,edit(p,{title:'A'})]),b=add(base,3,actorB,[edit(p,{title:'B'})]);
  code(()=>select(draft(a,b),[id(3)]),'IMMUTABLE_SELECTION');
 });
+
+test('causally dependent conflict roots cannot be treated as independent alternatives',()=>{
+ const a=add(base,2,actorA,[edit(p,{title:'Left',description:'Original branch context'})]);
+ const follow=add(a,4,actorA,[edit(p,{title:'Left later'})]);
+ const b=add(base,3,actorB,[edit(p,{title:'Right'})]);
+ const d=draft(follow,b);
+ assert.deepEqual(d.events.map(e=>e.eventId).sort(),[id(1),id(2),id(3),id(4)]);
+ code(()=>select(d,[id(4)]),'UNSUPPORTED_SELECTION_DESCENDANTS');
+ code(()=>select(d,[id(2)]),'UNSUPPORTED_SELECTION_DESCENDANTS');
+});
