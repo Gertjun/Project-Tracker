@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "repository": "Gertjun/PWA-Core",
-  "version": "1.8.0",
-  "tag": "v1.8.0",
-  "commit": "5feed396cb7c96a2afdd6268599d7e39b72c26d2",
-  "manifestSha256": "3f3813556467b2274f66e9947f8bd4ee1a5faf7c692c2cfb94e6a70919742f41"
+  "version": "1.9.0",
+  "tag": "v1.9.0",
+  "commit": "88cb5dfe5d67844640a5ac64c32c0e3ef7768376",
+  "manifestSha256": "e77d3212eb3c6175eb6f0a444fa90190e8aa8634586a0a652a561fe6a8d863fd"
 }

@@ -1,4 +1,4 @@
-import { validatePayload, reconcilePayload } from './data/foundation.js';
+import { validatePayload, reconcilePayload, summarizeRestore } from './data/foundation.js';
 
 // =============================================================
 //  App-configuratie — PAS DIT AAN PER APP
@@ -8,12 +8,13 @@ export const APP = {
 
   // Semver. Bij ELKE release ook VERSION in sw.js gelijk ophogen,
   // anders krijgen geïnstalleerde apps de update niet.
-  version: '0.1.0',
+  version: '0.1.1',
   syncDetails: true,
   validatePayload,
   reconcilePayload,
+  summarizeRestore,
   restoreMode: 'merge',
-  coreVersion: '1.8.0',
+  coreVersion: '1.9.0',
 
   // UNIEK PER APP. Alle GitHub Pages-sites onder <gebruiker>.github.io
   // delen dezelfde origin en dus dezelfde localStorage. Zonder unieke

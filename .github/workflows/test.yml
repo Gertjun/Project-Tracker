@@ -28,19 +28,19 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
       - name: Controleer JavaScript-syntaxis
         run: find js -name '*.js' -print0 | xargs -0 -n1 node --experimental-default-type=module --check
-      - name: Verifieer officiële Core-distributie v1.8.0
+      - name: Verifieer officiële Core-distributie v1.9.0
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/pt-core"
           cd "$RUNNER_TEMP/pt-core"
-          curl -fsSL --retry 2 https://github.com/Gertjun/PWA-Core/releases/download/v1.8.0/pwa-core-v1.8.0.zip -o pwa-core-v1.8.0.zip
-          curl -fsSL --retry 2 https://github.com/Gertjun/PWA-Core/releases/download/v1.8.0/pwa-core-v1.8.0.zip.sha256 -o pwa-core-v1.8.0.zip.sha256
-          echo 'a4b8c9f4037c3f686e8b477664e7d9f4742bded062024c6e157e8468bb296846  pwa-core-v1.8.0.zip' | sha256sum -c -
-          echo 'ad226c803c4200e3f71a67aa7b2e124aead7efd631517dd5e3b44128ea9d7a23  pwa-core-v1.8.0.zip.sha256' | sha256sum -c -
-          sha256sum -c pwa-core-v1.8.0.zip.sha256
-          unzip -q pwa-core-v1.8.0.zip
+          curl -fsSL --retry 2 https://github.com/Gertjun/PWA-Core/releases/download/v1.9.0/pwa-core-v1.9.0.zip -o pwa-core-v1.9.0.zip
+          curl -fsSL --retry 2 https://github.com/Gertjun/PWA-Core/releases/download/v1.9.0/pwa-core-v1.9.0.zip.sha256 -o pwa-core-v1.9.0.zip.sha256
+          echo 'dc625fc59cbf2b95f19b0d98b4621d1d0325a646dfebad48cb3fbf37ecbe219d  pwa-core-v1.9.0.zip' | sha256sum -c -
+          echo 'f756d1eb7337901ccce1248d0ea0ecfccd3d0345ee4c7f2038d0b77d8e439dc7  pwa-core-v1.9.0.zip.sha256' | sha256sum -c -
+          sha256sum -c pwa-core-v1.9.0.zip.sha256
+          unzip -q pwa-core-v1.9.0.zip
           cd "$GITHUB_WORKSPACE"
-          node tools/verify-distribution.mjs "$RUNNER_TEMP/pt-core/PWA-Core-v1.8.0"
+          node tools/verify-distribution.mjs "$RUNNER_TEMP/pt-core/PWA-Core-v1.9.0"
       - name: Valideer officiële Core-pin en precache
         run: |
           node tools/pin.mjs verify

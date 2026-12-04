@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.1.1 — officiële Core v1.9.0 (ontwikkelkandidaat)
+- Officiële releasepin en bytegetrouwe Core-distributie, opt-in herstelpreview voor lege foundation; cacheversie gelijk opgehoogd. Geen schema-2-activering.
+
 ## 0.1.0 — Project Tracker foundation (niet gepubliceerd)
 - Unieke app-identiteit, lege strikte foundation-kluis, navigatie en thema's.
 - Officiële Core v1.8.0, opt-in validatie en merge-restore voor lege foundation; geen domeinmutaties of historiegarantie vóór fase 2.

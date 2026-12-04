@@ -32,3 +32,9 @@ export function reconcilePayload(current,incoming,{operation}={}) {
   return merge(current,incoming);
 }
 export function getMutationTimestamp(data) { requireValid(data); return null; }
+
+// Foundation has no domain records. Never imply that unimplemented history is restored.
+export function summarizeRestore(current,incoming,candidate){
+  for(const payload of [current,incoming,candidate])requireValid(payload);
+  return [{label:'Projectgegevens in huidige kluis',value:0},{label:'Projectgegevens in back-up',value:0},{label:'Historische events',value:0},{label:'Gegevensschema',value:'Lege foundation; historie nog niet actief'}];
+}

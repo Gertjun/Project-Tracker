@@ -64,3 +64,5 @@ Opdrachtgever accepteert centrale ontwikkeling, opt-in, backwards compatibility,
 PT-D13 / Core D30 technisch geaccepteerd door opdrachtgever op 69ffc3b61eafaf1ea4973be6dcb084251ea4f398; releasevoorbereiding en eindvalidatie toegestaan, geen merge/tag/publicatie. Project Tracker blijft officiële v1.8.0 gebruiken.
 
 Opdrachtgever accepteert definitieve Core v1.9.0-kandidaat 68dae01d90c118a56119b7dac60c6fac07e42f81 en machtigt merge, tag/publicatie en gecontroleerde integratie uitsluitend in Project Tracker ontwikkelbranch. Core PR #79 gemerged naar 88cb5dfe5d67844640a5ac64c32c0e3ef7768376, tree identiek. Releaseworkflow moet nog worden gestart; koppeling ondersteunt geen workflow_dispatch. Geen wijziging van officiële Core-pin tot verificatie van publicatie en assets.
+
+Core v1.9.0 officieel immutable gepubliceerd 4 december 2026 11:36:20 UTC, tag 88cb5dfe5d67844640a5ac64c32c0e3ef7768376, release-CI 47326674925 235/235. App-integratie uitsluitend ontwikkelbranch. Foundation schema 1 blijft actief, opt-in preview beschrijft uitsluitend lege foundation; schema 2 nog niet installeren. Geen andere apps gewijzigd.

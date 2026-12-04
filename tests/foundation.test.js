@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {APP_ID,SCHEMA,initialData,validatePayload,migrate,merge,reconcilePayload,getMutationTimestamp} from '../js/data/foundation.js';
+import {APP_ID,SCHEMA,initialData,validatePayload,migrate,merge,reconcilePayload,getMutationTimestamp,summarizeRestore} from '../js/data/foundation.js';
 import {APP} from '../js/config.js';
 test('strict empty identity, no foreign or future payload and no ledger tombstones',()=>{
   const d=initialData(), meta={version:1,devices:{device1:{createdAt:1,lastSeenAt:2,acknowledged:{}}},deletions:{}};
@@ -18,7 +18,7 @@ test('strict empty identity, no foreign or future payload and no ledger tombston
 test('config, manifest, scope, version and release pin align',async()=>{
   assert.equal(APP.storagePrefix,APP_ID);assert.equal(APP.defaultDataPath,'workspaces/project-tracker/pwa-core-v1/vault.json');
   assert.equal(APP.defaultOwner,'Gertjun');assert.equal(APP.defaultRepo,'SyncData');
-  assert.equal(APP.coreVersion,'1.8.0');assert.equal(APP.restoreMode,'merge');assert.equal(APP.validatePayload,validatePayload);assert.equal(APP.reconcilePayload,reconcilePayload);
+  assert.equal(APP.coreVersion,'1.9.0');assert.equal(APP.restoreMode,'merge');assert.equal(APP.summarizeRestore,summarizeRestore);assert.equal(APP.validatePayload,validatePayload);assert.equal(APP.reconcilePayload,reconcilePayload);
   const manifest=JSON.parse(await readFile(new URL('../manifest.webmanifest',import.meta.url)));
   const lock=JSON.parse(await readFile(new URL('../pwa-core.lock.json',import.meta.url)));
   const worker=await readFile(new URL('../sw.js',import.meta.url),'utf8');
@@ -29,4 +29,10 @@ test('all PNG icon headers and dimensions',async()=>{
  for(const [name,n] of [['favicon-32.png',32],['apple-touch-icon.png',180],['icon-192.png',192],['icon-512.png',512],['icon-maskable-512.png',512]]){
   const b=await readFile(new URL('../icons/'+name,import.meta.url));assert.deepEqual([...b.subarray(0,8)],[137,80,78,71,13,10,26,10]);assert.equal(b.readUInt32BE(16),n);assert.equal(b.readUInt32BE(20),n);
  }
+});
+
+test('foundation preview is opt-in and accurately describes only empty schema 1',()=>{
+ const rows=summarizeRestore(initialData(),initialData(),initialData());
+ assert.equal(rows[0].value,0);assert.equal(rows[2].value,0);
+ assert.throws(()=>summarizeRestore(initialData(),{...initialData(),schema:2},initialData()));
 });
