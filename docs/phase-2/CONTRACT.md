@@ -96,3 +96,6 @@ M2.6m eerste CI 47348716805 heeft R08 bevestigd: 4.197.132 bytes -> 5.596.504 by
 
 ## M2.6n – actoridentiteit
 Geïsoleerde versleutelde tests: herstel bewaart lokale device-id en actorSeq keten, expliciete reset/import geeft nieuw device-id en actorSeq=1, oude events blijven intact. Gekloonde device-id plus divergerende actorSeq wordt als collision geweigerd; geen automatische hernummering, geen overwrite, beide histories en versleutelde recovery behouden. Reparatieprocedure voor gekloonde actor nog open. PT-D15 centraal geautoriseerd; app blijft officiële 1.11.0 tot D33 releasevalidatie.
+
+## M2.6o – grote remote
+Mock Contents levert bij >1 MiB uitsluitend metadata en SHA, blob GET levert Base64. Echte gepinde Core crypto en sync voeren union, SHA-conflictretry en afwijzing ontbrekende blob uit. Volledige originele eventinhoud en beide nieuwe events behouden. Geheugenopslag test uitsluitend remote contract; geen claim browseropslag of echte GitHub-API limietacceptatie. D33 nog niet geïntegreerd.

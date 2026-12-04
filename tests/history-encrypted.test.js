@@ -26,16 +26,27 @@ function memory(){
 }
 function make(storage,storagePrefix){return createVault({storage,storagePrefix,kdfIterations:100000,validatePayload:validateCandidate,reconcilePayload:reconcileCandidate,restoreMode:'merge',summarizeRestore:summarizeCandidateRestore});}
 function makeWorkspace(storage,storagePrefix){return createVault({storage,storagePrefix,kdfIterations:100000,validatePayload:validateWorkspace,reconcilePayload:reconcileWorkspace,restoreMode:'merge',summarizeRestore:summarizeWorkspaceRestore});}
-function mockRemote(){
- let remote=null,serial=0,puts=0,gets=0,failNext=false,offline=false;
+function mockRemote({largeFiles=false}={}){
+ let remote=null,serial=0,puts=0,gets=0,blobGets=0,missingBlob=false,failNext=false,offline=false;
  return {
- get remote(){return structuredClone(remote);},get puts(){return puts;},get gets(){return gets;},
+ get remote(){return structuredClone(remote);},get puts(){return puts;},get gets(){return gets;},get blobGets(){return blobGets;},
+ missingBlob(value){missingBlob=value;},
  failOnce(){failNext=true;},offline(value){offline=value;},inject(envelope){remote={sha:'synthetic-'+(++serial),envelope:structuredClone(envelope)};},
  async fetch(url,options){
-  assert.equal(url,'https://api.github.com/repos/fixture-only/never-a-real-repository/contents/synthetic.json'+(options.method==='GET'?'?ref=main':''));
+  const base='https://api.github.com/repos/fixture-only/never-a-real-repository';
   assert.equal(options.headers.Authorization,'Bearer synthetic-only');
   if(offline)throw Error('offline fixture');
-  if(options.method==='GET'){gets++;return remote?Response.json({sha:remote.sha,encoding:'base64',content:Buffer.from(JSON.stringify(remote.envelope)).toString('base64')}):new Response(null,{status:404});}
+  if(largeFiles&&url.startsWith(base+'/git/blobs/')){
+    assert.equal(options.method,'GET');assert.equal(url,base+'/git/blobs/'+remote?.sha);blobGets++;
+    return missingBlob?new Response(null,{status:404}):Response.json({sha:remote.sha,encoding:'base64',content:Buffer.from(JSON.stringify(remote.envelope)).toString('base64')});
+  }
+  assert.equal(url,base+'/contents/synthetic.json'+(options.method==='GET'?'?ref=main':''));
+  if(options.method==='GET'){
+    gets++;
+    if(!remote)return new Response(null,{status:404});
+    const bytes=Buffer.from(JSON.stringify(remote.envelope));
+    return Response.json(largeFiles&&bytes.length>1048576?{sha:remote.sha,encoding:'none',content:'',size:bytes.length}:{sha:remote.sha,encoding:'base64',content:bytes.toString('base64')});
+  }
   assert.equal(options.method,'PUT');puts++;
   const body=JSON.parse(options.body);assert.equal(body.branch,'main');
   if(failNext){failNext=false;return new Response(null,{status:409});}
@@ -335,3 +346,47 @@ test('cloned actor with divergent offline commands is rejected without overwriti
  assert.deepEqual((await decryptJSON(recovered.payload,b.getDataKey())).events.find(e=>e.eventId===id(3)),right);
  assert.ok(!JSON.stringify(recovered).includes('Cloned branch'));
 },true));
+
+test('large encrypted domain history uses Contents metadata and blob fallback, retries SHA conflicts and fails closed on missing blob',async t=>{
+ const sa=memory(),sb=memory(),a=makeWorkspace(sa,'large-remote-a'),b=makeWorkspace(sb,'large-remote-b');
+ const remote=mockRemote({largeFiles:true}),nativeFetch=globalThis.fetch;
+ const syncOptions={...opts,merge:mergeWorkspace,migrate:migrateWorkspace};
+ globalThis.fetch=remote.fetch.bind(remote);
+ try{
+  // Build one deterministic valid history as a synthetic import fixture.
+  // Never create a live network request or use actual browser storage.
+  const actor=id(110),events=[];
+  for(let n=1;n<=3600;n++){
+   const effect=n===1?create(p):n===2?create(q):patch(n%2?p:q,{description:'Synthetic historical note '+n+' '+('z'.repeat(140))});
+   events.push({eventId:id(n),actorId:actor,actorSeq:n,parentEventIds:n===1?[]:[id(n-1)],eventVersion:1,recordedAt:1000+n,type:'command',effects:[effect]});
+  }
+  const original={...emptyDomain(),events};
+  assert.equal(validateWorkspace(original),true);
+  await a.create(password,original);
+  const syncA=createSync({vault:a,appName:'Synthetic large history'}),syncB=createSync({vault:b,appName:'Synthetic large history'});
+  await syncA.syncNow(syncOptions);
+  const envelopeBytes=Buffer.byteLength(JSON.stringify(remote.remote.envelope));
+  assert.ok(envelopeBytes>1048576);
+  await b.importEnvelopeWithKey(remote.remote.envelope,a.getDataKey(),{syncMeta:{sha:remote.remote.sha,dirty:false}});
+  const before=remote.blobGets;
+  await append(a,3601,[patch(p,{title:'Large remote A'})]);
+  await append(b,3602,[patch(q,{title:'Large remote B'})]);
+  await syncA.syncNow(syncOptions);
+  remote.failOnce();await syncB.syncNow(syncOptions);await syncA.syncNow(syncOptions);
+  assert.ok(remote.blobGets>before);
+  assert.deepEqual(ids(a),ids(b));assert.equal(ids(a).length,3602);
+  assert.equal(projection(a).get(p).fields.title,'Large remote A');
+  assert.equal(projection(b).get(q).fields.title,'Large remote B');
+  const persisted=await decryptJSON(remote.remote.envelope.payload,a.getDataKey());
+  assert.equal(persisted.events.length,3602);
+  assert.deepEqual(persisted.events.filter(e=>e.actorId===actor),original.events);
+  const bytes=sb.snapshot(),rev=b.getRevision(),puts=remote.puts,remoteBefore=remote.remote;
+  remote.missingBlob(true);
+  await assert.rejects(syncB.syncNow(syncOptions));
+  assert.equal(sb.snapshot(),bytes);assert.equal(b.getRevision(),rev);assert.equal(remote.puts,puts);assert.deepEqual(remote.remote,remoteBefore);
+  remote.missingBlob(false);await syncB.syncNow(syncOptions);
+  assert.deepEqual(ids(b),ids(a));
+  assert.ok(!JSON.stringify(remote.remote.envelope).includes('Synthetic historical note'));
+  t.diagnostic('LARGE_REMOTE '+JSON.stringify({events:persisted.events.length,envelopeBytes,blobGets:remote.blobGets}));
+ }finally{globalThis.fetch=nativeFetch;await a.dispose();await b.dispose();}
+});
