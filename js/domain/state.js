@@ -81,12 +81,17 @@ export function assertState(state){
   }
   acyclic(work,hierarchy,'HIERARCHY_CYCLE');acyclic(work,dependencies,'DEPENDENCY_CYCLE');
 }
-function transition(state,effects){
+function transition(state,effects,validatedPrivateState=false){
   requireThat(state instanceof Map&&Array.isArray(effects)&&effects.length>0,'INVALID_COMMAND','Ongeldig commando.');
   const next=new Map(state),seen=new Set();
+  let localOnly=validatedPrivateState;
   for(const effect of effects){
     assertEffect(effect);const {entityId:id,entityType:type,action,values}=effect;
     requireThat(!seen.has(id),'DUPLICATE_EFFECT','Meerdere effecten voor dezelfde entiteit.');seen.add(id);
+    // Only these fields on these entity types are absent from EVERY
+    // relational invariant in assertState. Anything else uses full validation.
+    localOnly=localOnly&&action==='patch'&&['project','workItem'].includes(type)&&
+      Object.keys(values).every(key=>key==='title'||key==='description');
     const old=next.get(id);
     if(action==='create'){
       requireThat(!old,'ENTITY_ID_COLLISION','Entiteit-ID is reeds gebruikt.');
@@ -101,7 +106,8 @@ function transition(state,effects){
     }
   }
   // Validate only after all effects: an intermediate invalid tree is never exposed.
-  assertState(next);
+  if(localOnly){for(const id of seen){const r=next.get(id);assertEntity(r.type,r.fields);}}
+  else assertState(next);
   return next;
 }
 export function applyEffects(state,effects){
@@ -111,11 +117,13 @@ function detachState(state){
   return new Map([...state].map(([id,r])=>[id,structuredClone(r)]));
 }
 // A private replay never exposes the shared records of intermediate states.
-// Each transition is still fully validated and all effects applied atomically.
+// Every transition preserves all invariants, either by full validation or
+// by validation of changed records on a proven non-relational patch.
 export function createReplay(initial=emptyState()){
   let current=detachState(initial);
+  assertState(current);
   return Object.freeze({
-    apply(effects){current=transition(current,effects);},
+    apply(effects){current=transition(current,effects,true);},
     snapshot(){return detachState(current);}
   });
 }
