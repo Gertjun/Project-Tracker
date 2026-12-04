@@ -14,11 +14,39 @@ function incompatible(a,b){
   for(const key of Object.keys(a.values))if(Object.hasOwn(b.values,key)&&!equal(a.values[key],b.values[key]))return 'concurrent-field';
   return null;
 }
+// For one actor, sequence numbers form a strict causal chain. A new
+// event observes a prefix of each actor's writes, never an arbitrary subset.
+// Retain every original write; skip only the proven causal prefix.
+export function createWriteIndex(index,tick){
+  const entities=new Map();let sequence=0;
+  function remember(event,effect){
+    let actors=entities.get(effect.entityId);
+    if(!actors)entities.set(effect.entityId,actors=new Map());
+    let rows=actors.get(event.actorId);
+    if(!rows)actors.set(event.actorId,rows=[]);
+    rows.push({event,effect,order:sequence++});
+  }
+  function concurrent(event,entityId){
+    const matches=[];
+    for(const rows of entities.get(entityId)?.values()||[]){
+      let lo=0,hi=rows.length;
+      while(lo<hi){
+        tick();const mid=lo+((hi-lo)>>1);
+        if(index.happensBefore(rows[mid].event.eventId,event.eventId))lo=mid+1;else hi=mid;
+      }
+      for(let i=lo;i<rows.length;i++){tick();matches.push(rows[i]);}
+    }
+    // Preserve the original deterministic iteration order, not a winner.
+    return matches.sort((a,b)=>a.order-b.order);
+  }
+  return {remember,concurrent};
+}
 export function projectUncontested(events,{workLimit=MAX_REPLAY_WORK}={}){
   requireThat(Number.isSafeInteger(workLimit)&&workLimit>0,'REPLAY_LIMIT','Ongeldige replaylimiet.');
-  const index=indexEvents(events),processed=[],writes=new Map(),frontier=new Set();
+  const index=indexEvents(events),processed=[],frontier=new Set();
   let state=emptyState(),work=0;
   function tick(){requireThat(++work<=workLimit,'REPLAY_LIMIT','Projectiereconstructie overschrijdt de veilige werklimiet.');}
+  const writes=createWriteIndex(index,tick);
   // Each earlier event has already been checked on its own observed history.
   function replayObserved(ids){
     let result=emptyState();
@@ -32,10 +60,10 @@ export function projectUncontested(events,{workLimit=MAX_REPLAY_WORK}={}){
     // A non-causal reference must not become valid merely because another
     // branch happens to be replayed first.
     if(concurrent)applyEffects(replayObserved(event.parentEventIds),event.effects);
-    for(const effect of event.effects){
-      for(const previous of writes.get(effect.entityId)||[]){
-        tick();
-        if(index.happensBefore(previous.event.eventId,event.eventId))continue;
+    // If the event observes all processed tips, it observes the entire
+    // processed prefix. No previous write can be concurrent.
+    if(concurrent)for(const effect of event.effects){
+      for(const previous of writes.concurrent(event,effect.entityId)){
         const type=incompatible(previous.effect,effect);
         if(type)return conflict(type,[previous.event.eventId,event.eventId],[effect.entityId],'Gelijktijdige onverenigbare commando-effecten.');
       }
@@ -48,10 +76,7 @@ export function projectUncontested(events,{workLimit=MAX_REPLAY_WORK}={}){
       const group=processed.filter(e=>!index.happensBefore(e.eventId,event.eventId)).concat(event);
       return conflict('structural',group.map(e=>e.eventId),group.flatMap(e=>e.effects.map(x=>x.entityId)),error.code);
     }
-    for(const effect of event.effects){
-      if(!writes.has(effect.entityId))writes.set(effect.entityId,[]);
-      writes.get(effect.entityId).push({event,effect});
-    }
+    for(const effect of event.effects)writes.remember(event,effect);
     processed.push(event);
     for(const id of event.parentEventIds)frontier.delete(id);
     frontier.add(event.eventId);

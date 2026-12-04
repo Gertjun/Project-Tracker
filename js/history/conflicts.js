@@ -3,7 +3,7 @@
 // No domain writes or sync installation are authorized by this inspection.
 import {HistoryError,equal,requireThat} from '../data/schema.js';
 import {indexEvents} from './causality.js';
-import {projectUncontested} from './projection.js';
+import {projectUncontested,createWriteIndex} from './projection.js';
 import {emptyState,applyEffects,assertState} from '../domain/state.js';
 import {assertHistoricalRecords} from '../domain/historical-records.js';
 const sorted=x=>[...new Set(x)].sort();
@@ -67,16 +67,14 @@ export function inspectConflicts(events,{workLimit=200000}={}){
   return inspectProjection(index,charge,verified);
 }
 function inspectProjection(index,charge,verified,baseState=emptyState(),history=index.order){
-  const writes=new Map(),edges=[];
+  const writes=createWriteIndex(index,charge),edges=[];
   for(const event of index.order)for(const effect of event.effects){
-    const old=writes.get(effect.entityId)||[];
-    for(const prior of old){
-      charge();
-      if(index.happensBefore(prior.eventId,event.eventId))continue;
+    charge();
+    for(const prior of writes.concurrent(event,effect.entityId)){
       const type=incompatible(prior.effect,effect);
-      if(type)edges.push({type,eventIds:[prior.eventId,event.eventId],reason:type==='concurrent-field'?'INCOMPATIBLE_FIELD':'INCOMPATIBLE_LIFECYCLE'});
+      if(type)edges.push({type,eventIds:[prior.event.eventId,event.eventId],reason:type==='concurrent-field'?'INCOMPATIBLE_FIELD':'INCOMPATIBLE_LIFECYCLE'});
     }
-    old.push({eventId:event.eventId,effect});writes.set(effect.entityId,old);
+    writes.remember(event,effect);
   }
   // Derive a conservative undirected relation closure over ALL historical
   // references (including withheld effects). A project, sibling, or linked

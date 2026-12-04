@@ -49,3 +49,22 @@ test('checkpoint verifies replay; no interpolation and late arrivals preserve ob
  const tampered=structuredClone(cp);tampered.snapshot.find(r=>r.id===p).fields.title='Fake';
  assert.throws(()=>assertCheckpoint(changed.events,tampered),e=>e.code==='CHECKPOINT_MISMATCH');
 });
+
+test('causal write index retains all genuinely concurrent predecessors, even overwritten ones',()=>{
+ const first=add(base,2,actorA,[patch('project',p,{title:'Left'})]);
+ const later=add(first,3,actorA,[patch('project',p,{title:'Original'})]);
+ const remote=add(base,4,actorB,[patch('project',p,{title:'Original'})]);
+ const events=unionEvents(later.events,remote.events);
+ const out=projectUncontested(events);
+ assert.equal(out.status,'conflict');assert.deepEqual(out.conflict.eventIds,[id(2),id(4)]);
+ assert.deepEqual(projectUncontested([...events].reverse()),out);
+});
+test('actor-index search skips observed prefix, not concurrent actor suffix',()=>{
+ const first=add(base,2,actorA,[patch('project',p,{title:'Observed'})]);
+ const second=add(first,3,actorA,[patch('project',p,{title:'Unobserved'})]);
+ const other=add(first,4,actorB,[patch('project',p,{title:'Other'})]);
+ const result=projectUncontested(unionEvents(second.events,other.events));
+ assert.equal(result.status,'conflict');assert.deepEqual(result.conflict.eventIds,[id(3),id(4)]);
+ const compatible=add(first,5,actorB,[patch('project',p,{description:'Independent'})]);
+ assert.equal(projectUncontested(unionEvents(second.events,compatible.events)).status,'known');
+});
