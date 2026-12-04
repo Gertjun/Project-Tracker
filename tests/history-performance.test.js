@@ -142,3 +142,21 @@ test('stress diagnostic 100000 events, 10000 work items and a verified checkpoin
  assert.equal(validateCandidate({...data,events:[...events,events.at(-1)]}),false);
  t.diagnostic('PERF_STRESS_DOMAIN '+JSON.stringify({events:count,projects,items,checkpoints:1,creationBatch:100,bytes:Buffer.byteLength(JSON.stringify(data)),replayMs:Math.round(replayed-start),checkpointAndValidationMs:Math.round(end-replayed),heapUsedBytes:process.memoryUsage().heapUsed}));
 });
+
+test('private text-only staging is atomic and equivalent to full validation across multiple records',()=>{
+ const events=fixture(2,2),replay=createReplay();
+ for(const event of events)replay.apply(event.effects);
+ const before=replay.snapshot();
+ const patch=(n,values)=>({entityType:'project',entityId:id(200000+n),action:'patch',values});
+ const good=[patch(0,{title:'Changed A'}),patch(1,{description:'Changed B'})];
+ for(const invalid of [[good[0],patch(1,{title:''})],[good[0],patch(2,{title:'Missing'})],[good[0],patch(0,{title:'Duplicate'})]]){
+  assert.throws(()=>replay.apply(invalid));assert.deepEqual(replay.snapshot(),before);
+ }
+ replay.apply(good);const expected=applyEffects(before,good);
+ good[0].values.title='Caller changed';
+ assert.deepEqual(replay.snapshot(),expected);
+ const mixed=[patch(0,{title:'Mixed'}),patch(1,{plannedStart:'2026-12-31',plannedFinish:'2026-12-01'})];
+ assert.throws(()=>replay.apply(mixed));assert.deepEqual(replay.snapshot(),expected);
+ const snapshot=replay.snapshot();snapshot.get(id(200000)).fields.title='Detached';
+ assert.deepEqual(replay.snapshot(),expected);
+});

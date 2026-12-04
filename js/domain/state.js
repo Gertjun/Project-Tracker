@@ -119,11 +119,33 @@ function detachState(state){
 // A private replay never exposes the shared records of intermediate states.
 // Every transition preserves all invariants, either by full validation or
 // by validation of changed records on a proven non-relational patch.
+// The private map is never exposed. For proven text-only patches, stage
+// every changed record and validate it before writing ANY record. This
+// avoids copying the full Map per event without relaxing atomicity.
+function applyPrivateTextPatches(state,effects){
+  if(!Array.isArray(effects)||!effects.length||!effects.every(effect=>effect?.action==='patch'&&
+    ['project','workItem'].includes(effect.entityType)&&effect.values&&
+    Object.keys(effect.values).every(key=>key==='title'||key==='description')))return false;
+  const staged=new Map();
+  for(const effect of effects){
+    assertEffect(effect);
+    const {entityId:id,entityType:type,values}=effect;
+    requireThat(!staged.has(id),'DUPLICATE_EFFECT','Meerdere effecten voor dezelfde entiteit.');
+    const old=state.get(id);
+    requireThat(old?.type===type,'UNKNOWN_ENTITY','Onbekende of onjuiste entiteit.');
+    requireThat(active(old),'ARCHIVED_ENTITY','Heropen de entiteit vóór bewerking.');
+    const fields={...old.fields,...structuredClone(values)};
+    assertEntity(type,fields);
+    staged.set(id,{id,type,fields});
+  }
+  for(const [id,record] of staged)state.set(id,record);
+  return true;
+}
 export function createReplay(initial=emptyState()){
   let current=detachState(initial);
   assertState(current);
   return Object.freeze({
-    apply(effects){current=transition(current,effects,true);},
+    apply(effects){if(!applyPrivateTextPatches(current,effects))current=transition(current,effects,true);},
     snapshot(){return detachState(current);}
   });
 }
