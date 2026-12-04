@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {emptyDomain} from '../js/data/schema.js';
+import {appendCommand} from '../js/domain/commands.js';
+import {projectUncontested} from '../js/history/projection.js';
+import {unionEvents} from '../js/history/causality.js';
+import {createCheckpoint,assertCheckpoint,observationAt} from '../js/history/checkpoints.js';
+const id=n=>'20000000-0000-4000-8000-'+n.toString(16).padStart(12,'0');
+const p=id(200),a=id(201),b=id(202),actorA=id(100),actorB=id(101);
+const create=(entityType,entityId,values)=>({entityType,entityId,action:'create',values});
+const patch=(entityType,entityId,values)=>({entityType,entityId,action:'patch',values});
+const project=create('project',p,{title:'Original',description:'',status:'active',priority:3,archived:false});
+const item=i=>create('workItem',i,{projectId:p,parentId:null,kind:'task',title:'Item',status:'todo',archived:false,required:true,acceptanceRequired:false,weight:1,progressMode:'manual',progress:0,orderKey:0});
+const dep=(n,x,y)=>create('dependency',id(n),{predecessorId:x,successorId:y,type:'FS',lagDays:0,active:true,archived:false});
+const add=(data,n,actorId,effects)=>appendCommand(data,{eventId:id(n),actorId,recordedAt:1000-n,effects}).data;
+const base=add(emptyDomain(),1,actorA,[project,item(a),item(b)]);
+test('commands derive actor sequence and frontier; failed command leaves source untouched',()=>{
+ const next=add(base,2,actorA,[patch('project',p,{title:'Changed'})]);
+ assert.equal(next.events[1].actorSeq,2);assert.deepEqual(next.events[1].parentEventIds,[id(1)]);
+ assert.equal(projectUncontested(next.events).state.get(p).fields.title,'Changed');
+ assert.equal(projectUncontested(base.events).state.get(p).fields.title,'Original');
+ assert.throws(()=>add(base,3,actorA,[dep(300,a,id(999))]),e=>e.code==='INVALID_REFERENCE');
+ assert.equal(base.events.length,1);
+});
+test('independent concurrent fields combine; unequal same field has no winner',()=>{
+ const left=add(base,2,actorA,[patch('project',p,{title:'Left'})]);
+ const right=add(base,3,actorB,[patch('project',p,{description:'Right'})]);
+ const merged=unionEvents(left.events,right.events),out=projectUncontested(merged);
+ assert.equal(out.status,'known');assert.equal(out.state.get(p).fields.title,'Left');assert.equal(out.state.get(p).fields.description,'Right');
+ const other=add(base,4,actorB,[patch('project',p,{title:'Other'})]);
+ const conflict=projectUncontested(unionEvents(left.events,other.events));
+ assert.equal(conflict.status,'conflict');assert.equal(conflict.state,null);assert.equal(conflict.conflict.type,'concurrent-field');
+ assert.deepEqual(conflict,projectUncontested(unionEvents(other.events,left.events)));
+});
+test('individually valid concurrent edges form structural conflict, not UUID winner',()=>{
+ const left=add(base,2,actorA,[dep(301,a,b)]),right=add(base,3,actorB,[dep(302,b,a)]);
+ const x=projectUncontested(unionEvents(left.events,right.events));
+ assert.equal(x.status,'conflict');assert.equal(x.state,null);assert.equal(x.conflict.reason,'DEPENDENCY_CYCLE');
+ assert.deepEqual(x.conflict.eventIds,[id(2),id(3)]);
+});
+test('checkpoint verifies replay; no interpolation and late arrivals preserve observed frontier only',()=>{
+ const cp=createCheckpoint(base.events,{id:id(400),actorId:actorA,observedAt:1200});
+ assertCheckpoint(base.events,cp);
+ const changed=add(base,2,actorB,[patch('project',p,{title:'Late'})]);
+ const x=observationAt(changed.events,[cp],1200);
+ assert.equal(x.status,'observed');assert.equal(x.globalComplete,false);assert.equal(x.eventsOutsideObservation,1);
+ assert.equal(x.snapshot.find(r=>r.id===p).fields.title,'Original');
+ assert.deepEqual(observationAt(changed.events,[cp],1201),{status:'unknown',reason:'NO_OBSERVATION'});
+ const tampered=structuredClone(cp);tampered.snapshot.find(r=>r.id===p).fields.title='Fake';
+ assert.throws(()=>assertCheckpoint(changed.events,tampered),e=>e.code==='CHECKPOINT_MISMATCH');
+});

@@ -29,7 +29,7 @@ export function dateOnly(x) {
   return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===x;
 }
 export function sortedUniqueIds(x, max=LIMITS.parents) {
-  return Array.isArray(x)&&x.length<=max&&x.every((id,i)=>uuid(id)&&(i===0||x[i-1]<id));
+  return Array.isArray(x)&&x.length<=max&&Array.from(x).every((id,i)=>uuid(id)&&(i===0||x[i-1]<id));
 }
 export function canonical(value) {
   if(Array.isArray(value)) return value.map(canonical);

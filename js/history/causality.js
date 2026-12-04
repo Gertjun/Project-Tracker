@@ -1,4 +1,4 @@
-import {LIMITS,EVENT_VERSION,exact,uuid,positiveInt,timestamp,dateOnly,sortedUniqueIds,title,canonicalString,requireThat} from '../data/schema.js';
+import {LIMITS,EVENT_VERSION,exact,uuid,positiveInt,timestamp,dateOnly,sortedUniqueIds,title,canonical,canonicalString,requireThat} from '../data/schema.js';
 import {assertEffect} from '../domain/entities.js';
 export function assertEvent(event) {
   requireThat(exact(event,['eventId','actorId','actorSeq','parentEventIds','eventVersion','recordedAt','type','effects'],['effectiveDate','reason','resolves'])&&
@@ -83,6 +83,6 @@ export function unionEvents(a,b){
     requireThat(!old||canonicalString(old)===canonicalString(e),'EVENT_ID_COLLISION','Event-ID heeft verschillende inhoud.');
     if(!old)merged.set(e.eventId,e);
   }
-  const result=[...merged.values()].sort((x,y)=>x.eventId<y.eventId?-1:x.eventId>y.eventId?1:0).map(e=>structuredClone(e));
+  const result=[...merged.values()].sort((x,y)=>x.eventId<y.eventId?-1:x.eventId>y.eventId?1:0).map(e=>canonical(e));
   indexEvents(result);return result;
 }

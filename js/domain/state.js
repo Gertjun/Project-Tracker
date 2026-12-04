@@ -1,5 +1,5 @@
 // Atomic projection primitives. A projection is a derived Map, never persisted.
-import {assertEffect,assertEntity} from './entities.js';
+import {assertEffect,assertEntity,isImmutable} from './entities.js';
 import {requireThat,uuid} from '../data/schema.js';
 export const emptyState=()=>new Map();
 const rank={phase:0,package:1,task:2,subtask:3};
@@ -28,7 +28,7 @@ export function assertState(state){
   for(const [id,r] of state){
     requireThat(uuid(id)&&r.id===id,'INVALID_STATE','Entiteit-ID is ongeldig.');
     assertEntity(r.type,r.fields);const f=r.fields,live=active(r);
-    if(f.projectId)ref(f.projectId,['project'],live);
+    if(f.projectId)ref(f.projectId,['project'],live&&!isImmutable(r.type));
     if(f.ownerId)ref(f.ownerId,['personLabel'],live);
     if(r.type==='project'){
       optional(f.categoryId,['category'],live);

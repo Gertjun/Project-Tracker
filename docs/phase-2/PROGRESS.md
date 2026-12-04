@@ -9,3 +9,14 @@ Fase 1 formeel geaccepteerd op 5f326a7df7e446832d5fac38d65c2e40b26b32fd. Technis
 | 2.5 Versleutelde restore/sync | gepland |
 | 2.6 Privacy/upgrade | gepland |
 Eerst losstaande zuivere modules en contractproeven; actieve foundation pas omschakelen als alle validatie- en synchronisatiepaden samen veilig zijn. Geen domein-UI vóór fase 3. Geen voortgang boeken als voltooid zonder passend bewijs. Core 1.8.0 ongewijzigd.
+
+## Eerste implementatiebundel – M2.1 historische kern
+| WP | Uitgevoerde werkzaamheden | Open |
+|---|---|---|
+| 2.1 | Schema 2 wire-primitives, strikte velden, UUID/versie/limits en referentie-invarianten | Baseline/template, precieze revisiereferenties, volledige payloadvalidator en migratie |
+| 2.2 | Eén immutable command-event met meerdere effecten, copy-on-write, eindvalidatie en actorSeq uit waargenomen historie | Autorisatie actor per installatie, persist via ctx.update, negatieve persist/regressie |
+| 2.3 | Causale index, union/collision checks, eerste conflictvrije projectie, conservatieve blokkade bij conflicten | Volledige conflictinventarisatie, expliciete resolutie, gelokaliseerde projectie, bewijs ACI op volledig contract |
+| 2.4 | Herleidbare checkpoint-snapshot en lokale observatie zonder interpolatie | Persist/union/checkpointvalidatie, coveragebeleid en klokambiguïteit, prestatieproeven |
+| 2.5 | Core v1.8.0 routes geïnventariseerd | Domeinmigratie, alle herstel-/syncpaden en versleuteld multi-clientbewijs |
+| 2.6 | Geen tombstones in domein, logische archivering, schema 2 gepland | Oudere client/upgrade, volledige privacy-/ledgerproeven |
+Nieuwe modules zijn geïsoleerd en nog niet geïmporteerd door de runtime. Geaccepteerde versie 0.1.0 / schema 1 blijft actief; geen SW/cachewijziging zolang modules niet geladen worden. Pas bij integratie versies gelijk ophogen en precache uitbreiden. Geen claim op fase-2-acceptatie of volledigheid. 13/54 WP technisch en formeel geaccepteerd, gewogen 19%; fase 2 heeft werk in uitvoering, nog geen WP volledig afgerond. Nieuwe code wacht op onafhankelijke CI. Zie CONTRACT.md.
