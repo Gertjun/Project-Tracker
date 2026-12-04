@@ -57,3 +57,6 @@ Opdrachtgever accepteert exacte commit fed524b32a1abc102ddf8d9b11246f44ddc3cb10 
 
 ## Formele acceptatie fase 1 (4 december 2026)
 Opdrachtgever accepteert 5f326a7df7e446832d5fac38d65c2e40b26b32fd inclusief [onafhankelijk bewijs en beperkingen](https://github.com/Gertjun/Project-Tracker/pull/1#issuecomment-7409595403). Start fase 2 toegestaan, parallel waar mogelijk. Geen toestemming voor merge/publicatie.
+
+### PT-D13 – optionele inhoudelijke herstelpreview (4 december 2026)
+Opdrachtgever accepteert centrale ontwikkeling, opt-in, backwards compatibility, behoud actuele beveiligingsgegevens en revisiegebonden bevestiging. PWA-Core D30 in [concept-PR #79](https://github.com/Gertjun/PWA-Core/pull/79), kandidaat 1.9.0. Project Tracker blijft op officiële 1.8.0 tot afzonderlijke Core-acceptatie, merge en publicatie. Parallel door met fase 2; geen merge/publicatie zonder toestemming.
