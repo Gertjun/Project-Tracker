@@ -204,7 +204,7 @@ test('isolated encrypted workspace retains conflicts, independent writes, rival 
  assert.equal(observationAt(b.getData().events,b.getData().checkpoints,5000).snapshot.find(x=>x.id===p).fields.title,'Left private title');
  assert.equal(Object.keys(b.getData().__pwaSync.deletions).length,0);
  assert.ok(!JSON.stringify(remote.remote.envelope).includes('private title'));assert.ok(!sa.snapshot().includes('private note'));assert.ok(!sb.snapshot().includes('private title'));
-}),true);
+},true));
 test('isolated workspace cross-key restore preview discloses conflicts, cancel is read-only, force preserves remote-only event',async()=>fixture('workspace-restore',async({a,b,sa,remote,syncA,syncB,syncOptions})=>{
  const backup=makeWorkspace(memory(),'workspace-restore-backup');
  try{
@@ -233,7 +233,7 @@ test('isolated workspace cross-key restore preview discloses conflicts, cancel i
   assert.equal(projection(b).get(q).fields.description,'Remote only note');
   a.lock();await assert.rejects(a.unlockWithPassword(backupPassword));await a.unlockWithPassword(password);
  }finally{await backup.dispose();}
-}),true);
+},true));
 test('workspace refuses corrupt remote history even if another valid conflict exists',async()=>fixture('workspace-corrupt',async({a,b,sa,remote,syncA,syncB,syncOptions})=>{
  const base=a.getData();
  await append(a,2,[patch(p,{title:'Left'})]);await append(b,3,[patch(p,{title:'Right'})]);
@@ -249,4 +249,4 @@ test('workspace refuses corrupt remote history even if another valid conflict ex
  assert.equal(sa.snapshot(),bytes);assert.equal(a.getRevision(),rev);assert.equal(remote.puts,puts);
  assert.deepEqual(ids(a),[id(1),id(2),id(3)]);
  assert.equal(projectHistory(a.getData().events).status,'conflict');
-}),true);
+},true));
