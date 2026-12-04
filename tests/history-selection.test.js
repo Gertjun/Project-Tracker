@@ -66,7 +66,13 @@ test('late descendants, concurrent resolutions, and forged selection do not get 
  const first=select(d,[id(2)]).data;
  const second=appendSelection(d,{eventId:id(21),actorId:id(105),recordedAt:1200,reason:'Explicit other choice',selectedEventIds:[id(3)]}).data;
  const rivals=unionCandidate(first,second);assert.equal(rivals.projection.conflict.type,'concurrent-resolution');assert.equal(rivals.projection.state,null);assert.equal(validateCandidate(rivals.data),false);
- code(()=>unionCandidate(first,later),'UNSUPPORTED_RESOLUTION_CONTINUATION');
+ const merged=mergeCandidate(first,later);
+ assert.equal(merged.events.length,5);
+ assert.equal(projectHistory(merged.events).state.get(p).fields.title,'A');
+ assert.equal(projectHistory(merged.events).state.get(q).fields.title,'Dependent');
+ assert.deepEqual(mergeCandidate(later,first),merged);
+ const unsafe=add(a,5,actorA,[edit(p,{title:'Late dependent overwrite'})]);
+ code(()=>unionCandidate(first,unsafe),'UNSUPPORTED_RESOLUTION_CONTINUATION');
  const tampered=structuredClone(first);tampered.events.at(-1).selectedEventIds=[id(3)];
  assert.equal(validateCandidate(tampered),false);
 });
