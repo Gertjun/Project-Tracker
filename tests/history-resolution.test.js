@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyDomain,canonicalString} from '../js/data/schema.js';
-import {appendCommand,appendResolution} from '../js/domain/commands.js';
+import {appendCommand,appendResolution,appendSelection} from '../js/domain/commands.js';
 import {projectHistory} from '../js/history/resolution.js';
 import {appendCheckpoint,observationAt} from '../js/history/checkpoints.js';
 import {unionCandidate,validateCandidate,mergeCandidate} from '../js/data/candidate.js';
@@ -33,12 +33,23 @@ test('resolution rejects omitted fields, unrelated field edits, invalid target a
  assert.throws(()=>resolve(draft,{reason:''}));
  assert.throws(()=>resolve(left));
 });
-test('late concurrent commands and concurrent resolutions fail closed rather than choose a winner',()=>{
+test('late concurrent commands fail closed and concurrent field resolutions require explicit review',()=>{
  const out=resolve().data;
  const late=add(right,6,actorB,[edit({title:'Late'})]);
  assert.throws(()=>unionCandidate(out,late),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
  const other=resolve(draft,{eventId:id(7),actorId:id(103),effects:[edit({title:'Other',description:'Independent'})]}).data;
- assert.throws(()=>unionCandidate(out,other),e=>e.code==='UNSUPPORTED_RESOLUTION_CHAIN');
+ const merged=unionCandidate(out,other);
+ assert.equal(merged.projection.status,'conflict');assert.equal(merged.projection.state,null);
+ assert.equal(merged.projection.conflict.type,'concurrent-resolution');
+ assert.deepEqual(merged.projection.conflict.eventIds,[id(4),id(7)]);
+ assert.equal(validateCandidate(merged.data),false);
+ assert.throws(()=>mergeCandidate(out,other),e=>e.code==='UNRESOLVED_CONFLICT');
+ const reviewed=appendSelection(merged.data,{eventId:id(8),actorId:id(104),recordedAt:1300,reason:'Explicitly review both decisions',selectedEventIds:[id(7)]});
+ assert.equal(reviewed.state.get(p).fields.title,'Other');
+ assert.equal(reviewed.state.get(p).fields.description,'Independent');
+ assert.equal(reviewed.data.events.length,6);
+ assert.equal(validateCandidate(reviewed.data),true);
+ assert.equal(observationAt(reviewed.data.events,reviewed.data.checkpoints,1100).snapshot[0].fields.title,'Left');
  assert.equal(out.events.length,4);
 });
 test('forged branch is not legitimized by a resolution',()=>{
