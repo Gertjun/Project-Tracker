@@ -1,0 +1,105 @@
+// Atomic projection primitives. A projection is a derived Map, never persisted.
+import {assertEffect,assertEntity} from './entities.js';
+import {requireThat,uuid} from '../data/schema.js';
+export const emptyState=()=>new Map();
+const rank={phase:0,package:1,task:2,subtask:3};
+const active=r=>!!r&&!r.fields.archived;
+const projectOf=r=>r?.type==='project'?r.id:r?.fields.projectId;
+function acyclic(nodes,edges,code){
+  const outgoing=new Map([...nodes].map(x=>[x,[]])), indegree=new Map([...nodes].map(x=>[x,0]));
+  for(const [a,b] of edges){outgoing.get(a).push(b);indegree.set(b,indegree.get(b)+1);}
+  const ready=[...nodes].filter(x=>indegree.get(x)===0);
+  let count=0;
+  while(ready.length){const a=ready.pop();count++;for(const b of outgoing.get(a)){const n=indegree.get(b)-1;indegree.set(b,n);if(n===0)ready.push(b);}}
+  requireThat(count===nodes.size,code,'Cyclische relatie.');
+}
+export function assertState(state){
+  requireThat(state instanceof Map,'INVALID_STATE','Ongeldige projectie.');
+  const work=new Set(), hierarchy=[], dependencies=[], edgeKeys=new Set(), childCount=new Map(), decisionNumbers=new Set();
+  function ref(id,types,requiredActive=false){
+    const r=state.get(id);
+    requireThat(r&&types.includes(r.type),'INVALID_REFERENCE','Verwijzing naar ontbrekende of onjuiste entiteit.');
+    requireThat(!requiredActive||active(r),'ARCHIVED_REFERENCE','Actieve registratie verwijst naar gearchiveerde entiteit.');
+    return r;
+  }
+  function optional(id,types,requiredActive=false){return id==null?null:ref(id,types,requiredActive);}
+  function target(id){return ref(id,['project','workItem']);}
+  function sameProject(r,p){requireThat(projectOf(r)===p,'CROSS_PROJECT_REFERENCE','Relatie moet binnen hetzelfde project liggen.');}
+  for(const [id,r] of state){
+    requireThat(uuid(id)&&r.id===id,'INVALID_STATE','Entiteit-ID is ongeldig.');
+    assertEntity(r.type,r.fields);const f=r.fields,live=active(r);
+    if(f.projectId)ref(f.projectId,['project'],live);
+    if(f.ownerId)ref(f.ownerId,['personLabel'],live);
+    if(r.type==='project'){
+      optional(f.categoryId,['category'],live);
+      continue;
+    }
+    if(r.type==='workItem'){
+      work.add(id);
+      if(f.parentId){
+        const p=ref(f.parentId,['workItem'],live);sameProject(p,f.projectId);
+        requireThat(p.fields.kind!=='milestone'&&(f.kind==='milestone'||rank[p.fields.kind]<rank[f.kind]),'INVALID_HIERARCHY','Ongeldig hiërarchisch niveau.');
+        hierarchy.push([f.parentId,id]);
+        if(live)childCount.set(f.parentId,(childCount.get(f.parentId)||0)+1);
+      }
+    }
+    if(r.type==='dependency'){
+      const enabled=live&&f.active;
+      ref(f.predecessorId,['workItem'],enabled);ref(f.successorId,['workItem'],enabled);
+      if(enabled){const key=f.predecessorId+':'+f.successorId;requireThat(!edgeKeys.has(key),'DUPLICATE_EDGE','Dubbele actieve afhankelijkheid.');edgeKeys.add(key);dependencies.push([f.predecessorId,f.successorId]);}
+    }
+    if(r.type==='criterion')ref(f.targetId,['project','workItem'],live);
+    if(['reference','risk','decision','action','change','finding'].includes(r.type)&&f.targetId){
+      const t=ref(f.targetId,['project','workItem'],live);sameProject(t,f.projectId);
+    }
+    if(r.type==='decision'){
+      if(live){const key=f.projectId+':'+f.number;requireThat(!decisionNumbers.has(key),'DUPLICATE_DECISION_NUMBER','Dubbel besluitnummer.');decisionNumbers.add(key);}
+      if(f.supersedes){requireThat(f.supersedes!==id,'INVALID_SUPERSEDES','Besluit verwijst naar zichzelf.');sameProject(ref(f.supersedes,['decision']),f.projectId);}
+    }
+    if(r.type==='action'&&f.relatedId)sameProject(ref(f.relatedId,['risk','decision','workItem','finding','change','action']),f.projectId);
+    if(r.type==='change'&&f.decisionId)sameProject(ref(f.decisionId,['decision']),f.projectId);
+    if(r.type==='change'&&f.baselineId)requireThat(false,'UNSUPPORTED_BASELINE','Baselinecontract nog niet beschikbaar.');
+    if(r.type==='finding'&&f.actionId)sameProject(ref(f.actionId,['action']),f.projectId);
+    if(['acceptanceAttempt','testRecord'].includes(r.type)){
+      const t=target(f.targetId),p=projectOf(t);
+      for(const cid of f.criterionIds){const c=ref(cid,['criterion']);requireThat(c.fields.targetId===t.id,'INVALID_CRITERION_TARGET','Criterium behoort niet bij dit doel.');}
+      for(const eid of f.evidenceIds)sameProject(ref(eid,['reference']),p);
+      optional(f.reviewerLabel,['personLabel']);
+      if(f.supersedes){const previous=ref(f.supersedes,[r.type]);requireThat(previous.id!==id&&previous.fields.targetId===t.id,'INVALID_SUPERSEDES','Ongeldige voorgaande poging.');}
+    }
+    if(['timeEntry','costEntry'].includes(r.type)){
+      if(f.workItemId)sameProject(ref(f.workItemId,['workItem']),f.projectId);
+      if(f.correctionOf){requireThat(f.correctionOf!==id,'INVALID_CORRECTION','Correctie verwijst naar zichzelf.');const previous=ref(f.correctionOf,[r.type]);sameProject(previous,f.projectId);if(r.type==='costEntry')requireThat(previous.fields.currency===f.currency,'CURRENCY_MISMATCH','Correctie heeft andere valuta.');}
+    }
+  }
+  for(const id of work){
+    const r=state.get(id),f=r.fields;if(!active(r))continue;
+    if(childCount.get(id))requireThat(f.progressMode==='derived'&&f.progress===null,'DOUBLE_COUNT','Ouderitem met actieve kinderen moet afgeleide voortgang hebben.');
+    else requireThat(f.progressMode!=='derived','EMPTY_DERIVED','Blad kan geen afgeleide voortgang hebben.');
+  }
+  acyclic(work,hierarchy,'HIERARCHY_CYCLE');acyclic(work,dependencies,'DEPENDENCY_CYCLE');
+}
+export function applyEffects(state,effects){
+  requireThat(state instanceof Map&&Array.isArray(effects)&&effects.length>0,'INVALID_COMMAND','Ongeldig commando.');
+  const next=new Map(state),seen=new Set();
+  for(const effect of effects){
+    assertEffect(effect);const {entityId:id,entityType:type,action,values}=effect;
+    requireThat(!seen.has(id),'DUPLICATE_EFFECT','Meerdere effecten voor dezelfde entiteit.');seen.add(id);
+    const old=next.get(id);
+    if(action==='create'){
+      requireThat(!old,'ENTITY_ID_COLLISION','Entiteit-ID is reeds gebruikt.');
+      next.set(id,{id,type,fields:structuredClone(values)});
+    }else{
+      requireThat(old?.type===type,'UNKNOWN_ENTITY','Onbekende of onjuiste entiteit.');
+      if(action==='patch')requireThat(active(old),'ARCHIVED_ENTITY','Heropen de entiteit vóór bewerking.');
+      if(action==='archive')requireThat(active(old),'ALREADY_ARCHIVED','Entiteit is al gearchiveerd.');
+      if(action==='restore')requireThat(old.fields.archived===true,'NOT_ARCHIVED','Entiteit is niet gearchiveerd.');
+      const fields=action==='patch'?{...old.fields,...structuredClone(values)}:{...old.fields,archived:action==='archive'};
+      next.set(id,{id,type,fields});
+    }
+  }
+  // Validate only after all effects: an intermediate invalid tree is never exposed.
+  assertState(next);
+  // Return detached state: caller cannot mutate the previous projection through it.
+  return new Map([...next].map(([id,r])=>[id,structuredClone(r)]));
+}

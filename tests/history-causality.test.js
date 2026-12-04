@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {emptyDomain,assertDomainEnvelope,canonicalString} from '../js/data/schema.js';
+import {indexEvents,unionEvents,assertEvent} from '../js/history/causality.js';
+const id=n=>'00000000-0000-4000-8000-'+n.toString(16).padStart(12,'0');
+const actorA=id(100),actorB=id(101),actorC=id(102),project=id(200);
+const effect=(entityId=project,title='Synthetic project')=>({entityType:'project',entityId,action:'create',values:{title,description:'',status:'draft',priority:3,archived:false}});
+const patch=title=>({entityType:'project',entityId:project,action:'patch',values:{title}});
+const event=(n,actorId,actorSeq,parents=[],effects=[effect()],extra={})=>({eventId:id(n),actorId,actorSeq,parentEventIds:parents.map(id).sort(),eventVersion:1,recordedAt:2000-n,type:'command',effects,...extra});
+const a=event(1,actorA,1);
+const b=event(2,actorA,2,[1],[patch('A')]);
+const c=event(3,actorB,1,[1],[patch('B')]);
+const d=event(4,actorC,1,[2,3],[patch('Resolved')],{type:'resolution',reason:'Synthetic resolution',resolves:[id(2),id(3)]});
+const code=(fn,c)=>assert.throws(fn,e=>e.code===c);
+test('causal order ignores clock skew, closure and concurrent branches',()=>{
+ const i=indexEvents([d,c,a,b]);
+ assert.deepEqual(i.order.map(e=>e.eventId),[id(1),id(2),id(3),id(4)]);
+ assert.deepEqual(i.frontier,[id(4)]);assert.equal(i.happensBefore(id(1),id(4)),true);
+ assert.equal(i.happensBefore(id(2),id(3)),false);assert.equal(i.happensBefore(id(3),id(2)),false);
+ assert.deepEqual(i.closure([id(2)]).map(e=>e.eventId),[id(1),id(2)]);
+ assert.deepEqual(i.closure([id(2),id(3)]).map(e=>e.eventId),[id(1),id(2),id(3)]);
+});
+test('union associative commutative idempotent and detached; canonical field order',()=>{
+ const x=[a,b],y=[a,c],z=[a,b,c,d];
+ assert.deepEqual(unionEvents(x,y),unionEvents(y,x));
+ assert.deepEqual(unionEvents(x,x),x);
+ assert.deepEqual(unionEvents(unionEvents(x,y),z),unionEvents(x,unionEvents(y,z)));
+ const merged=unionEvents(x,y);merged[0].effects[0].values.title='Mutated';assert.equal(a.effects[0].values.title,'Synthetic project');
+ const reordered=Object.fromEntries(Object.entries(a).reverse());assert.equal(canonicalString(a),canonicalString(reordered));
+ assert.deepEqual(unionEvents([a],[reordered]),[a]);
+});
+test('missing parents, cycles, actor sequence reuse/gap, unobserved resolution and divergent ID reject',()=>{
+ code(()=>indexEvents([b]),'MISSING_PARENT');
+ code(()=>indexEvents([a,a]),'DUPLICATE_EVENT');
+ code(()=>indexEvents([a,event(2,actorA,1)]),'ACTOR_COLLISION');
+ code(()=>indexEvents([a,event(2,actorA,3,[1])]),'ACTOR_CHAIN');
+ code(()=>indexEvents([event(1,actorA,1,[2]),event(2,actorB,1,[1])]),'CAUSAL_CYCLE');
+ code(()=>indexEvents([a,b,c,{...d,parentEventIds:[id(2)]}]),'UNOBSERVED_RESOLUTION');
+ code(()=>unionEvents([a],[{...a,recordedAt:999}]),'EVENT_ID_COLLISION');
+ code(()=>unionEvents([a,b],[a,event(5,actorA,2,[1])]),'ACTOR_COLLISION');
+});
+test('strict versions, dates, numeric fields, unknown properties and atomic effect envelopes',()=>{
+ assertDomainEnvelope(emptyDomain());
+ code(()=>assertDomainEnvelope({...emptyDomain(),schema:3}),'INVALID_PAYLOAD');
+ code(()=>assertDomainEnvelope({...emptyDomain(),__pwaSync:{version:1,devices:{},deletions:{'events:x':1}}}),'INVALID_PAYLOAD');
+ for(const e of [{...a,eventVersion:2},{...a,effectiveDate:'2026-02-30'},{...a,parentEventIds:[id(1)]},{...a,unknown:true}])code(()=>assertEvent(e),'INVALID_EVENT');
+ code(()=>assertEvent({...a,effects:[effect(),patch('x')]}),'DUPLICATE_EFFECT');
+ code(()=>assertEvent({...a,effects:[{...effect(),values:{...effect().values,deleted:true}}]}),'INVALID_ENTITY');
+ code(()=>assertEvent({...a,effects:[{...effect(),values:{...effect().values,portfolioWeight:Infinity}}]}),'INVALID_ENTITY');
+});
