@@ -25,3 +25,9 @@ Doc-only phase 0 static review, link/file/weights consistency, no runtime CI nee
 | R17 | Scope creep/overengineering | 4/3 | optional modules, explicit phase gates |
 | R18 | Core generic bug across apps | 3/5 | centralized issue and regression, no fork |
 Owner design/implementation unless explicit user acceptance decision; residual score reassessed per phase; R01/R02/R09/R13 blocking gates; R16 hosting not independently established.
+
+## Aanvullende contractproeven na ontwerpcontrole
+- 65% uitvoering versus 62,5% formeel binnen 80% toepasselijke scope (50% totaal geaccepteerd); n.v.t., nuldenominator, onbekende status, heropening en ongewijzigd historisch meetpunt; groepsacceptatie zonder impliciete nieuwe kinderen, gewichtwijziging zonder inhoudelijke invalidatie.
+- Atomaire commandogroep in opslag, merge en replay; conflict in één effect verhindert gedeeltelijke toepassing; actorSeq-hergebruik na backup en concurrente actorcollision; ontbrekende causale ouders en checkpoint-klokambiguïteit.
+- Baseline split/removal zonder mapping levert onbekend waar onmeetbaar, niet stil nul; expliciet niet uitgevoerd telt nul. Gelijke baselinescope, meerdere baselineversies, scope-units vs gewichten.
+- Core herstelpreview: eerst openbare contractmogelijkheid verifiëren, andere backupkey mag niet leiden tot wijziging actieve key. Geen onleesbare remote overschrijven.

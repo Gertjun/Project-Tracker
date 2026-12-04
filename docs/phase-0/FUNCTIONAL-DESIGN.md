@@ -13,3 +13,6 @@ Risico: kans 1–5, impact 1–5, score product, eigenaar, maatregel, restscore,
 Dashboard met voortgang/plan, burn-up/-down, resterend/afgerond, mijlpaaltrends, doorlooptijd, projectvergelijking, tijd/omvang van scopewijzigingen. Toon definitie, eenheden, periode, baseline en onbekende gegevens. Geen extrapolatie uit alleen actuele status.
 ## UX scenario's
 Persoonlijk: maak project met drie taken, zonder fasen/budget, vink af. Technisch: fasen, werkpakketten, risico's, criteria en afzonderlijke acceptatie. Professioneel: baseline, cross-project afhankelijkheid, wijzigingsbesluit en optioneel budget. Alle scenario's lokaal offline mogelijk. Geen claims over wettelijke compliance of formele e-handtekening.
+
+## Verduidelijking afsluiting en acceptatie
+Uitvoering gereed en formele afsluiting zijn aparte statussen/poorten. Een gebruiker kan 100% uitvoeringsvoortgang registreren terwijl de acceptatie open staat. Voor een eenvoudig project is formele acceptatie standaard niet ingesteld (n.v.t.), voor een technisch project expliciet activeren per scope. Groepsacceptatie bevat een afgebakende lijst van concrete revisies; wijziging na acceptatie leidt waar relevant tot heropening/ongeldigheid, nooit verlies van eerder bewijs. Zie PLANNING-ANALYTICS voor drie meetdefinities. Verplichte criteria en mijlpalen kunnen formele afsluiting blokkeren ongeacht hun gewicht.

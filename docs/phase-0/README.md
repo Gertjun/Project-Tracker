@@ -12,3 +12,5 @@
 - [Voortgang en acceptatie](PROGRESS.md)
 
 Ontwerp is een reviewkandidaat, niet een implementatie of bewijs van runtimewerking. Alle voorbeelden synthetisch. Geërfde templatebesluiten blijven geldig; de app-specifieke besluiten PT-D01–PT-D12 zijn afzonderlijk genummerd.
+
+- [Ontwerpcontrole en acceptatievoorstel](REVIEW.md)
