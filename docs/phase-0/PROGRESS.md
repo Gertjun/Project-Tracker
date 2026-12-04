@@ -1,2 +1,12 @@
 # Voortgang – 4 december 2026
-Fase 0 ontwerpversie ter beoordeling. WP 0.1–0.8 documentatie opgesteld; acceptatie en volledige review nog open. Ontwerp voortgang 8/8 conceptstukken, fase 0 technisch concept 100%, gewogen technisch concept 10%, formeel 0%. Geen latere WP gestart. Technische voortgang is documentoplevering, geen runtimebewijs. Zie nulmeting voor baseline CI; geen nieuwe runtime-CI vereist voor doc-only. Nog te controleren: onafhankelijke ontwerp-review, exacte branch/commit/PR, illustratieweergave op platforms, finale rekenregels en scopebesluiten. Acceptatie vereist PT-D01–PT-D12 (of gemotiveerde wijzigingen), scope/gewichten, expliciete privacy-/CPM-/GitHub-/EVM-grenzen, en akkoord om fase 1 te starten. Geen toestemming voor merge/publicatie; geen appcode, Core-pin of repositoryinstellingen wijzigen.
+| WP | Ontwerpresultaat | Status |
+|---|---|---|
+| 0.1 | BASELINE: repository, pin en CI | ontwerp gereed |
+| 0.2 | BASELINE: hergebruiksmatrix + gerichte broninspectie | ontwerp gereed |
+| 0.3 | FUNCTIONAL-DESIGN | ontwerp gereed |
+| 0.4 | ARCHITECTURE | ontwerp gereed |
+| 0.5 | HISTORY en PORTABILITY | ontwerp gereed |
+| 0.6 | PLANNING-ANALYTICS | ontwerp gereed |
+| 0.7 | Zeven SVG-illustraties | ontwerp gereed |
+| 0.8 | ROADMAP, DEVELOPMENT-PLAN, VALIDATION, DECISIONS | ontwerp gereed |
+Alle WP's fase 0 ter beoordeling, formeel 0/8. Ontwerp voortgang 8/8 conceptstukken, fase 0 ontwerp 100%, gewogen ontwerp 10%, formeel 0%. Geen latere WP gestart. Technische voortgang is documentoplevering, geen runtimebewijs. Zie nulmeting voor baseline CI; geen nieuwe runtime-CI nodig voor doc-only. Nog te controleren: onafhankelijke ontwerp-review, illustratieweergave op platforms, exacte schema/rekenregels in fase 2/4/6 en scopebesluiten. Acceptatie vereist PT-D01–PT-D12 (of gemotiveerde wijzigingen), scope/gewichten, expliciete privacy-/CPM-/GitHub-/EVM-grenzen, en akkoord om fase 1 te starten. Geen toestemming voor merge/publicatie; geen appcode, Core-pin of repositoryinstellingen wijzigen.

@@ -12,3 +12,12 @@ Officiële [Core v1.8.0](https://github.com/Gertjun/PWA-Core/releases/tag/v1.8.0
 | Cryptotracker 1850281: docs/MOBILE-FIRST-DESIGN.md | rustige/uitgebreide weergave, grafiekkaart, lijnstijl, zoom, thematokens en vergelijkende prestatiemeting | geen financiële domeinlogica, saldo- of koersenmodel; EVM eigen gevalideerde formules |
 | Improvement Program: Core docs/improvement-program | app-eigen payloadvalidatie, compatibiliteits- en releasepoorten, gebundelde CI | geen blind kopiëren van verouderde tests of releaseclaims |
 Dit is document/boominspectie, geen volledig broncode-audit van alle referentieapps. Fase 1/2 moet herbruikbaarheid op functieniveau verifiëren; geen code gekopieerd.
+
+## Gerichte broninspectie na eerste ontwerpcommit
+- Films js/history/causality.js (30 regels): compareId, canonical/equal, causalIndex, conflictIdentity, geen imports. Kandidaat voor generieke beoordeling; controleer canonical JSON-grenzen, actor/sequence-model, ontbrekende parents, performance en collision policy vóór hergebruik. 
+- Films js/history/coverage.js (12 regels): frontier en closure, afhankelijk van compareId/causalIndex. Kandidaat als pure helper na contracttests; geen veronderstelde globale volledigheid.
+- Films js/data/reconciliation.js: mergeDomain, ReconciliationConflict; importeert domeinschema, validator en duplicate-watches. Niet rechtstreeks hergebruiken.
+- Films js/data/recovery.js: mergeRecovery afhankelijk van foundation, vault-validation en COLLECTIONS. Niet rechtstreeks hergebruiken; wel herstelcontract en testscenario's.
+- Core v1.8.0 js/core/vault-factory.js: createVault heeft validatePayload, reconcilePayload, restoreMode='replace'; mode merge vereist beide hooks, context operation en geïsoleerde snapshots, import bestaande kluis afwijzen; restore result activeKeyChanged:false. Dit bevestigt opt-in API in bron, niet het app-specifieke behoud.
+- Games js/analysis.js: renderAnalysis, finishedYear, completionStats, scoreStats; game-specifieke metrics niet hergebruiken; UI-patroon via Core. 
+Broninspectie betreft exports/imports en relevante Core-contractregels; volledige semantische audit en hergebruikbesluit op implementatieniveau volgen in fase 1/2. Geen code gekopieerd.

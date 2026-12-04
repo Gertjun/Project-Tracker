@@ -4,9 +4,9 @@ Frameworkloos ES modules; Core ongewijzigd lokaal vendored, geen CDN/build. Shel
 Payload: appId="project-tracker", schema:1, events:[], checkpoints:[], coverage:[], conflicts:[] (deterministisch afgeleid of bewijs-gevalideerd), projectionVersion; optionele materialized cache afgeleid, nooit autoritatief. Core __pwaSync apart. UUID (crypto.randomUUID) voor alle identiteiten, referenties op UUID, projectnummer alleen display. Geen gevoelige data in URL, browsercache of logs.
 | Entiteit | Belangrijkste velden / relaties |
 |---|---|
-| Project | id, title, description, categoryId, priority, status, ownerId?, plannedStart/Finish?, actualStart/Finish?, portfolioWeight?, archived; 1:N work items, baselines, registers |
+| Project | id, title, description, categoryId, priority, status, ownerId?, plannedStart/Finish?, actualStart/Finish?, portfolioWeight?, scopeUnitLabel?, archived; 1:N work items, baselines, registers |
 | Category / PersonLabel | id, name, optional color; persoon minimaal label, geen account of verplichte contactinfo |
-| WorkItem | id, projectId, parentId?, kind phase/package/task/subtask/milestone, title, orderKey, ownerId?, status, blockedReason?, start/finish actual/planned?, duration?, progressMode, progress?, weight?, required |
+| WorkItem | id, projectId, parentId?, kind phase/package/task/subtask/milestone, title, orderKey, ownerId?, status, blockedReason?, start/finish actual/planned?, duration?, progressMode, progress?, weight?, scopeUnits?, required |
 | Dependency | id, predecessorId, successorId, type FS in MVP, lagDays>=0, active; cross-project; unique edge, acyclic, no self |
 | Criterion | id, targetId, text, required, status derived from attempts |
 | AcceptanceAttempt / TestRecord | id, targetId, criterionIds, recordedAt, result, reviewerLabel?, evidenceIds[], candidateRef?, supersedes? |

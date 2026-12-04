@@ -8,7 +8,7 @@ Per fase zijn WP's gelijk gewogen binnen het fasegewicht totdat een expliciete h
 | 0.4 | Architectuur/model | entiteiten, relaties, modulegrenzen en invarianten beschreven |
 | 0.5 | Historie en herstel | causale merge, routes, privacy, onbekende perioden gespecificeerd |
 | 0.6 | Planning en analyse | rekenregels, baseline, CPM-grens, EVM opt-in, voorbeelden |
-| 0.7 | Visuals | desktop/mobiel, Gantt, model en event-flow als SVG |
+| 0.7 | Visuals | desktop/mobiel, Gantt, model, event-flow, beheersing en analyse als SVG |
 | 0.8 | Programma, tests, risico's en review | gewichten 100%, WP criteria, besluiten en reviewpoort |
 | 1.1 | App-identiteit | unieke prefix/pad/appId, manifest/iconen/scope, geen demo kruisbesmetting |
 | 1.2 | Core 1.8 pin | officiële asset/manifest/hash, volledige vendor/pin/precache groen |
