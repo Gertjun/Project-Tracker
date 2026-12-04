@@ -1,7 +1,7 @@
 import {LIMITS,EVENT_VERSION,exact,uuid,positiveInt,timestamp,dateOnly,sortedUniqueIds,title,canonical,canonicalString,requireThat} from '../data/schema.js';
 import {assertEffect} from '../domain/entities.js';
 export function assertEvent(event) {
-  requireThat(exact(event,['eventId','actorId','actorSeq','parentEventIds','eventVersion','recordedAt','type','effects'],['effectiveDate','reason','resolves'])&&
+  requireThat(exact(event,['eventId','actorId','actorSeq','parentEventIds','eventVersion','recordedAt','type','effects'],['effectiveDate','reason','resolves','selectedEventIds'])&&
     uuid(event.eventId)&&uuid(event.actorId)&&positiveInt(event.actorSeq)&&event.actorSeq<=LIMITS.events&&
     event.eventVersion===EVENT_VERSION&&timestamp(event.recordedAt)&&sortedUniqueIds(event.parentEventIds)&&
     !event.parentEventIds.includes(event.eventId)&&['command','resolution'].includes(event.type)&&
@@ -11,7 +11,10 @@ export function assertEvent(event) {
     'INVALID_EVENT','Ongeldig of niet-ondersteund event.');
   if(event.type==='resolution')requireThat(title(event.reason)&&sortedUniqueIds(event.resolves,LIMITS.effects)&&event.resolves.length>=2,
     'INVALID_RESOLUTION','Resolutie vereist reden en conflictkandidaten.');
-  else requireThat(!Object.hasOwn(event,'resolves'),'INVALID_EVENT','Resolutieverwijzing bij gewoon commando.');
+  else requireThat(!Object.hasOwn(event,'resolves')&&!Object.hasOwn(event,'selectedEventIds'),'INVALID_EVENT','Resolutieverwijzing bij gewoon commando.');
+  if(Object.hasOwn(event,'selectedEventIds'))requireThat(event.type==='resolution'&&sortedUniqueIds(event.selectedEventIds,LIMITS.effects)&&
+    event.selectedEventIds.length>0&&event.selectedEventIds.every(id=>event.resolves.includes(id)),
+    'INVALID_SELECTION','Selectie moet expliciet naar conflictkandidaten verwijzen.');
   const seen=new Set();
   for(const effect of event.effects){
     assertEffect(effect);

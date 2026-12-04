@@ -1,0 +1,60 @@
+// Explicit selection of whole terminal commands, not a timestamp winner.
+// All originals remain in the history. This version intentionally rejects
+// descendants of suppressed commands and immutable historical registrations.
+import {canonical,equal,requireThat} from '../data/schema.js';
+import {isImmutable} from '../domain/entities.js';
+import {indexEvents} from './causality.js';
+import {inspectConflicts} from './conflicts.js';
+import {projectUncontested} from './projection.js';
+import {applyEffects} from '../domain/state.js';
+const sorted=x=>[...new Set(x)].sort();
+const effectOrder=(a,b)=>a.entityId<b.entityId?-1:a.entityId>b.entityId?1:0;
+export function selectionPlan(events,selectedEventIds){
+  const index=indexEvents(events);
+  requireThat(index.order.every(e=>e.type==='command'),'UNSUPPORTED_SELECTION_HISTORY','Selectie na eerdere resoluties nog niet ondersteund.');
+  const inspected=inspectConflicts(events);
+  requireThat(inspected.status==='conflict','INVALID_RESOLUTION_TARGET','Geen commandoconflict.');
+  const resolves=sorted(inspected.conflicts.flatMap(c=>c.eventIds));
+  requireThat(equal(resolves,inspected.blockedEventIds)&&resolves.every(id=>index.frontier.includes(id)),
+    'UNSUPPORTED_SELECTION_DESCENDANTS','Afstammelingen van conflicten vereisen expliciete afzonderlijke afhandeling.');
+  const selected=sorted(selectedEventIds);
+  requireThat(selected.length>0&&equal(selected,selectedEventIds)&&selected.every(id=>resolves.includes(id)),
+    'INVALID_SELECTION','Selecteer expliciet volledige conflictkandidaten.');
+  const originals=resolves.map(id=>index.byId.get(id));
+  requireThat(originals.every(e=>e.effects.every(x=>!isImmutable(x.entityType))),
+    'IMMUTABLE_SELECTION','Historische registraties mogen niet via commandoselectie worden onderdrukt.');
+  const effects=selected.flatMap(id=>index.byId.get(id).effects).sort(effectOrder).map(canonical);
+  requireThat(new Set(effects.map(e=>e.entityId)).size===effects.length,
+    'OVERLAPPING_SELECTION','Geselecteerde commando’s overlappen; expliciete veldresolutie vereist.');
+  const suppressed=new Set(resolves);
+  const base=projectUncontested(events.filter(e=>!suppressed.has(e.eventId)));
+  requireThat(base.status==='known','UNSUPPORTED_SELECTION_BASE','Basisprojectie niet betrouwbaar.');
+  const state=applyEffects(base.state,effects);
+  // A chosen subset cannot leave another conflicting group implicit:
+  // every group must have at least one explicitly selected command.
+  requireThat(inspected.conflicts.every(c=>c.eventIds.some(id=>selected.includes(id))),
+    'INCOMPLETE_SELECTION','Kies voor elke conflictgroep minimaal één volledig commando.');
+  return {resolves,selectedEventIds:selected,effects,state,frontier:index.frontier};
+}
+export function projectSelection(index,resolution){
+  const observed=index.closure(resolution.parentEventIds);
+  const plan=selectionPlan(observed,resolution.selectedEventIds);
+  requireThat(equal(plan.resolves,resolution.resolves)&&equal(plan.effects,resolution.effects)&&equal(plan.frontier,resolution.parentEventIds),
+    'INVALID_SELECTION_PLAN','Resolutie wijkt af van de volledige geobserveerde selectie.');
+  let state=plan.state;
+  const observedIds=new Set(observed.map(e=>e.eventId));
+  // Suppressed create IDs remain reserved permanently. Reusing an identity
+  // would incorrectly connect unrelated historical observations.
+  const reserved=new Set(observed.filter(e=>resolution.resolves.includes(e.eventId)&&!resolution.selectedEventIds.includes(e.eventId))
+    .flatMap(e=>e.effects.filter(x=>x.action==='create').map(x=>x.entityId)));
+  const suffix=index.order.filter(e=>!observedIds.has(e.eventId)&&e.eventId!==resolution.eventId);
+  let previous=resolution.eventId;
+  for(const event of suffix){
+    requireThat(event.type==='command'&&index.happensBefore(previous,event.eventId)&&event.parentEventIds.includes(previous),
+      'UNSUPPORTED_RESOLUTION_CONTINUATION','Gelijktijdige of late wijzigingen na resolutie vereisen aanvullende conflictbehandeling.');
+    requireThat(!event.effects.some(e=>e.action==='create'&&reserved.has(e.entityId)),
+      'ENTITY_ID_COLLISION','Identiteit uit onderdrukt commando blijft gereserveerd.');
+    state=applyEffects(state,event.effects);previous=event.eventId;
+  }
+  return {status:'known',state,frontier:index.frontier,resolved:[{eventId:resolution.eventId,eventIds:[...resolution.resolves],selectedEventIds:[...resolution.selectedEventIds]}]};
+}

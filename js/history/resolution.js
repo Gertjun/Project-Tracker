@@ -4,12 +4,14 @@ import {equal,requireThat} from '../data/schema.js';
 import {indexEvents} from './causality.js';
 import {projectUncontested} from './projection.js';
 import {applyEffects} from '../domain/state.js';
+import {projectSelection} from './selection.js';
 const ids=items=>items.map(x=>x.eventId).sort();
 export function projectHistory(events){
   const index=indexEvents(events), resolutions=index.order.filter(e=>e.type==='resolution');
   if(!resolutions.length)return projectUncontested(events);
   requireThat(resolutions.length===1,'UNSUPPORTED_RESOLUTION_CHAIN','Meerdere resoluties vereisen nog aanvullende conflictvalidatie.');
   const resolution=resolutions[0];
+  if(Object.hasOwn(resolution,'selectedEventIds'))return projectSelection(index,resolution);
   const observed=index.closure(resolution.parentEventIds);
   const candidates=resolution.resolves.map(id=>index.byId.get(id));
   requireThat(candidates.length===2&&equal(resolution.resolves,resolution.parentEventIds)&&
