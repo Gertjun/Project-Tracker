@@ -35,3 +35,31 @@ export function compareLeafScope(events,observation){
   const now=leafScope(current.state,target.id);
   return equal(now,before.scope)?{status:'unchanged'}:{status:'changed',reason:'CONTENT_OR_CRITERIA'};
 }
+
+// Compare each new event against its own causal past. A later reversal does
+// not erase the intervening scope change. This is a conservative revision
+// check, not an acceptance decision. Bounds are provisional, never prune.
+export function compareLeafRevision(events,observation){
+  const comparison=compareLeafScope(events,observation);
+  if(comparison.status!=='unchanged')return comparison;
+  const index=indexEvents(events),known=new Set(index.closure(observation.frontier).map(e=>e.eventId));
+  const later=index.order.filter(e=>!known.has(e.eventId));
+  if(later.length>256||later.length*Math.max(1,events.length)>200000)
+    return {status:'unknown',reason:'REVISION_REPLAY_LIMIT'};
+  const targetId=observation.scope.targetId, changed=[];
+  function scopeAt(frontier){
+    const p=projectHistory(index.closure(frontier));
+    if(p.status!=='known')return {status:'unknown'};
+    const target=p.state.get(targetId);
+    if(!live(target)||!live(p.state.get(target.fields.projectId)))return {status:'inactive'};
+    if([...p.state.values()].some(r=>r.type==='workItem'&&r.fields.parentId===targetId&&live(r)))return {status:'expanded'};
+    return {status:'leaf',scope:leafScope(p.state,targetId)};
+  }
+  for(const event of later){
+    const before=scopeAt(event.parentEventIds),after=scopeAt([event.eventId]);
+    if(before.status==='unknown'||after.status==='unknown')
+      return {status:'unknown',reason:'REVISION_CONFLICT'};
+    if(!equal(before,after))changed.push(event.eventId);
+  }
+  return changed.length?{status:'changed',reason:'INTERVENING_SCOPE_REVISION',eventIds:changed.sort()}:{status:'unchanged'};
+}

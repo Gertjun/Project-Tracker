@@ -22,3 +22,6 @@ Eerste geïsoleerde resolver is beperkt tot precies twee conflicterende frontier
 
 ## M2.3a – voorlopige blad-scope snapshot
 Pure vergelijking van scope-inhoud (project, parent, soort, titel, beschrijving, required, acceptanceRequired, progressMode) en actieve criteria (UUID, tekst, required) op causale frontier. Planning, gewicht, uitvoering en volgorde staan los van deze inhoud. Geen acceptatiestatus afleiden uit gelijkheid: expliciete immutable poging, bewijsrevisies, wijziging-terugkeer en heropening moeten nog worden verwerkt. Dit is een voorlopige vergelijking, geen definitief revisiecontract of versoepeling van PT-D03. Groepsacceptatie nog niet ondersteund; nieuw kind verhindert vergelijking als blad. Runtime niet aangesloten.
+
+## M2.3c – revisiecontrole
+Vergelijk later ontvangen events met hun eigen causale voorgeschiedenis, ook als actuele inhoud terug is op oude waarde. Een inhoudelijke tussenwijziging maakt de vergelijking changed; nooit automatisch oude acceptatie herstellen. Onbekend bij conflict of replaylimiet (voorlopig 256 later events / 200k event-scan budget; nog niet gebenchmarkt). Dit is conservatief en nog geen persisted scopeRevision of formele pogingvalidatie; bewijsrevisies, expliciete heropening, groepacceptatie, volledige conflictlokalisatie en performance open. Geen verandering van geaccepteerde criteria.

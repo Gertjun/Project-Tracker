@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {initialData,migrate,merge,validatePayload,reconcilePayload,SCHEMA} from '../js/data/foundation.js';
+import {initialData,migrate,merge,validatePayload,reconcilePayload,SCHEMA,summarizeRestore} from '../js/data/foundation.js';
 import {createVault,PayloadValidationError} from '../js/core/vault-factory.js';
 import {createSync} from '../js/core/sync-factory.js';
 import {encryptJSON} from '../js/core/crypto.js';
@@ -39,4 +39,23 @@ test('foreign writes, backup and remote are rejected without persist or PUT; val
 test('same-origin vaults with distinct prefixes remain isolated',async()=>{
  const s=memory(),a=make(s,'pt-fixture'),b=make(s,'sibling-fixture',false);
  try{await a.create(pw,initialData());await b.create(backupPw,foreign());await a.flush();await b.flush();await a.reset();assert.deepEqual(b.getData(),foreign());b.lock();await b.unlockWithPassword(backupPw);assert.deepEqual(b.getData(),foreign());}finally{await a.dispose();await b.dispose();}
+});
+
+test('actual foundation opt-in preview validates backup, cancel and confirm without changing active wrapping',async()=>{
+ const storage=memory(),v=createVault({storage,storagePrefix:'pt-preview',kdfIterations:100000,validatePayload,reconcilePayload,restoreMode:'merge',summarizeRestore});
+ const b=make(memory(),'pt-preview-backup'),foreignVault=make(memory(),'pt-preview-foreign',false);
+ try{
+  await v.create(pw,initialData());await b.create(backupPw,initialData());await foreignVault.create(backupPw,foreign());
+  await v.setDeviceSettings({fixture:'settings'});
+  const before=storage.snapshot(),rev=v.getRevision(),wrapping=v.getEnvelope().wrappedKey;
+  await assert.rejects(v.prepareRestorePreview(foreignVault.getEnvelope(),backupPw),PayloadValidationError);
+  const p=await v.prepareRestorePreview(b.getEnvelope(),backupPw);
+  assert.equal(p.summary.find(row=>row.label==='Historische events').value,0);
+  assert.equal(storage.snapshot(),before);assert.equal(v.getRevision(),rev);
+  assert.equal(v.cancelRestorePreview(p),true);await assert.rejects(v.commitRestorePreview(p));assert.equal(storage.snapshot(),before);
+  const q=await v.prepareRestorePreview(b.getEnvelope(),backupPw);
+  assert.equal((await v.commitRestorePreview(q)).mode,'merge');
+  assert.deepEqual(v.getEnvelope().wrappedKey,wrapping);assert.deepEqual(await v.getDeviceSettings(),{fixture:'settings'});
+  v.lock();await v.unlockWithPassword(pw);assert.equal(validatePayload(v.getData()),true);
+ }finally{await v.dispose();await b.dispose();await foreignVault.dispose();}
 });

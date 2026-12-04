@@ -33,3 +33,6 @@ M2.2b [CI 47325565151](https://github.com/Gertjun/Project-Tracker/actions/runs/4
 
 ## M2.3b – officiële Core-integratie
 M2.3a CI 47326243439 op 1145c0be2ea75cac2a1b3829dfe75a44df45b78a: 42/42 Node en Chromium groen. Core v1.9.0 immutable, tag 88cb5dfe5d67844640a5ac64c32c0e3ef7768376, CI 47326674925 235/235. Kandidaatpin en app/cacheversie 0.1.1; officiële archief- en sidecar-digests in CI, alle vendorblobs byte-identiek met tag (boomcontrole volgt). Opt-in preview voor lege schema-1-foundation; schema 2 blijft geïsoleerd. Geen fase-2-acceptatie, 19% volledig technisch/formele voortgang. Nieuwe CI vereist.
+
+## M2.3c – revisiecontrole en app-previewregressie
+Causale vergelijking per later event met eigen waargenomen voorgeschiedenis, detecteert inhoud/criteria/annulering en terugdraaien; planning/gewicht/uitvoering en identieke waarden geen scopewijziging. Bij onzekere projectie of voorlopige replaylimiet geen conclusie. Geen pogingstatus afgeleid; evidence/reopen/group en volledige conflictengine open. App-specifieke versleutelde previewproef op actieve schema-1-foundation: foreign backup afwijzen, annuleren zonder writes, juiste back-up bevestigen, wrapping/settings/password behouden. Core-pin blijft officiële 1.9.0. CI vereist; geen schema-2-activering. 19% volledig technisch/formele voortgang.
