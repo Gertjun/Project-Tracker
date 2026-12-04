@@ -1,5 +1,5 @@
 # Ontwikkelprogramma
-Voorgestelde gewichten; niet gelijk aan verstreken tijd. Elke fase heeft een zelfstandige acceptatiepoort.
+Geaccepteerde gewichten (fase 0 op fed524b32a1abc102ddf8d9b11246f44ddc3cb10); niet gelijk aan verstreken tijd. Elke fase heeft een zelfstandige acceptatiepoort.
 | Fase | Naam | Gewicht | Cumulatief |
 |---|---|---:|---:|
 | 0 | Inventarisatie en ontwerp | 10% | 10% |
