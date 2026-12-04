@@ -268,8 +268,8 @@ test('late work item text chain is replayed only when its original record and id
  assert.equal(observationAt(merged.events,merged.checkpoints,9000).snapshot.find(x=>x.id===p).fields.title,'Right');
  const structural=add(b,26,B,[change({weight:2})]);
  assert.throws(()=>unionCandidate(resolved,structural),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
- const changed=add(a,27,A,[change({title:'Changed on prefix'})]);
- const reviewed=choose(unionCandidate(changed,b).data,28,C,[id(21)]);
+ const changed=add(root,27,D,[change({title:'Changed on prefix'})]);
+ const reviewed=choose(unionCandidate(unionCandidate(a,b).data,changed).data,28,C,[id(21)]);
  assert.throws(()=>unionCandidate(reviewed,late),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
  const local=add(resolved,29,D,[change({title:'Local work'})]);
  const draft=unionCandidate(late,local);
