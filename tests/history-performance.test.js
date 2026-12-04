@@ -117,3 +117,28 @@ test('stress diagnostic 100000 linear events on ten projects, no interactive tim
  assert.equal(out.state.get(id(200009)).fields.description,'Synthetic revision 100000');
  t.diagnostic('PERF_STRESS_LINEAR '+JSON.stringify({events:d.events.length,projects:10,indexMs:Math.round(indexed-start),replayMs:Math.round(end-indexed),bytes:Buffer.byteLength(JSON.stringify(d)),heapUsedBytes:process.memoryUsage().heapUsed}));
 });
+
+test('stress diagnostic 100000 events, 10000 work items and a verified checkpoint',t=>{
+ const actorId=id(500000),events=[],items=10000,projects=10,count=100000;
+ for(let n=1;n<=count;n++){
+  let effects;
+  if(n<=projects)effects=[{entityType:'project',entityId:id(200000+n),action:'create',values:{title:'Stress project '+n,description:'',status:'active',priority:3,archived:false}}];
+  else if(n<=110)effects=Array.from({length:100},(_,k)=>{
+   const j=(n-11)*100+k;
+   return {entityType:'workItem',entityId:id(300000+j),action:'create',values:{projectId:id(200001+j%projects),parentId:null,kind:'task',title:'Stress item '+j,status:'todo',archived:false,required:true,acceptanceRequired:false,weight:1,progressMode:'manual',progress:0,orderKey:j+1}};
+  });
+  else effects=[{entityType:'workItem',entityId:id(300000+(n-111)%items),action:'patch',values:{title:'Stress revision '+n}}];
+  events.push({eventId:id(n),actorId,actorSeq:n,parentEventIds:n===1?[]:[id(n-1)],eventVersion:1,recordedAt:1000+n,type:'command',effects});
+ }
+ const start=performance.now(),p=projectHistory(events),replayed=performance.now();
+ assert.equal(p.status,'known');assert.equal(p.state.size,projects+items);
+ assert.equal(p.state.get(id(300000+(count-111)%items)).fields.title,'Stress revision '+count);
+ assert.equal(p.state.get(id(300000)).fields.title,'Stress revision 90111');
+ const cp=createCheckpoint(events,{id:id(600000),actorId,observedAt:200000});
+ assert.equal(cp.snapshot.length,projects+items);
+ const data={...emptyDomain(),events,checkpoints:[cp]};
+ assert.equal(validateCandidate(data),true);
+ const end=performance.now();
+ assert.equal(validateCandidate({...data,events:[...events,events.at(-1)]}),false);
+ t.diagnostic('PERF_STRESS_DOMAIN '+JSON.stringify({events:count,projects,items,checkpoints:1,creationBatch:100,bytes:Buffer.byteLength(JSON.stringify(data)),replayMs:Math.round(replayed-start),checkpointAndValidationMs:Math.round(end-replayed),heapUsedBytes:process.memoryUsage().heapUsed}));
+});
