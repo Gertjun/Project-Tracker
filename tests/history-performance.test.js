@@ -62,7 +62,7 @@ test('long common history with two genuine concurrent tips remains validated wit
  const forged=structuredClone(events);forged.at(-1).effects[0].values={plannedStart:'2026-12-31',plannedFinish:'2026-12-01'};
  assert.throws(()=>inspectConflicts(forged),e=>e.code==='INVALID_DATES');
 });
-test('reference-size fixture: 10 projects, 1000 work items, 10000 events and checkpoint',t=>{
+function referenceEvents(){
  const actorId=id(100000),events=[];
  for(let n=1;n<=10000;n++){
   let effect;
@@ -71,6 +71,10 @@ test('reference-size fixture: 10 projects, 1000 work items, 10000 events and che
   else effect={entityType:'workItem',entityId:id(300000+((n-1011)%1000)),action:'patch',values:{title:'Revision '+n}};
   events.push({eventId:id(n),actorId,actorSeq:n,parentEventIds:n===1?[]:[id(n-1)],eventVersion:1,recordedAt:1000+n,type:'command',effects:[effect]});
  }
+ return events;
+}
+test('reference-size fixture: 10 projects, 1000 work items, 10000 events and checkpoint',t=>{
+ const events=referenceEvents(),actorId=id(100000);
  const start=performance.now(),p=projectHistory(events),replayed=performance.now();
  assert.equal(p.status,'known');assert.equal(p.state.size,1010);
  assert.equal(p.state.get(id(300989)).fields.title,'Revision 10000');
@@ -78,4 +82,38 @@ test('reference-size fixture: 10 projects, 1000 work items, 10000 events and che
  assertCheckpoint(events,cp);
  const end=performance.now();
  t.diagnostic('PERF_REFERENCE '+JSON.stringify({events:events.length,projects:10,items:1000,checkpoints:1,bytes:Buffer.byteLength(JSON.stringify({...emptyDomain(),events,checkpoints:[cp]})),replayMs:Math.round(replayed-start),checkpointCreateVerifyMs:Math.round(end-replayed)}));
+});
+
+test('branched reference-size history preserves conflicts, safe subset and original checkpoint',t=>{
+ const events=referenceEvents(),last=events.at(-1),actorId=id(100000);
+ const branch=(n,actor,seq,parent,entityId,values)=>({eventId:id(n),actorId:actor,actorSeq:seq,parentEventIds:[parent],eventVersion:1,recordedAt:1000+n,type:'command',effects:[{entityType:'workItem',entityId,action:'patch',values}]});
+ const target=id(300989),other=id(300988),a=id(100001),b=id(100002);
+ const left=branch(11000,a,1,last.eventId,target,{title:'Left branch'});
+ const right=branch(11001,b,1,last.eventId,target,{title:'Right branch'});
+ const dependent=branch(11002,a,2,left.eventId,target,{description:'Dependent left note'});
+ const independent=branch(11003,b,2,right.eventId,other,{title:'Other item'});
+ const cp=createCheckpoint(events,{id:id(400001),actorId,observedAt:12000});
+ const joined=[...events,left,right,dependent,independent];
+ const start=performance.now(),out=inspectConflicts(joined),after=performance.now();
+ assert.equal(out.status,'conflict');
+ assert.ok(out.conflicts.some(c=>c.eventIds.includes(left.eventId)&&c.eventIds.includes(right.eventId)));
+ assert.equal(out.safeState.has(target),false);
+ assert.ok(out.blockedEventIds.includes(dependent.eventId));
+ // The last edit observes the blocked right branch, so it too must not
+ // be silently applied merely because it targets another work item.
+ assert.ok(out.blockedEventIds.includes(independent.eventId));
+ assertCheckpoint(joined,cp);
+ const end=performance.now();
+ const reversed=inspectConflicts([...joined].reverse());
+ assert.deepEqual(reversed.conflicts,out.conflicts);
+ assert.deepEqual(reversed.blockedEventIds,out.blockedEventIds);
+ assert.deepEqual(reversed.safeState,out.safeState);
+ t.diagnostic('PERF_REFERENCE_BRANCH '+JSON.stringify({events:joined.length,projects:10,items:1000,conflicts:out.conflicts.length,blocked:out.blockedEventIds.length,safeEntities:out.safeState.size,inspectMs:Math.round(after-start),checkpointVerifyMs:Math.round(end-after)}));
+});
+test('stress diagnostic 100000 linear events on ten projects, no interactive time threshold',t=>{
+ const d=fixture(100000,10),start=performance.now(),idx=indexEvents(d.events),indexed=performance.now();
+ const out=projectHistory(d.events),end=performance.now();
+ assert.equal(idx.order.length,100000);assert.equal(out.status,'known');assert.equal(out.state.size,10);
+ assert.equal(out.state.get(id(200009)).fields.description,'Synthetic revision 100000');
+ t.diagnostic('PERF_STRESS_LINEAR '+JSON.stringify({events:d.events.length,projects:10,indexMs:Math.round(indexed-start),replayMs:Math.round(end-indexed),bytes:Buffer.byteLength(JSON.stringify(d)),heapUsedBytes:process.memoryUsage().heapUsed}));
 });

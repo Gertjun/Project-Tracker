@@ -99,3 +99,6 @@ Geïsoleerde versleutelde tests: herstel bewaart lokale device-id en actorSeq ke
 
 ## M2.6o – grote remote
 Mock Contents levert bij >1 MiB uitsluitend metadata en SHA, blob GET levert Base64. Echte gepinde Core crypto en sync voeren union, SHA-conflictretry en afwijzing ontbrekende blob uit. Volledige originele eventinhoud en beide nieuwe events behouden. Geheugenopslag test uitsluitend remote contract; geen claim browseropslag of echte GitHub-API limietacceptatie. D33 nog niet geïntegreerd.
+
+## M2.6p – prestatiekarakterisering
+Vertakte referentiefixture gebruikt dezelfde 1000 werkitems als eerdere lineaire proef plus concurrerende en afhankelijke commands; oorspronkelijke checkpoint reproduceerbaar en deterministische conflictuitkomst bij permutatie. Lineaire 100000-event stress op tien projecten is een afzonderlijke capaciteitsdiagnose voor index/replay, niet volledige beoogde stress met 10000 items, niet browseropslag of gegarandeerde p95. Heapmeting is momentopname van Node-proces, geen peak of native geheugenbewijs.
