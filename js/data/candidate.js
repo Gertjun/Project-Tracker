@@ -14,7 +14,7 @@ export function assertDraft(data){
   assertHistoricalRecords(data.events);
   const result=projectHistory(data.events);
   assertCheckpoints(data.events,data.checkpoints);
-  if(result.status==='known')return result;
+  if(result.status==='known'||Array.isArray(result.conflicts))return result;
   const inspected=inspectConflicts(data.events);
   requireThat(inspected.status==='conflict','INCONSISTENT_PROJECTION','Conflictinspectie wijkt af van projectie.');
   return {...inspected,conflict:result.conflict};

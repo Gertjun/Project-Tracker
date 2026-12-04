@@ -5,8 +5,7 @@ import {canonical,equal,requireThat} from '../data/schema.js';
 import {isImmutable} from '../domain/entities.js';
 import {indexEvents} from './causality.js';
 import {inspectConflicts} from './conflicts.js';
-import {projectUncontested} from './projection.js';
-import {applyEffects} from '../domain/state.js';
+import {emptyState,applyEffects} from '../domain/state.js';
 const sorted=x=>[...new Set(x)].sort();
 const effectOrder=(a,b)=>a.entityId<b.entityId?-1:a.entityId>b.entityId?1:0;
 export function selectionPlan(events,selectedEventIds){
@@ -15,7 +14,7 @@ export function selectionPlan(events,selectedEventIds){
   const inspected=inspectConflicts(events);
   requireThat(inspected.status==='conflict','INVALID_RESOLUTION_TARGET','Geen commandoconflict.');
   const resolves=sorted(inspected.conflicts.flatMap(c=>c.eventIds));
-  requireThat(equal(resolves,inspected.blockedEventIds)&&resolves.every(id=>index.frontier.includes(id)),
+  requireThat(equal(resolves,inspected.blockedEventIds),
     'UNSUPPORTED_SELECTION_DESCENDANTS','Afstammelingen van conflicten vereisen expliciete afzonderlijke afhandeling.');
   const selected=sorted(selectedEventIds);
   requireThat(selected.length>0&&equal(selected,selectedEventIds)&&selected.every(id=>resolves.includes(id)),
@@ -27,9 +26,11 @@ export function selectionPlan(events,selectedEventIds){
   requireThat(new Set(effects.map(e=>e.entityId)).size===effects.length,
     'OVERLAPPING_SELECTION','Geselecteerde commando’s overlappen; expliciete veldresolutie vereist.');
   const suppressed=new Set(resolves);
-  const base=projectUncontested(events.filter(e=>!suppressed.has(e.eventId)));
-  requireThat(base.status==='known','UNSUPPORTED_SELECTION_BASE','Basisprojectie niet betrouwbaar.');
-  const state=applyEffects(base.state,effects);
+  // The inspection already checked each surviving event on its own observed
+  // past. Independent patches can retain parent links to suppressed commands.
+  let base=emptyState();
+  for(const e of index.order)if(!suppressed.has(e.eventId))base=applyEffects(base,e.effects);
+  const state=applyEffects(base,effects);
   // A chosen subset cannot leave another conflicting group implicit:
   // every group must have at least one explicitly selected command.
   requireThat(inspected.conflicts.every(c=>c.eventIds.some(id=>selected.includes(id))),

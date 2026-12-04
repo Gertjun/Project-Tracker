@@ -4,6 +4,7 @@ import {assertDomainEnvelope,EVENT_VERSION,LIMITS,requireThat} from '../data/sch
 import {indexEvents,assertEvent} from '../history/causality.js';
 import {projectHistory} from '../history/resolution.js';
 import {selectionPlan} from '../history/selection.js';
+import {inspectConflicts,assertIndependentEffects} from '../history/conflicts.js';
 import {applyEffects} from './state.js';
 import {assertHistoricalRecords} from './historical-records.js';
 import {assertCheckpoints} from '../history/checkpoints.js';
@@ -46,4 +47,21 @@ export function appendSelection(data,{eventId,actorId,recordedAt,reason,selected
   assertDomainEnvelope(data);
   const plan=selectionPlan(data.events,selectedEventIds);
   return appendResolution(data,{eventId,actorId,recordedAt,reason,resolves:plan.resolves,effects:plan.effects,selectedEventIds:plan.selectedEventIds});
+}
+
+export function appendIndependentCommand(data,{eventId,actorId,recordedAt,reason,effects}){
+  assertDomainEnvelope(data);assertCheckpoints(data.events,data.checkpoints);
+  const index=indexEvents(data.events),prior=inspectConflicts(data.events);
+  requireThat(data.events.length<LIMITS.events,'EVENT_LIMIT','Eventlimiet bereikt.');
+  requireThat(!index.byId.has(eventId)&&!data.checkpoints.some(x=>x.id===eventId),'EVENT_ID_COLLISION','Event-ID is reeds gebruikt.');
+  const event={eventId,actorId,actorSeq:(index.byActor.get(actorId)?.size||0)+1,
+    parentEventIds:index.frontier,eventVersion:EVENT_VERSION,recordedAt,type:'command',independent:true,effects:structuredClone(effects)};
+  if(reason!==undefined)event.reason=reason;
+  assertEvent(event);assertIndependentEffects(prior,event.effects);
+  const next=structuredClone(data);next.events.push(event);
+  const projection=inspectConflicts(next.events);
+  requireThat(projection.status==='conflict'&&!projection.blockedEventIds.includes(eventId)&&
+    event.effects.every(e=>projection.safeState.has(e.entityId)),'UNSAFE_CONFLICT_WRITE','Wijziging is niet onafhankelijk.');
+  assertCheckpoints(next.events,next.checkpoints);
+  return {data:next,event:structuredClone(event),projection};
 }

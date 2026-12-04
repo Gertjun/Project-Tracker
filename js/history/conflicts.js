@@ -31,21 +31,42 @@ function connectedGroups(edges){
   }
   return groups.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
 }
+// Allow only non-relational changes to an already verified project.
+// This is an explicit event intent, not an exemption from validation.
+export function assertIndependentEffects(prior,effects){
+  requireThat(prior.status==='conflict','INVALID_INDEPENDENT_CONTEXT','Onafhankelijke wijziging vereist een geobserveerd conflict.');
+  requireThat(effects.every(e=>e.entityType==='project'&&e.action==='patch'&&
+    prior.safeState.get(e.entityId)?.type==='project'&&Object.keys(e.values).every(k=>['title','description','priority'].includes(k))),
+    'UNSAFE_CONFLICT_WRITE','Alleen niet-getroffen projecten en niet-relationele velden zijn toegestaan.');
+  return applyEffects(prior.safeState,effects);
+}
 export function inspectConflicts(events,{workLimit=200000}={}){
   requireThat(Number.isSafeInteger(workLimit)&&workLimit>0,'REPLAY_LIMIT','Ongeldige replaylimiet.');
   const index=indexEvents(events);
   requireThat(index.order.every(e=>e.type==='command'),'UNSUPPORTED_CONFLICT_INSPECTION','Meerdere resoluties vereisen nog een uitgebreid replaycontract.');
   let work=0;
   const charge=(n=1)=>requireThat((work+=n)<=workLimit,'REPLAY_LIMIT','Conflictinspectie overschrijdt de veilige werklimiet.');
-  // Check EVERY command on its own observed past, including events after
-  // a conflict in the global order. Corrupt branches must not be hidden.
+  const verified=new Set();
+  // Validate in topological order. Only already verified independent events
+  // may bypass causal blocking in a smaller observed prefix.
   for(const event of index.order){
     charge(Math.max(1,events.length));
-    const prior=projectUncontested(index.closure(event.parentEventIds));
-    requireThat(prior.status==='known','UNSUPPORTED_CONFLICT_DESCENDANT','Commando observeert een nog onopgelost conflict.');
-    applyEffects(prior.state,event.effects);
+    const past=index.closure(event.parentEventIds);
+    const prior=event.independent===true||past.some(e=>e.independent===true)
+      ? inspectProjection(indexEvents(past),charge,verified)
+      : projectUncontested(past);
+    if(event.independent===true){
+      assertIndependentEffects(prior,event.effects);
+      verified.add(event.eventId);
+    }else{
+      requireThat(prior.status==='known','UNSUPPORTED_CONFLICT_DESCENDANT','Commando observeert een nog onopgelost conflict.');
+      applyEffects(prior.state,event.effects);
+    }
   }
   assertHistoricalRecords(events);
+  return inspectProjection(index,charge,verified);
+}
+function inspectProjection(index,charge,verified){
   const writes=new Map(),edges=[];
   for(const event of index.order)for(const effect of event.effects){
     const old=writes.get(effect.entityId)||[];
@@ -57,13 +78,44 @@ export function inspectConflicts(events,{workLimit=200000}={}){
     }
     old.push({eventId:event.eventId,effect});writes.set(effect.entityId,old);
   }
-  // Withhold all effects of each conflicting command and all descendants.
+  // Derive a conservative undirected relation closure over ALL historical
+  // references (including withheld effects). A project, sibling, or linked
+  // project must not be presented as complete if its scope is uncertain.
+  const graph=new Map();
+  function link(a,b){
+    if(typeof b!=='string')return;
+    if(!graph.has(a))graph.set(a,new Set());if(!graph.has(b))graph.set(b,new Set());
+    graph.get(a).add(b);graph.get(b).add(a);
+  }
+  for(const event of index.order)for(const effect of event.effects){
+    const v=effect.values||{};
+    for(const key of relationKeys)if(v[key])link(effect.entityId,v[key]);
+    for(const key of relationLists)for(const id of v[key]||[])link(effect.entityId,id);
+  }
+  function related(seed){
+    const seen=new Set(seed),queue=[...seen];
+    for(let i=0;i<queue.length;i++){charge();for(const id of graph.get(queue[i])||[])if(!seen.has(id)){seen.add(id);queue.push(id);}}
+    return sorted(seen);
+  }
+  // Withhold all effects of each conflicting command and unsafe descendants.
   // Never apply just the non-conflicting fields of an atomic command.
   function blockedFor(groups){
     const roots=new Set(groups.flatMap(g=>g.eventIds)),blocked=new Set(roots);
-    for(const e of index.order){
-      charge();
-      if(e.parentEventIds.some(id=>blocked.has(id)))blocked.add(e.eventId);
+    // A verified independent patch may observe a blocked event without
+    // depending on its effects. Later relationships can enlarge uncertainty.
+    // Iterate monotonically to a fixed point, never unblock a root.
+    let changed=true;
+    while(changed){
+      changed=false;
+      const unknown=new Set(related(index.order.filter(e=>blocked.has(e.eventId)).flatMap(e=>e.effects.map(x=>x.entityId))));
+      for(const e of index.order){
+        charge();
+        if(blocked.has(e.eventId))continue;
+        if(e.parentEventIds.some(id=>blocked.has(id))&&
+          (!verified.has(e.eventId)||e.effects.some(x=>unknown.has(x.entityId)))){
+          blocked.add(e.eventId);changed=true;
+        }
+      }
     }
     return blocked;
   }
@@ -88,25 +140,6 @@ export function inspectConflicts(events,{workLimit=200000}={}){
     edges.push(failure);groups=connectedGroups(edges);blocked=blockedFor(groups);
   }
   if(!groups.length)return {status:'known',state,frontier:index.frontier,conflicts:[],blockedEventIds:[],unknownEntityIds:[],safeState:state};
-  // Derive a conservative undirected relation closure over ALL historical
-  // references (including withheld effects). A project, sibling, or linked
-  // project must not be presented as complete if its scope is uncertain.
-  const graph=new Map();
-  function link(a,b){
-    if(typeof b!=='string')return;
-    if(!graph.has(a))graph.set(a,new Set());if(!graph.has(b))graph.set(b,new Set());
-    graph.get(a).add(b);graph.get(b).add(a);
-  }
-  for(const event of index.order)for(const effect of event.effects){
-    const v=effect.values||{};
-    for(const key of relationKeys)if(v[key])link(effect.entityId,v[key]);
-    for(const key of relationLists)for(const id of v[key]||[])link(effect.entityId,id);
-  }
-  function related(seed){
-    const seen=new Set(seed),queue=[...seen];
-    for(let i=0;i<queue.length;i++){charge();for(const id of graph.get(queue[i])||[])if(!seen.has(id)){seen.add(id);queue.push(id);}}
-    return sorted(seen);
-  }
   const unknownEntityIds=related(index.order.filter(e=>blocked.has(e.eventId)).flatMap(e=>e.effects.map(x=>x.entityId)));
   const unknown=new Set(unknownEntityIds),safeState=new Map([...state].filter(([id])=>!unknown.has(id)));
   // Verify closed-world invariants on the read subset. If the relation

@@ -1,7 +1,7 @@
 import {LIMITS,EVENT_VERSION,exact,uuid,positiveInt,timestamp,dateOnly,sortedUniqueIds,title,canonical,canonicalString,requireThat} from '../data/schema.js';
 import {assertEffect} from '../domain/entities.js';
 export function assertEvent(event) {
-  requireThat(exact(event,['eventId','actorId','actorSeq','parentEventIds','eventVersion','recordedAt','type','effects'],['effectiveDate','reason','resolves','selectedEventIds'])&&
+  requireThat(exact(event,['eventId','actorId','actorSeq','parentEventIds','eventVersion','recordedAt','type','effects'],['effectiveDate','reason','resolves','selectedEventIds','independent'])&&
     uuid(event.eventId)&&uuid(event.actorId)&&positiveInt(event.actorSeq)&&event.actorSeq<=LIMITS.events&&
     event.eventVersion===EVENT_VERSION&&timestamp(event.recordedAt)&&sortedUniqueIds(event.parentEventIds)&&
     !event.parentEventIds.includes(event.eventId)&&['command','resolution'].includes(event.type)&&
@@ -15,6 +15,7 @@ export function assertEvent(event) {
   if(Object.hasOwn(event,'selectedEventIds'))requireThat(event.type==='resolution'&&sortedUniqueIds(event.selectedEventIds,LIMITS.effects)&&
     event.selectedEventIds.length>0&&event.selectedEventIds.every(id=>event.resolves.includes(id)),
     'INVALID_SELECTION','Selectie moet expliciet naar conflictkandidaten verwijzen.');
+  if(Object.hasOwn(event,'independent'))requireThat(event.type==='command'&&event.independent===true,'INVALID_INDEPENDENT_EVENT','Ongeldige onafhankelijke wijziging.');
   const seen=new Set();
   for(const effect of event.effects){
     assertEffect(effect);

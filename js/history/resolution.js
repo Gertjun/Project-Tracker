@@ -5,10 +5,15 @@ import {indexEvents} from './causality.js';
 import {projectUncontested} from './projection.js';
 import {applyEffects} from '../domain/state.js';
 import {projectSelection} from './selection.js';
+import {inspectConflicts} from './conflicts.js';
 const ids=items=>items.map(x=>x.eventId).sort();
 export function projectHistory(events){
   const index=indexEvents(events), resolutions=index.order.filter(e=>e.type==='resolution');
-  if(!resolutions.length)return projectUncontested(events);
+  if(!resolutions.length){
+    if(!events.some(e=>e.independent===true))return projectUncontested(events);
+    const out=inspectConflicts(events);
+    return out.status==='conflict'?{...out,conflict:{...out.conflicts[0],reason:out.conflicts[0].reasons[0]}}:out;
+  }
   requireThat(resolutions.length===1,'UNSUPPORTED_RESOLUTION_CHAIN','Meerdere resoluties vereisen nog aanvullende conflictvalidatie.');
   const resolution=resolutions[0];
   if(Object.hasOwn(resolution,'selectedEventIds'))return projectSelection(index,resolution);
