@@ -39,8 +39,7 @@ export function projectHistory(events){
       }
     }else if(anchor){
       const observed=index.closure(first.parentEventIds);
-      const segment=observed.filter(e=>index.happensBefore(anchor.eventId,e.eventId));
-      assertEpochCoverage(index,anchor,observed,segment);
+      const segment=epochSegment(index,anchor,observed);
       const inspected=inspectEpoch(index,anchor.eventId,result.state,segment);
       for(const next of group){
         requireThat(index.happensBefore(anchor.eventId,next.eventId)&&Object.hasOwn(next,'selectedEventIds'),
@@ -69,8 +68,7 @@ export function projectHistory(events){
     requireThat(index.order.length===competition.covered.size,'UNSUPPORTED_RESOLUTION_CONTINUATION','Afstammelingen van concurrerende resoluties vereisen aanvullende behandeling.');
     return competition.projection;
   }
-  const suffix=index.order.filter(e=>index.happensBefore(anchor.eventId,e.eventId));
-  assertEpochCoverage(index,anchor,index.order,suffix);
+  const suffix=epochSegment(index,anchor,index.order);
   const out=inspectEpoch(index,anchor.eventId,result.state,suffix);
   return out.status==='known'?{status:'known',state:out.state,frontier:index.frontier,resolved:result.resolved}:
     {...out,frontier:index.frontier,conflict:{...out.conflicts[0],reason:out.conflicts[0].reasons[0]},resolved:result.resolved};
@@ -88,9 +86,10 @@ function describeCompetition(index,group,branches){
     blockedEventIds:eventIds,unknownEntityIds:[...unknown].sort(),safeState:new Map(),resolved:[]};
   return {branches,covered,projection};
 }
-function assertEpochCoverage(index,anchor,all,segment){
-  const allowed=new Set([...index.closure([anchor.eventId]),...segment].map(e=>e.eventId));
-  requireThat(all.every(e=>allowed.has(e.eventId)),'UNSUPPORTED_RESOLUTION_CONTINUATION','Late wijzigingen buiten de geobserveerde resolutiegrens vereisen aanvullende behandeling.');
+function epochSegment(index,anchor,all){
+  const prefix=new Set(ids(index.closure([anchor.eventId])));
+  requireThat(all.some(e=>e.eventId===anchor.eventId),'UNSUPPORTED_RESOLUTION_CONTINUATION','Nieuwe resolutie moet de vorige grens observeren.');
+  return all.filter(e=>!prefix.has(e.eventId));
 }
 export function planHistorySelection(events,selectedEventIds){
   const index=indexEvents(events),resolutions=index.order.filter(e=>e.type==='resolution');
@@ -104,7 +103,7 @@ export function planHistorySelection(events,selectedEventIds){
     return {resolves:[...result.frontier],selectedEventIds:[...selectedEventIds],effects:structuredClone(chosen.effects),state:branch.state,frontier:[...result.frontier]};
   }
   const anchor=resolutions.at(-1),prefix=index.closure([anchor.eventId]),base=projectHistory(prefix);
-  const order=index.order.filter(e=>index.happensBefore(anchor.eventId,e.eventId));
+  const order=epochSegment(index,anchor,index.order);
   return selectionFromInspection({...index,order,frontier:result.frontier},result,selectedEventIds,base.state);
 }
 function projectFirstResolution(index,resolution){

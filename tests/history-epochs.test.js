@@ -38,7 +38,7 @@ test('second and third sequential selections observe exact resolved epochs and p
  const bad=structuredClone(third);bad.events.at(-1).resolves=[id(5),id(9)];
  assert.equal(validateCandidate(bad),false);
 });
-test('competing first resolutions remain explicit and require a new review; late branches still rejected',()=>{
+test('competing first resolutions require review; proven unrelated late patch is preserved',()=>{
  const rival=choose(unionCandidate(left,right).data,11,D,[id(3)]);
  const checkpoint=appendCheckpoint(first,{id:id(301),actorId:C,observedAt:6000}).data;
  const draft=unionCandidate(checkpoint,rival);
@@ -60,7 +60,11 @@ test('competing first resolutions remain explicit and require a new review; late
  const bad=structuredClone(reviewed);bad.events.at(-1).effects[0].values.title='Forged';
  assert.equal(validateCandidate(bad),false);
  const late=add(right,12,B,[patch(q,{title:'Late'})]);
- assert.throws(()=>unionCandidate(first,late),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
+ const mergedLate=mergeCandidate(first,late);
+ assert.equal(projectHistory(mergedLate.events).state.get(q).fields.title,'Late');
+ assert.equal(projectHistory(mergedLate.events).state.get(p).fields.title,'Left');
+ assert.deepEqual(mergeCandidate(late,first),mergedLate);
+ assert.equal(mergedLate.events.length,5);
  const descendant=add(first,15,C,[patch(q,{title:'Descendant'})]);
  assert.throws(()=>unionCandidate(descendant,rival),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
 });
@@ -166,4 +170,41 @@ test('reviewing a subset of rival decisions is not a review of the complete fron
  assert.equal(validateCandidate(forged),false);
  assert.equal(projectHistory(review.events).state.get(p).fields.title,'Right');
  assert.equal(review.events.length,7);
+});
+
+test('unrelated late patch keeps original causal parents and checkpoint, then accepts new observed command',()=>{
+ const late=add(right,12,B,[patch(q,{title:'Offline unrelated project'})]);
+ const cp=appendCheckpoint(late,{id:id(303),actorId:B,observedAt:8000}).data;
+ const merged=mergeCandidate(first,cp),out=projectHistory(merged.events);
+ assert.deepEqual(out.frontier,[id(4),id(12)]);
+ assert.equal(out.state.get(q).fields.title,'Offline unrelated project');
+ assert.equal(merged.events.find(e=>e.eventId===id(12)).parentEventIds[0],id(3));
+ const continued=add(merged,13,D,[patch(q,{description:'Observed both branches'})]);
+ assert.deepEqual(continued.events.at(-1).parentEventIds,[id(4),id(12)]);
+ assert.equal(projectHistory(continued.events).state.get(q).fields.description,'Observed both branches');
+ assert.equal(observationAt(continued.events,continued.checkpoints,8000).snapshot.find(x=>x.id===p).fields.title,'Right');
+ assert.deepEqual(mergeCandidate(continued,cp),mergeCandidate(cp,continued));
+ assert.equal(validateCandidate(continued),true);
+});
+test('late patch and post-resolution concurrent patch on same project are not silently combined',()=>{
+ const late=add(right,12,B,[patch(q,{title:'Offline choice'})]);
+ const local=add(first,13,D,[patch(q,{title:'Current choice'})]);
+ const draft=unionCandidate(late,local);
+ assert.equal(draft.projection.status,'conflict');
+ assert.deepEqual(draft.projection.conflicts[0].eventIds,[id(12),id(13)]);
+ assert.equal(draft.projection.safeState.has(q),false);
+ const resolved=choose(draft.data,14,E,[id(12)]);
+ assert.equal(projectHistory(resolved.events).state.get(q).fields.title,'Offline choice');
+ assert.equal(resolved.events.length,7);
+});
+test('late overlap, structural changes, multiple dependent patches, and forged branches fail closed',()=>{
+ for(const late of [
+   add(right,12,B,[patch(p,{title:'Touches resolved project'})]),
+   add(right,12,B,[patch(q,{priority:5})]),
+   add(add(right,12,B,[patch(q,{title:'First late'})]),13,B,[patch(q,{description:'Second late'})])
+ ])assert.throws(()=>unionCandidate(first,late),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
+ const valid=add(right,12,B,[patch(q,{title:'Late'})]),bad=structuredClone(valid);
+ bad.events.at(-1).effects[0].values.title='';
+ assert.equal(validateCandidate(bad),false);
+ assert.throws(()=>unionCandidate(first,bad));
 });

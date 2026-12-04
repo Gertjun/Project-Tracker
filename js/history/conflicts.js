@@ -160,9 +160,9 @@ function inspectProjection(index,charge,verified,baseState=emptyState(),history=
 // A segment is a derived view of the ORIGINAL index, never a rewritten
 // event stream. Original UUIDs, actor sequences and parents remain intact.
 function segmentView(index,order,anchor){
-  const ids=new Set(order.map(e=>e.eventId)),nonTips=new Set();
+  const ids=new Set([anchor,...order.map(e=>e.eventId)]),nonTips=new Set();
   for(const e of order)for(const id of e.parentEventIds)if(ids.has(id))nonTips.add(id);
-  return {...index,order,frontier:order.length?sorted([...ids].filter(id=>!nonTips.has(id))):[anchor]};
+  return {...index,order,frontier:sorted([...ids].filter(id=>!nonTips.has(id)))};
 }
 export function inspectEpoch(index,anchor,baseState,order,{workLimit=200000}={}){
   requireThat(Number.isSafeInteger(workLimit)&&workLimit>0,'REPLAY_LIMIT','Ongeldige replaylimiet.');
@@ -174,9 +174,33 @@ export function inspectEpoch(index,anchor,baseState,order,{workLimit=200000}={})
   let linear=true,previous=anchor,linearReplay=createReplay(baseState);
   for(const e of order){
     charge();
-    requireThat(e.type==='command'&&index.happensBefore(anchor,e.eventId)&&e.parentEventIds.every(id=>prefixIds.has(id)||segmentIds.has(id)),
-      'UNSUPPORTED_RESOLUTION_CONTINUATION','Nieuwe commando’s moeten op de eerdere resolutie voortbouwen.');
+    requireThat(e.type==='command'&&e.parentEventIds.every(id=>prefixIds.has(id)||segmentIds.has(id)),
+      'UNSUPPORTED_RESOLUTION_CONTINUATION','Nieuwe commando’s moeten binnen de gecontroleerde historie vallen.');
     requireThat(!e.effects.some(x=>x.action==='create'&&reserved.has(x.entityId)),'ENTITY_ID_COLLISION','Historische identiteit blijft gereserveerd.');
+    if(!index.happensBefore(anchor,e.eventId)){
+      // A late branch has not observed the resolved state. Validate it on
+      // its actual command-only past, never on a fabricated parent frontier.
+      linear=false;
+      charge(Math.max(1,prefix.length+order.length));
+      const observed=index.closure(e.parentEventIds);
+      requireThat(e.independent!==true&&observed.every(x=>x.type==='command'&&x.independent!==true)&&
+        e.effects.every(x=>x.entityType==='project'&&x.action==='patch'&&Object.keys(x.values).every(k=>k==='title'||k==='description')),
+        'UNSUPPORTED_RESOLUTION_CONTINUATION','Late tak vereist een bestaande niet-relationele projecttekstwijziging.');
+      const prior=projectUncontested(observed);
+      requireThat(prior.status==='known','UNSUPPORTED_RESOLUTION_CONTINUATION','Late tak moet zelfstandig conflictvrij zijn.');
+      applyEffects(prior.state,e.effects);
+      const observedIds=new Set(observed.map(x=>x.eventId));
+      // Require equality of the whole target record AND no unobserved
+      // prefix event touching it, even when a value was later restored.
+      for(const effect of e.effects){
+        const id=effect.entityId;
+        requireThat(prior.state.has(id)&&baseState.has(id)&&
+          equal(prior.state.get(id),baseState.get(id))&&
+          !prefix.some(x=>!observedIds.has(x.eventId)&&x.effects.some(y=>y.entityId===id)),
+          'UNSUPPORTED_RESOLUTION_CONTINUATION','Late wijziging raakt een gewijzigde of onzekere projectidentiteit.');
+      }
+      continue;
+    }
     if(linear&&index.happensBefore(previous,e.eventId)){
       requireThat(e.independent!==true,'INVALID_INDEPENDENT_CONTEXT','Onafhankelijke wijziging vereist een geobserveerd conflict.');
       linearReplay.apply(e.effects);previous=e.eventId;
