@@ -285,3 +285,53 @@ test('encrypted workspace merges offline causal chain after other device resolve
  assert.ok(!JSON.stringify(remote.remote.envelope).includes('Offline second note'));
  assert.ok(!sa.snapshot().includes('Offline second note'));assert.ok(!sb.snapshot().includes('Offline second note'));
 },true));
+
+test('actor identity survives restore, reset/import creates a new actor without reusing sequence numbers',async()=>fixture('workspace-actor-reset',async({a,b,sb,remote,syncA,syncB,syncOptions})=>{
+ const oldA=a.getDeviceId(),oldB=b.getDeviceId();
+ await append(a,2,[patch(p,{description:'First A change'})]);
+ await append(b,3,[patch(q,{description:'First B change'})]);
+ await syncA.syncNow(syncOptions);await syncB.syncNow(syncOptions);await syncA.syncNow(syncOptions);
+ const before=structuredClone(b.getData().events.find(e=>e.eventId===id(3)));
+ assert.equal(before.actorId,oldB);assert.equal(before.actorSeq,1);
+ const backup=makeWorkspace(memory(),'actor-restore-backup');
+ try{
+  await backup.create(backupPassword,appendCommand(emptyDomain(),{eventId:id(10),actorId:id(110),recordedAt:1000,effects:[create(id(210))]}).data);
+  await a.commitRestorePreview(await a.prepareRestorePreview(backup.getEnvelope(),backupPassword));
+  assert.equal(a.getDeviceId(),oldA);
+  await append(a,4,[patch(p,{description:'After restore'})]);
+  assert.equal(a.getData().events.find(e=>e.eventId===id(4)).actorSeq,3);
+  await syncA.syncNow(syncOptions);await syncB.syncNow(syncOptions);
+ }finally{await backup.dispose();}
+ await b.reset();assert.equal(b.isUnlocked(),false);
+ await b.importEnvelopeWithKey(remote.remote.envelope,a.getDataKey(),{syncMeta:{sha:remote.remote.sha,dirty:false}});
+ const newB=b.getDeviceId();assert.notEqual(newB,oldB);assert.notEqual(newB,oldA);
+ assert.deepEqual(b.getData().events.find(e=>e.eventId===id(3)),before);
+ const bytes=sb.snapshot(),rev=b.getRevision(),puts=remote.puts;
+ await assert.rejects(commitWorkspaceMutation(b,{kind:'command',input:{eventId:id(5),actorId:oldB,recordedAt:1005,effects:[patch(q,{title:'Stale actor'})]}}),e=>e.code==='INVALID_MUTATION_ACTOR');
+ assert.equal(sb.snapshot(),bytes);assert.equal(b.getRevision(),rev);assert.equal(remote.puts,puts);
+ await append(b,5,[patch(q,{title:'New installation'})]);
+ const newEvent=b.getData().events.find(e=>e.eventId===id(5));
+ assert.equal(newEvent.actorId,newB);assert.equal(newEvent.actorSeq,1);
+ await syncB.syncNow(syncOptions);await syncA.syncNow(syncOptions);
+ assert.deepEqual(ids(a),[1,2,3,4,5,10].map(id));assert.deepEqual(ids(b),ids(a));
+ assert.deepEqual(a.getData().events.find(e=>e.eventId===id(3)),before);
+},true));
+test('cloned actor with divergent offline commands is rejected without overwriting either encrypted history',async()=>fixture('workspace-actor-clone',async({a,b,sa,sb,remote,syncA,syncB,syncOptions})=>{
+ // Deliberately reproduce a copied browser profile in synthetic storage.
+ // No production profile is accessed, no automatic actor rewrite.
+ const copied=a.getDeviceId();sb.setItem('workspace-actor-clone-b:device-id',copied);
+ assert.equal(b.getDeviceId(),copied);
+ await append(a,2,[patch(p,{description:'Original branch'})]);
+ await append(b,3,[patch(q,{description:'Cloned branch'})]);
+ const left=a.getData().events.find(e=>e.eventId===id(2)),right=b.getData().events.find(e=>e.eventId===id(3));
+ assert.equal(left.actorId,right.actorId);assert.equal(left.actorSeq,right.actorSeq);
+ await syncA.syncNow(syncOptions);
+ const local=sb.snapshot(),rev=b.getRevision(),puts=remote.puts,remoteBefore=remote.remote;
+ await assert.rejects(syncB.syncNow(syncOptions));
+ assert.equal(sb.snapshot(),local);assert.equal(b.getRevision(),rev);assert.equal(remote.puts,puts);
+ assert.deepEqual(remote.remote,remoteBefore);
+ assert.deepEqual(ids(a),[id(1),id(2)]);assert.deepEqual(ids(b),[id(1),id(3)]);
+ const recovered=await b.createRecoveryEnvelope();
+ assert.deepEqual((await decryptJSON(recovered.payload,b.getDataKey())).events.find(e=>e.eventId===id(3)),right);
+ assert.ok(!JSON.stringify(recovered).includes('Cloned branch'));
+},true));

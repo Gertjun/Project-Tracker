@@ -16,3 +16,6 @@
 - Onafhankelijk bewijs op exacte Core-kandidaat: legacy regressies, transactionele fault injection, migratie/crash/retry, D30/D32 races, multi-tab/session, browser op referentieomvang en stressvolume, daadwerkelijk durable reopen en recovery. Geen capaciteitsacceptatie op louter geheugenreplay of export. Project Tracker: na officiële release bytegetrouwe pin, volledige domeinfixture en twee-client/large-remote sync inclusief blobs-fallback, offline reload en oudere clientweigering. Native iPhone/iPad/Windows afzonderlijk; quota en persistentie niet garanderen.
 ## Besluitstatus
 PT-D15 nog niet geaccepteerd. Alleen voorstel en karakterisering; geen Core-/APP-runtimewijziging. Fase 2 blijft open; schema 1 actief. Onafhankelijke domeinwerkzaamheden kunnen doorgaan binnen bestaande scope; geen merge, tag of publicatie zonder akkoord.
+
+## Formele ontwerpacceptatie
+Opdrachtgever accepteert PT-D15 op 4 december 2026, inclusief centrale optionele IndexedDB-opslag, veilige migratie, backwards compatibility, behoud D30–D32 en quotadiagnose; afzonderlijke [D33 PR #83](https://github.com/Gertjun/PWA-Core/pull/83) op immutable 1.11.0. Geen release/merge of appactivering zonder afzonderlijk akkoord; actieve schema 1 en pin 1.11.0 blijven. Bewezen capaciteitstekort blijft open tot volledig geïntegreerde duurzame kluisproef.
