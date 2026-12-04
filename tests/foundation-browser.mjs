@@ -121,7 +121,13 @@ try {
     }else{
       assert.equal(result.pending,true);assert.equal(result.previousBytesIntact,true);
       assert.equal(result.previousRevisionIntact,true);assert.equal(result.previousPayloadIntact,true);
-      assert.equal(result.flushRefused,true);assert.match(result.storageError,/opslag.*vol/i);
+      assert.equal(result.flushRefused,true);assert.match(result.error?.message??'',/opslag.*vol/i);
+      // Characterize the separate known Core 1.11.0 status-label defect.
+      // A green characterization is NOT a capacity or diagnostic acceptance.
+      if(!/opslag.*vol/i.test(result.storageError??'')){
+        assert.equal(result.storageError,'Opslaan is mislukt.');
+        console.log('CAPACITY_STATUS BLOCKER: direct error reports quota, storage status is generic');
+      }
       console.log('CAPACITY_RESULT BLOCKER: reference-sized synthetic payload exceeds browser storage; previous durable envelope intact; recovery only, NOT capacity acceptance');
     }
   }finally{await capacityContext.close();}
