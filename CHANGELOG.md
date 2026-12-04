@@ -3,7 +3,7 @@
 ## 0.1.0 — Project Tracker foundation (niet gepubliceerd)
 - Unieke app-identiteit, lege strikte foundation-kluis, navigatie en thema's.
 - Officiële Core v1.8.0, opt-in validatie en merge-restore voor lege foundation; geen domeinmutaties of historiegarantie vóór fase 2.
-- App-specifieke Node/browser en distributiecontrole; eerste CI 16/16 groen; aanvullende pairingproef en nieuwe exacte kandidaat-CI vereist.
+- App-specifieke Node/browser en distributiecontrole; 17/17 Node en Chromium, officiële distributie gecontroleerd; formeel geaccepteerd op 5f326a7df7e446832d5fac38d65c2e40b26b32fd.
 
 ## Geërfde templatehistorie
 Onderstaande versies zijn geen Project Tracker releases.

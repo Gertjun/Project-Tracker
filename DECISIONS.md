@@ -54,3 +54,6 @@ App-specifieke voorstelbesluiten [PT-D01–PT-D12](docs/phase-0/DECISIONS.md) st
 
 ### PT-D01–PT-D12 – formele acceptatie fase 0 (4 december 2026)
 Opdrachtgever accepteert exacte commit fed524b32a1abc102ddf8d9b11246f44ddc3cb10 inclusief ontwerp, aanvullende controle, ontwikkelprogramma en beperkingen; start fase 1 toegestaan. Geen merge of publicatie. Historische voorstellen blijven leesbaar; status is nu geaccepteerd.
+
+## Formele acceptatie fase 1 (4 december 2026)
+Opdrachtgever accepteert 5f326a7df7e446832d5fac38d65c2e40b26b32fd inclusief [onafhankelijk bewijs en beperkingen](https://github.com/Gertjun/Project-Tracker/pull/1#issuecomment-7409595403). Start fase 2 toegestaan, parallel waar mogelijk. Geen toestemming voor merge/publicatie.
