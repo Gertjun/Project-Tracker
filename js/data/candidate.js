@@ -5,14 +5,23 @@ import {validatePayload as validateFoundation} from './foundation.js';
 import {emptyDomain,assertDomainEnvelope,canonical,requireThat} from './schema.js';
 import {unionEvents,indexEvents} from '../history/causality.js';
 import {projectHistory} from '../history/resolution.js';
+import {inspectConflicts} from '../history/conflicts.js';
 import {assertHistoricalRecords} from '../domain/historical-records.js';
 import {assertCheckpoints,unionCheckpoints} from '../history/checkpoints.js';
-export function assertCandidate(data){
+// Validity of a detached draft is deliberately distinct from installability.
+export function assertDraft(data){
   assertDomainEnvelope(data);
   assertHistoricalRecords(data.events);
   const result=projectHistory(data.events);
-  requireThat(result.status==='known','UNRESOLVED_CONFLICT','Volledige conflictvalidatie is nog niet beschikbaar.');
   assertCheckpoints(data.events,data.checkpoints);
+  if(result.status==='known')return result;
+  const inspected=inspectConflicts(data.events);
+  requireThat(inspected.status==='conflict','INCONSISTENT_PROJECTION','Conflictinspectie wijkt af van projectie.');
+  return {...inspected,conflict:result.conflict};
+}
+export function assertCandidate(data){
+  const result=assertDraft(data);
+  requireThat(result.status==='known','UNRESOLVED_CONFLICT','Conflicterende conceptkluis kan nog niet worden geïnstalleerd.');
   return result;
 }
 export function validateCandidate(data){
@@ -27,11 +36,16 @@ export function migrateCandidate(data){
   assertCandidate(data);
   return structuredClone(data);
 }
+function detachedInput(data){
+  if(validateFoundation(data))return migrateCandidate(data);
+  assertDraft(data);
+  return structuredClone(data);
+}
 export function unionCandidate(local,remote){
-  const a=migrateCandidate(local),b=migrateCandidate(remote);
+  const a=detachedInput(local),b=detachedInput(remote);
   const events=unionEvents(a.events,b.events),checkpoints=unionCheckpoints(events,a.checkpoints,b.checkpoints);
   const data={...emptyDomain(),events,checkpoints};
-  const projection=projectHistory(events);
+  const projection=assertDraft(data);
   // A conflict result is only a detached draft, not an accepted payload.
   // Never strip either input's events to manufacture a valid projection.
   return {data:canonical(data),projection};

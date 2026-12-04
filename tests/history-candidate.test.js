@@ -4,7 +4,7 @@ import {initialData as foundation,validatePayload as oldValidator} from '../js/d
 import {emptyDomain,canonicalString} from '../js/data/schema.js';
 import {appendCommand} from '../js/domain/commands.js';
 import {appendCheckpoint,assertCheckpoints,observationAt} from '../js/history/checkpoints.js';
-import {validateCandidate,migrateCandidate,mergeCandidate,unionCandidate,reconcileCandidate,candidateMutationTimestamp,summarizeCandidateRestore} from '../js/data/candidate.js';
+import {assertDraft,validateCandidate,migrateCandidate,mergeCandidate,unionCandidate,reconcileCandidate,candidateMutationTimestamp,summarizeCandidateRestore} from '../js/data/candidate.js';
 const id=n=>'30000000-0000-4000-8000-'+n.toString(16).padStart(12,'0');
 const actorA=id(100),actorB=id(101),project=id(200);
 const create={entityType:'project',entityId:project,action:'create',values:{title:'Original',description:'',status:'active',priority:3,archived:false}};
@@ -65,4 +65,34 @@ test('safe summary counts exact conflict-free union without exposing content',()
  assert.equal(rows.find(r=>r.label==='Verloren bestaande events').value,0);
  assert.ok(!JSON.stringify(rows).includes('Private fixture'));
  assert.throws(()=>summarizeCandidateRestore(a,b,a),e=>e.code==='HISTORY_LOSS');
+});
+
+test('valid conflicting drafts form associative commutative idempotent unions without installation',()=>{
+ const a=observe(add(base,2,actorA,[edit({title:'A'})]),300,actorA,1100);
+ const b=observe(add(base,3,actorB,[edit({title:'B'})]),301,actorB,1200);
+ const c=add(base,4,id(102),[edit({title:'C'})]);
+ const ab=unionCandidate(a,b),bc=unionCandidate(b,c);
+ const left=unionCandidate(ab.data,c),right=unionCandidate(a,bc.data);
+ assert.deepEqual(left,right);
+ assert.deepEqual(unionCandidate(c,ab.data),left);
+ assert.deepEqual(unionCandidate(left.data,left.data),left);
+ assert.equal(left.data.events.length,4);assert.equal(left.data.checkpoints.length,2);
+ assert.deepEqual(left.projection.conflicts[0].eventIds,[id(2),id(3),id(4)]);
+ assert.equal(assertDraft(left.data).status,'conflict');
+ assert.equal(validateCandidate(left.data),false);
+ assert.throws(()=>mergeCandidate(left.data,c),e=>e.code==='UNRESOLVED_CONFLICT');
+ for(const operation of ['restore','download','force'])assert.throws(()=>reconcileCandidate(a,left.data,{operation}),e=>e.code==='UNRESOLVED_CONFLICT');
+ assert.equal(observationAt(left.data.events,left.data.checkpoints,1100).snapshot[0].fields.title,'A');
+});
+test('invalid branch after a genuine conflict is not accepted as a valid detached draft',()=>{
+ const a=add(base,2,actorA,[edit({title:'A'})]),b=add(base,3,actorB,[edit({title:'B'})]);
+ const d=unionCandidate(a,b).data,good=add(base,4,id(102),[edit({description:'C'})]);
+ const bad=structuredClone(d);
+ const forged=structuredClone(good.events.at(-1));forged.effects[0].values={plannedStart:'2026-12-31',plannedFinish:'2026-12-01'};
+ bad.events.push(forged);
+ assert.throws(()=>assertDraft(bad),e=>e.code==='INVALID_DATES');
+ assert.throws(()=>unionCandidate(bad,a),e=>e.code==='INVALID_DATES');
+ const corrupt=structuredClone(d);corrupt.events[0].recordedAt++;
+ assert.throws(()=>unionCandidate(corrupt,a),e=>e.code==='EVENT_ID_COLLISION');
+ assert.equal(d.events.length,3);
 });
