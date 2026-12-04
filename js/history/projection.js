@@ -2,7 +2,7 @@
 // Resolution and localized conflict projection will extend this contract.
 import {HistoryError,equal,requireThat} from '../data/schema.js';
 import {indexEvents} from './causality.js';
-import {emptyState,applyEffects} from '../domain/state.js';
+import {emptyState,applyEffects,createReplay} from '../domain/state.js';
 export const MAX_REPLAY_WORK=2_000_000;
 const sortedUnique=values=>[...new Set(values)].sort();
 function conflict(type,events,entities,reason){
@@ -44,14 +44,14 @@ export function createWriteIndex(index,tick){
 export function projectUncontested(events,{workLimit=MAX_REPLAY_WORK}={}){
   requireThat(Number.isSafeInteger(workLimit)&&workLimit>0,'REPLAY_LIMIT','Ongeldige replaylimiet.');
   const index=indexEvents(events),processed=[],frontier=new Set();
-  let state=emptyState(),work=0;
+  const replay=createReplay();let work=0;
   function tick(){requireThat(++work<=workLimit,'REPLAY_LIMIT','Projectiereconstructie overschrijdt de veilige werklimiet.');}
   const writes=createWriteIndex(index,tick);
   // Each earlier event has already been checked on its own observed history.
   function replayObserved(ids){
-    let result=emptyState();
-    for(const e of index.closure(ids)){tick();result=applyEffects(result,e.effects);}
-    return result;
+    const observed=createReplay();
+    for(const e of index.closure(ids)){tick();observed.apply(e.effects);}
+    return observed.snapshot();
   }
   for(const event of index.order){
     tick();
@@ -68,7 +68,7 @@ export function projectUncontested(events,{workLimit=MAX_REPLAY_WORK}={}){
         if(type)return conflict(type,[previous.event.eventId,event.eventId],[effect.entityId],'Gelijktijdige onverenigbare commando-effecten.');
       }
     }
-    try{state=applyEffects(state,event.effects);}
+    try{replay.apply(event.effects);}
     catch(error){
       if(!concurrent||!(error instanceof HistoryError))throw error;
       // The command is valid in its own causal context, but not combined.
@@ -81,5 +81,5 @@ export function projectUncontested(events,{workLimit=MAX_REPLAY_WORK}={}){
     for(const id of event.parentEventIds)frontier.delete(id);
     frontier.add(event.eventId);
   }
-  return {status:'known',state,frontier:index.frontier};
+  return {status:'known',state:replay.snapshot(),frontier:index.frontier};
 }

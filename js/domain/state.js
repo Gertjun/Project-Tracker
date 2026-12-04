@@ -81,7 +81,7 @@ export function assertState(state){
   }
   acyclic(work,hierarchy,'HIERARCHY_CYCLE');acyclic(work,dependencies,'DEPENDENCY_CYCLE');
 }
-export function applyEffects(state,effects){
+function transition(state,effects){
   requireThat(state instanceof Map&&Array.isArray(effects)&&effects.length>0,'INVALID_COMMAND','Ongeldig commando.');
   const next=new Map(state),seen=new Set();
   for(const effect of effects){
@@ -102,6 +102,20 @@ export function applyEffects(state,effects){
   }
   // Validate only after all effects: an intermediate invalid tree is never exposed.
   assertState(next);
-  // Return detached state: caller cannot mutate the previous projection through it.
-  return new Map([...next].map(([id,r])=>[id,structuredClone(r)]));
+  return next;
+}
+export function applyEffects(state,effects){
+  return detachState(transition(state,effects));
+}
+function detachState(state){
+  return new Map([...state].map(([id,r])=>[id,structuredClone(r)]));
+}
+// A private replay never exposes the shared records of intermediate states.
+// Each transition is still fully validated and all effects applied atomically.
+export function createReplay(initial=emptyState()){
+  let current=detachState(initial);
+  return Object.freeze({
+    apply(effects){current=transition(current,effects);},
+    snapshot(){return detachState(current);}
+  });
 }

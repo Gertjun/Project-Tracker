@@ -3,9 +3,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {performance} from 'node:perf_hooks';
 import {projectHistory} from '../js/history/resolution.js';
-import {indexEvents} from '../js/history/causality.js';
+import {indexEvents,unionEvents} from '../js/history/causality.js';
 import {projectUncontested} from '../js/history/projection.js';
 import {emptyDomain} from '../js/data/schema.js';
+import {inspectConflicts} from '../js/history/conflicts.js';
+import {createReplay,emptyState,applyEffects} from '../js/domain/state.js';
+import {createCheckpoint,assertCheckpoint} from '../js/history/checkpoints.js';
 import {validateCandidate} from '../js/data/candidate.js';
 const id=n=>'d0000000-0000-4000-8000-'+n.toString(16).padStart(12,'0');
 function fixture(count,projects){
@@ -35,4 +38,44 @@ test('formerly blocked 2100 same-entity writes and 10000 writes remain intact; w
   t.diagnostic('PERF_HOT '+JSON.stringify({events:count,ms:Math.round(performance.now()-start)}));
   assert.throws(()=>projectUncontested(data.events,{workLimit:count-1}),e=>e.code==='REPLAY_LIMIT');
  }
+});
+
+test('private replay snapshots detached; failed atomic transition preserves previous state',()=>{
+ const fixtureData=fixture(3,1),replay=createReplay(),first=fixtureData.events[0].effects;
+ replay.apply(first);const before=replay.snapshot(),other=replay.snapshot();
+ before.values().next().value.fields.title='Tampered snapshot';
+ assert.equal(other.values().next().value.fields.title,'Synthetic 1');
+ assert.equal(replay.snapshot().values().next().value.fields.title,'Synthetic 1');
+ assert.throws(()=>replay.apply([{...first[0],entityId:id(300001)},{...first[0],action:'patch',values:{title:''}}]));
+ assert.deepEqual(replay.snapshot(),other);
+ for(const e of fixtureData.events.slice(1))replay.apply(e.effects);
+ assert.deepEqual(replay.snapshot(),fixtureData.events.reduce((state,e)=>applyEffects(state,e.effects),emptyState()));
+});
+test('long common history with two genuine concurrent tips remains validated within existing conflict budget',t=>{
+ const d=fixture(10000,10),last=d.events.at(-1),entityId=id(200000);
+ const branch=(n,actorId,title)=>({...last,eventId:id(n),actorId,actorSeq:1,parentEventIds:[last.eventId],effects:[{entityType:'project',entityId,action:'patch',values:{title}}]});
+ const a=branch(11000,id(100001),'A'),b=branch(11001,id(100002),'B'),events=[...d.events,a,b],start=performance.now();
+ const result=inspectConflicts(events);
+ assert.equal(result.status,'conflict');assert.deepEqual(result.conflicts[0].eventIds,[a.eventId,b.eventId]);
+ assert.equal(result.safeState.size,9);assert.equal(events.length,10002);
+ t.diagnostic('PERF_BRANCH '+JSON.stringify({events:events.length,ms:Math.round(performance.now()-start)}));
+ const forged=structuredClone(events);forged.at(-1).effects[0].values={plannedStart:'2026-12-31',plannedFinish:'2026-12-01'};
+ assert.throws(()=>inspectConflicts(forged),e=>e.code==='INVALID_DATES');
+});
+test('reference-size fixture: 10 projects, 1000 work items, 10000 events and checkpoint',t=>{
+ const actorId=id(100000),events=[];
+ for(let n=1;n<=10000;n++){
+  let effect;
+  if(n<=10)effect={entityType:'project',entityId:id(200000+n),action:'create',values:{title:'Project '+n,description:'',status:'active',priority:3,archived:false}};
+  else if(n<=1010)effect={entityType:'workItem',entityId:id(300000+n-11),action:'create',values:{projectId:id(200001+((n-11)%10)),parentId:null,kind:'task',title:'Work '+n,status:'todo',archived:false,required:true,acceptanceRequired:false,weight:1,progressMode:'manual',progress:0,orderKey:n}};
+  else effect={entityType:'workItem',entityId:id(300000+((n-1011)%1000)),action:'patch',values:{title:'Revision '+n}};
+  events.push({eventId:id(n),actorId,actorSeq:n,parentEventIds:n===1?[]:[id(n-1)],eventVersion:1,recordedAt:1000+n,type:'command',effects:[effect]});
+ }
+ const start=performance.now(),p=projectHistory(events),replayed=performance.now();
+ assert.equal(p.status,'known');assert.equal(p.state.size,1010);
+ assert.equal(p.state.get(id(300989)).fields.title,'Revision 10000');
+ const cp=createCheckpoint(events,{id:id(400000),actorId,observedAt:12000});
+ assertCheckpoint(events,cp);
+ const end=performance.now();
+ t.diagnostic('PERF_REFERENCE '+JSON.stringify({events:events.length,projects:10,items:1000,checkpoints:1,bytes:Buffer.byteLength(JSON.stringify({...emptyDomain(),events,checkpoints:[cp]})),replayMs:Math.round(replayed-start),checkpointCreateVerifyMs:Math.round(end-replayed)}));
 });

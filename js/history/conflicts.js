@@ -4,7 +4,7 @@
 import {HistoryError,equal,requireThat} from '../data/schema.js';
 import {indexEvents} from './causality.js';
 import {projectUncontested,createWriteIndex} from './projection.js';
-import {emptyState,applyEffects,assertState} from '../domain/state.js';
+import {emptyState,applyEffects,assertState,createReplay} from '../domain/state.js';
 import {assertHistoricalRecords} from '../domain/historical-records.js';
 const sorted=x=>[...new Set(x)].sort();
 const relationKeys=['projectId','parentId','targetId','predecessorId','successorId','categoryId','ownerId','reviewerLabel','relatedId','decisionId','baselineId','actionId','supersedes','workItemId','correctionOf'];
@@ -47,9 +47,17 @@ export function inspectConflicts(events,{workLimit=200000}={}){
   let work=0;
   const charge=(n=1)=>requireThat((work+=n)<=workLimit,'REPLAY_LIMIT','Conflictinspectie overschrijdt de veilige werklimiet.');
   const verified=new Set();
+  let linear=true,previous=null,linearReplay=createReplay();
   // Validate in topological order. Only already verified independent events
   // may bypass causal blocking in a smaller observed prefix.
   for(const event of index.order){
+    if(linear&&(!previous||index.happensBefore(previous,event.eventId))){
+      charge();
+      requireThat(event.independent!==true,'INVALID_INDEPENDENT_CONTEXT','Onafhankelijke wijziging vereist een geobserveerd conflict.');
+      linearReplay.apply(event.effects);previous=event.eventId;
+      continue;
+    }
+    linear=false;
     charge(Math.max(1,events.length));
     const past=index.closure(event.parentEventIds);
     const prior=event.independent===true||past.some(e=>e.independent===true)
@@ -124,11 +132,11 @@ function inspectProjection(index,charge,verified,baseState=emptyState(),history=
   // concurrent structural changes can still violate combined invariants.
   // In that case withhold the entire concurrent group conservatively.
   while(true){
-    state=baseState;const applied=[];let failure=null;
+    const replay=createReplay(baseState),applied=[];let failure=null;
     for(const e of index.order){
       charge();
       if(blocked.has(e.eventId))continue;
-      try{state=applyEffects(state,e.effects);applied.push(e);}
+      try{replay.apply(e.effects);applied.push(e);}
       catch(error){
         if(!(error instanceof HistoryError))throw error;
         const others=applied.filter(x=>!index.happensBefore(x.eventId,e.eventId));
@@ -136,7 +144,7 @@ function inspectProjection(index,charge,verified,baseState=emptyState(),history=
         failure={type:'structural',eventIds:sorted([e.eventId,...others.map(x=>x.eventId)]),reason:error.code};break;
       }
     }
-    if(!failure)break;
+    if(!failure){state=replay.snapshot();break;}
     edges.push(failure);groups=connectedGroups(edges);blocked=blockedFor(groups);
   }
   if(!groups.length)return {status:'known',state,frontier:index.frontier,conflicts:[],blockedEventIds:[],unknownEntityIds:[],safeState:state};
@@ -163,11 +171,19 @@ export function inspectEpoch(index,anchor,baseState,order,{workLimit=200000}={})
   let work=0;
   const charge=(n=1)=>requireThat((work+=n)<=workLimit,'REPLAY_LIMIT','Resolutie-epoch overschrijdt de veilige werklimiet.');
   const verified=new Set();
+  let linear=true,previous=anchor,linearReplay=createReplay(baseState);
   for(const e of order){
-    charge(Math.max(1,baseState.size+order.length));
+    charge();
     requireThat(e.type==='command'&&index.happensBefore(anchor,e.eventId)&&e.parentEventIds.every(id=>prefixIds.has(id)||segmentIds.has(id)),
       'UNSUPPORTED_RESOLUTION_CONTINUATION','Nieuwe commando’s moeten op de eerdere resolutie voortbouwen.');
     requireThat(!e.effects.some(x=>x.action==='create'&&reserved.has(x.entityId)),'ENTITY_ID_COLLISION','Historische identiteit blijft gereserveerd.');
+    if(linear&&index.happensBefore(previous,e.eventId)){
+      requireThat(e.independent!==true,'INVALID_INDEPENDENT_CONTEXT','Onafhankelijke wijziging vereist een geobserveerd conflict.');
+      linearReplay.apply(e.effects);previous=e.eventId;
+      continue;
+    }
+    linear=false;
+    charge(Math.max(1,baseState.size+order.length));
     const past=index.closure(e.parentEventIds).filter(x=>segmentIds.has(x.eventId));
     const prior=inspectProjection(segmentView(index,past,anchor),charge,verified,baseState,[...prefix,...past]);
     if(e.independent===true){assertIndependentEffects(prior,e.effects);verified.add(e.eventId);}
