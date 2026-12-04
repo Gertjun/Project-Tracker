@@ -64,4 +64,66 @@ try {
   await page.getByText('Nog geen planning',{exact:true}).waitFor();
   assert.deepEqual(errors,[]);
   console.log('PASS: foundation setup, identity, navigation, theme, lock and offline reopen');
+  // Capacity characterization only: real browser storage + pinned Core crypto.
+  // The byte-equivalent synthetic payload is deliberately not a domain fixture.
+  // Separate empty origin context; no active app, actual remote or credentials.
+  const capacityContext=await browser.newContext();
+  await capacityContext.route('**/*',route=>route.request().url().startsWith(origin+'/')?route.continue():route.abort());
+  try {
+    const probe=await capacityContext.newPage();
+    await probe.goto(origin+'/Project-Tracker/tests/fixtures/storage-probe.html');
+    const result=await probe.evaluate(async()=>{
+      const {createVault}=await import('../../js/core/vault-factory.js');
+      const {decryptJSON}=await import('../../js/core/crypto.js');
+      const targetBytes=4197132;
+      const small={schema:1,syntheticText:'small'};
+      const empty={schema:1,syntheticText:''};
+      const large={...empty,syntheticText:'x'.repeat(targetBytes-new TextEncoder().encode(JSON.stringify(empty)).length)};
+      const validator=d=>d?.schema===1&&typeof d.syntheticText==='string'&&Object.keys(d).length===2;
+      const v=createVault({storagePrefix:'pt-capacity-probe',kdfIterations:100000,validatePayload:validator,restoreMode:'merge',reconcilePayload:(a,b)=>b});
+      const pw='Synthetic capacity probe password';
+      await v.create(pw,small);
+      const oldRaw=localStorage.getItem(v.KEYS.vault),oldRevision=v.getPersistedRevision();
+      const handle=v.beginDataUpdate();
+      let error=null;
+      try{await v.commitDataUpdate(handle,large);}catch(e){error={name:e.name,message:e.message};}
+      const status=v.getStorageStatus();
+      const raw=localStorage.getItem(v.KEYS.vault);
+      const persisted=await decryptJSON(JSON.parse(raw).payload,v.getDataKey());
+      const recovery=await v.createRecoveryEnvelope();
+      const recoveryPlain=await decryptJSON(recovery.payload,v.getDataKey());
+      const info={plainBytes:new TextEncoder().encode(JSON.stringify(large)).length,
+        envelopeBytes:new TextEncoder().encode(JSON.stringify(recovery)).length,
+        durable:!error&&!status.pending&&persisted.syntheticText===large.syntheticText,
+        pending:status.pending,error,storageError:status.lastError?.message??null,
+        previousBytesIntact:raw===oldRaw,previousRevisionIntact:v.getPersistedRevision()===oldRevision,
+        previousPayloadIntact:persisted.syntheticText===small.syntheticText,
+        memoryIntact:v.getData().syntheticText===large.syntheticText,
+        recoveryIntact:recoveryPlain.syntheticText===large.syntheticText};
+      if(info.durable){v.lock();await v.unlockWithPassword(pw);info.reopenIntact=v.getData().syntheticText===large.syntheticText;await v.dispose();}
+      else{
+        let refused=false;
+        try{await v.flush();}catch(e){refused=e.name==='StorageWriteError';}
+        info.flushRefused=refused;
+        // Pending state is not a successful write; close only this synthetic
+        // browser context after verifying recoverability and old durable bytes.
+      }
+      return info;
+    });
+    console.log('CAPACITY_REFERENCE '+JSON.stringify(result));
+    assert.equal(result.plainBytes,4197132);
+    assert.ok(result.envelopeBytes>result.plainBytes);
+    assert.equal(result.memoryIntact,true);
+    assert.equal(result.recoveryIntact,true);
+    if(result.durable){
+      assert.equal(result.pending,false);assert.equal(result.reopenIntact,true);
+      console.log('CAPACITY_RESULT reference-sized synthetic payload persisted and reopened in this Chromium runner');
+    }else{
+      assert.equal(result.pending,true);assert.equal(result.previousBytesIntact,true);
+      assert.equal(result.previousRevisionIntact,true);assert.equal(result.previousPayloadIntact,true);
+      assert.equal(result.flushRefused,true);assert.match(result.storageError,/opslag.*vol/i);
+      console.log('CAPACITY_RESULT BLOCKER: reference-sized synthetic payload exceeds browser storage; previous durable envelope intact; recovery only, NOT capacity acceptance');
+    }
+  }finally{await capacityContext.close();}
+
 } finally {await browser?.close();await new Promise(r=>server.close(r));}
