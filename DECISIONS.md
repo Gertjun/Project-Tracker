@@ -60,3 +60,5 @@ Opdrachtgever accepteert 5f326a7df7e446832d5fac38d65c2e40b26b32fd inclusief [ona
 
 ### PT-D13 – optionele inhoudelijke herstelpreview (4 december 2026)
 Opdrachtgever accepteert centrale ontwikkeling, opt-in, backwards compatibility, behoud actuele beveiligingsgegevens en revisiegebonden bevestiging. PWA-Core D30 in [concept-PR #79](https://github.com/Gertjun/PWA-Core/pull/79), kandidaat 1.9.0. Project Tracker blijft op officiële 1.8.0 tot afzonderlijke Core-acceptatie, merge en publicatie. Parallel door met fase 2; geen merge/publicatie zonder toestemming.
+
+PT-D13 / Core D30 technisch geaccepteerd door opdrachtgever op 69ffc3b61eafaf1ea4973be6dcb084251ea4f398; releasevoorbereiding en eindvalidatie toegestaan, geen merge/tag/publicatie. Project Tracker blijft officiële v1.8.0 gebruiken.

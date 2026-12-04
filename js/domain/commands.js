@@ -2,14 +2,14 @@
 // after the complete phase-2 validation/reconciliation contract is ready.
 import {assertDomainEnvelope,EVENT_VERSION,LIMITS,requireThat} from '../data/schema.js';
 import {indexEvents,assertEvent} from '../history/causality.js';
-import {projectUncontested} from '../history/projection.js';
+import {projectHistory} from '../history/resolution.js';
 import {applyEffects} from './state.js';
 import {assertCheckpoints} from '../history/checkpoints.js';
 export function appendCommand(data,{eventId,actorId,recordedAt,effectiveDate,reason,effects}){
   assertDomainEnvelope(data);
   assertCheckpoints(data.events,data.checkpoints);
   requireThat(data.events.length<LIMITS.events,'EVENT_LIMIT','Eventlimiet bereikt.');
-  const index=indexEvents(data.events),projection=projectUncontested(data.events);
+  const index=indexEvents(data.events),projection=projectHistory(data.events);
   requireThat(projection.status==='known','UNRESOLVED_CONFLICT','Los het conflict op voordat een commando wordt toegevoegd.');
   requireThat(!index.byId.has(eventId)&&!data.checkpoints.some(x=>x.id===eventId),'EVENT_ID_COLLISION','Event-ID is reeds gebruikt.');
   const actorSeq=(index.byActor.get(actorId)?.size||0)+1;
@@ -20,4 +20,20 @@ export function appendCommand(data,{eventId,actorId,recordedAt,effectiveDate,rea
   const state=applyEffects(projection.state,event.effects);
   const next=structuredClone(data);next.events.push(event);indexEvents(next.events);assertCheckpoints(next.events,next.checkpoints);
   return {data:next,event:structuredClone(event),state};
+}
+
+export function appendResolution(data,{eventId,actorId,recordedAt,reason,resolves,effects}){
+  assertDomainEnvelope(data);assertCheckpoints(data.events,data.checkpoints);
+  const index=indexEvents(data.events);
+  requireThat(data.events.length<LIMITS.events,'EVENT_LIMIT','Eventlimiet bereikt.');
+  requireThat(!index.byId.has(eventId)&&!data.checkpoints.some(x=>x.id===eventId),'EVENT_ID_COLLISION','Event-ID is reeds gebruikt.');
+  const event={eventId,actorId,actorSeq:(index.byActor.get(actorId)?.size||0)+1,
+    parentEventIds:index.frontier,eventVersion:EVENT_VERSION,recordedAt,type:'resolution',
+    reason,resolves:structuredClone(resolves),effects:structuredClone(effects)};
+  assertEvent(event);
+  const next=structuredClone(data);next.events.push(event);
+  const projection=projectHistory(next.events);
+  requireThat(projection.status==='known','UNRESOLVED_CONFLICT','Resolutie levert geen geldige projectie.');
+  assertCheckpoints(next.events,next.checkpoints);
+  return {data:next,event:structuredClone(event),state:projection.state};
 }

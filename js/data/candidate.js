@@ -4,11 +4,11 @@
 import {validatePayload as validateFoundation} from './foundation.js';
 import {emptyDomain,assertDomainEnvelope,canonical,requireThat} from './schema.js';
 import {unionEvents,indexEvents} from '../history/causality.js';
-import {projectUncontested} from '../history/projection.js';
+import {projectHistory} from '../history/resolution.js';
 import {assertCheckpoints,unionCheckpoints} from '../history/checkpoints.js';
 export function assertCandidate(data){
   assertDomainEnvelope(data);
-  const result=projectUncontested(data.events);
+  const result=projectHistory(data.events);
   requireThat(result.status==='known','UNRESOLVED_CONFLICT','Volledige conflictvalidatie is nog niet beschikbaar.');
   assertCheckpoints(data.events,data.checkpoints);
   return result;
@@ -29,7 +29,7 @@ export function unionCandidate(local,remote){
   const a=migrateCandidate(local),b=migrateCandidate(remote);
   const events=unionEvents(a.events,b.events),checkpoints=unionCheckpoints(events,a.checkpoints,b.checkpoints);
   const data={...emptyDomain(),events,checkpoints};
-  const projection=projectUncontested(events);
+  const projection=projectHistory(events);
   // A conflict result is only a detached draft, not an accepted payload.
   // Never strip either input's events to manufacture a valid projection.
   return {data:canonical(data),projection};

@@ -1,11 +1,11 @@
 // Observations are local causal frontiers, not a proof of global history.
 import {exact,uuid,timestamp,sortedUniqueIds,PROJECTION_VERSION,LIMITS,canonical,equal,requireThat} from '../data/schema.js';
 import {indexEvents} from './causality.js';
-import {projectUncontested} from './projection.js';
+import {projectHistory} from './resolution.js';
 function snapshot(state){return [...state.values()].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).map(canonical);}
 export function createCheckpoint(events,{id,actorId,observedAt,frontier=indexEvents(events).frontier}){
   requireThat(uuid(id)&&uuid(actorId)&&timestamp(observedAt)&&sortedUniqueIds(frontier),'INVALID_CHECKPOINT','Ongeldig observatiepunt.');
-  const observed=indexEvents(events).closure(frontier),projection=projectUncontested(observed);
+  const observed=indexEvents(events).closure(frontier),projection=projectHistory(observed);
   requireThat(projection.status==='known','UNKNOWN_CHECKPOINT','Geen betrouwbare projectie op deze frontier.');
   // A non-maximal, redundant frontier is not a canonical checkpoint.
   requireThat(equal(projection.frontier,frontier),'INVALID_FRONTIER','Checkpointfrontier is niet maximaal.');
