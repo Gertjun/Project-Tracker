@@ -3,7 +3,7 @@
 import {canonical,equal,requireThat} from '../data/schema.js';
 import {indexEvents} from '../history/causality.js';
 import {projectHistory} from '../history/resolution.js';
-import {leafScope,captureLeafScope,compareLeafRevision} from './acceptance-scope.js';
+import {leafScope,captureLeafScope,compareLeafRevision,activeScope} from './acceptance-scope.js';
 const live=r=>r&&!r.fields.archived&&r.fields.status!=='cancelled';
 const sortIds=a=>a.sort((x,y)=>x.id<y.id?-1:x.id>y.id?1:0);
 const observed=(events,frontier)=>{
@@ -45,7 +45,7 @@ export function baselineSnapshot(events,projectId,frontier=indexEvents(events).f
   const {state}=observed(events,frontier),project=state.get(projectId);
   requireThat(project?.type==='project'&&live(project),'INVALID_BASELINE_SCOPE','Actief project vereist.');
   const calendar=project.fields.calendar||{timeZone:'Europe/Amsterdam',mode:'weekdays',holidays:[]};
-  const items=sortIds([...state.values()].filter(r=>r.type==='workItem'&&r.fields.projectId===projectId&&live(r)).map(r=>({
+  const items=sortIds([...state.values()].filter(r=>r.type==='workItem'&&r.fields.projectId===projectId&&activeScope(state,r.id)).map(r=>({
     id:r.id,parentId:r.fields.parentId,kind:r.fields.kind,title:r.fields.title,weight:r.fields.weight,
     scopeUnits:r.fields.scopeUnits??1,required:r.fields.required,acceptanceRequired:r.fields.acceptanceRequired,
     plannedStart:r.fields.plannedStart??null,plannedFinish:r.fields.plannedFinish??null,duration:r.fields.duration??null
@@ -97,7 +97,7 @@ export function acceptanceStatus(events,targetId){
   const p=projectHistory(events);
   if(p.status!=='known')return {status:'unknown',reason:'CONFLICT'};
   const r=p.state.get(targetId);
-  if(r?.type!=='workItem'||!live(r)||!live(p.state.get(r.fields.projectId))||!r.fields.acceptanceRequired)return {status:'notApplicable'};
+  if(r?.type!=='workItem'||!activeScope(p.state,targetId)||!r.fields.acceptanceRequired)return {status:'notApplicable'};
   if([...p.state.values()].some(x=>x.type==='workItem'&&x.fields.parentId===targetId&&live(x)))return {status:'unknown',reason:'GROUP_SCOPE'};
   const current=tips(p.state,'acceptanceAttempt',targetId);
   if(!current.length)return {status:'notAccepted'};

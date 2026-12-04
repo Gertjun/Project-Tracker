@@ -81,3 +81,19 @@ test('baseline freezes plan, scope, weights, calendar and cross-project edges; r
  code(()=>add(second,6,[patch('baseline',id(400),{title:'Rewrite'})]),'IMMUTABLE_ENTITY');
  const corrupt=structuredClone(second);corrupt.events.at(-1).effects[0].values.observedFrontier=[id(1)];assert.equal(validateCandidate(corrupt),false);
 });
+
+test('cancelled ancestor removes descendant from current scope without changing old baseline or acceptance',()=>{
+ const parent=id(220),child=id(221);
+ const d=add(base,2,[create('workItem',parent,{...work.values,kind:'phase',progressMode:'derived',progress:null}),create('workItem',child,{...work.values,parentId:parent,kind:'task'})]);
+ const leaf=add(d,3,[attempt(d,3,id(320),{targetId:child,evidenceIds:[],reason:'Explicit child review'})]);
+ const before=add(leaf,4,[create('baseline',id(420),baselineFields(leaf.events,{projectId:p,title:'Before',reason:'Freeze',recordedAt:1004}))]);
+ assert.equal(acceptanceStatus(before.events,child).status,'accepted');
+ const old=readBaseline(before.events,id(420));
+ const cancelled=add(before,5,[patch('workItem',parent,{status:'cancelled'})]);
+ assert.equal(acceptanceStatus(cancelled.events,child).status,'notApplicable');
+ assert.ok(!baselineSnapshot(cancelled.events,p).items.some(r=>r.id===child||r.id===parent));
+ assert.deepEqual(readBaseline(cancelled.events,id(420)),old);
+ code(()=>attempt(cancelled,6,id(321),{targetId:child,evidenceIds:[],reason:'No',supersedes:id(320)}),'INVALID_ACCEPTANCE_SCOPE');
+ const restored=add(cancelled,7,[patch('workItem',parent,{status:'todo'})]);
+ assert.equal(acceptanceStatus(restored.events,child).reason,'SCOPE_CHANGED');
+});

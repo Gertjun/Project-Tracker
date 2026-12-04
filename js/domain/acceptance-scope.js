@@ -4,12 +4,28 @@ import {canonical,equal,requireThat,uuid} from '../data/schema.js';
 import {projectHistory} from '../history/resolution.js';
 import {indexEvents} from '../history/causality.js';
 const live=r=>r&&!r.fields.archived&&r.fields.status!=='cancelled';
+// An active leaf must belong to an active project and an entirely active
+// ancestor chain. Keep cancelled scope in history, not in current measures.
+export function activeScope(state,targetId){
+  const target=state.get(targetId);
+  if(target?.type!=='workItem'||!live(target)||!live(state.get(target.fields.projectId)))return false;
+  let parentId=target.fields.parentId;const seen=new Set([targetId]);
+  while(parentId){
+    if(seen.has(parentId))return false;
+    seen.add(parentId);
+    const parent=state.get(parentId);
+    if(parent?.type!=='workItem'||!live(parent)||parent.fields.projectId!==target.fields.projectId)return false;
+    parentId=parent.fields.parentId;
+  }
+  return true;
+}
+
 const pick=(fields,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(fields,k)).map(k=>[k,fields[k]]));
 const scopeFields=['projectId','parentId','kind','title','description','required','acceptanceRequired','progressMode'];
 const sorted=rows=>rows.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
 export function leafScope(state,targetId){
   const target=state.get(targetId);
-  requireThat(uuid(targetId)&&target?.type==='workItem'&&live(target),'INVALID_ACCEPTANCE_SCOPE','Actief werkitem vereist.');
+  requireThat(uuid(targetId)&&target?.type==='workItem'&&activeScope(state,targetId),'INVALID_ACCEPTANCE_SCOPE','Actief werkitem vereist.');
   requireThat(![...state.values()].some(r=>r.type==='workItem'&&r.fields.parentId===targetId&&live(r)),
     'NON_LEAF_SCOPE','Groepsacceptatie vereist expliciete bladversies.');
   const project=state.get(target.fields.projectId);
@@ -30,7 +46,7 @@ export function compareLeafScope(events,observation){
   const current=projectHistory(events);
   if(current.status!=='known')return {status:'unknown',reason:'CONFLICT'};
   const target=current.state.get(observation.scope.targetId);
-  if(!live(target)||!live(current.state.get(target.fields.projectId)))return {status:'changed',reason:'INACTIVE'};
+  if(!activeScope(current.state,observation.scope.targetId))return {status:'changed',reason:'INACTIVE'};
   if([...current.state.values()].some(r=>r.type==='workItem'&&r.fields.parentId===target.id&&live(r)))return {status:'changed',reason:'SCOPE_EXPANDED'};
   const now=leafScope(current.state,target.id);
   return equal(now,before.scope)?{status:'unchanged'}:{status:'changed',reason:'CONTENT_OR_CRITERIA'};
@@ -51,7 +67,7 @@ export function compareLeafRevision(events,observation){
     const p=projectHistory(index.closure(frontier));
     if(p.status!=='known')return {status:'unknown'};
     const target=p.state.get(targetId);
-    if(!live(target)||!live(p.state.get(target.fields.projectId)))return {status:'inactive'};
+    if(!activeScope(p.state,targetId))return {status:'inactive'};
     if([...p.state.values()].some(r=>r.type==='workItem'&&r.fields.parentId===targetId&&live(r)))return {status:'expanded'};
     return {status:'leaf',scope:leafScope(p.state,targetId)};
   }
