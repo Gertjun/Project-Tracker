@@ -65,7 +65,7 @@ test('late descendants, concurrent resolutions, and forged selection do not get 
  code(()=>select(draft(later,b),[id(2)]),'UNSUPPORTED_SELECTION_DESCENDANTS');
  const first=select(d,[id(2)]).data;
  const second=appendSelection(d,{eventId:id(21),actorId:id(105),recordedAt:1200,reason:'Explicit other choice',selectedEventIds:[id(3)]}).data;
- code(()=>unionCandidate(first,second),'UNSUPPORTED_RESOLUTION_CHAIN');
+ const rivals=unionCandidate(first,second);assert.equal(rivals.projection.conflict.type,'concurrent-resolution');assert.equal(rivals.projection.state,null);assert.equal(validateCandidate(rivals.data),false);
  code(()=>unionCandidate(first,later),'UNSUPPORTED_RESOLUTION_CONTINUATION');
  const tampered=structuredClone(first);tampered.events.at(-1).selectedEventIds=[id(3)];
  assert.equal(validateCandidate(tampered),false);

@@ -38,11 +38,31 @@ test('second and third sequential selections observe exact resolved epochs and p
  const bad=structuredClone(third);bad.events.at(-1).resolves=[id(5),id(9)];
  assert.equal(validateCandidate(bad),false);
 });
-test('competing resolutions and late events outside first causal barrier are still rejected',()=>{
+test('competing first resolutions remain explicit and require a new review; late branches still rejected',()=>{
  const rival=choose(unionCandidate(left,right).data,11,D,[id(3)]);
- assert.throws(()=>unionCandidate(first,rival),e=>e.code==='UNSUPPORTED_RESOLUTION_CHAIN');
+ const checkpoint=appendCheckpoint(first,{id:id(301),actorId:C,observedAt:6000}).data;
+ const draft=unionCandidate(checkpoint,rival);
+ assert.equal(draft.projection.status,'conflict');assert.equal(draft.projection.conflict.type,'concurrent-resolution');
+ assert.deepEqual(draft.projection.conflict.eventIds,[id(4),id(11)]);
+ assert.equal(draft.projection.state,null);assert.equal(draft.projection.safeState.size,0);
+ assert.equal(validateCandidate(draft.data),false);
+ assert.deepEqual(unionCandidate(rival,checkpoint),draft);
+ assert.throws(()=>mergeCandidate(checkpoint,rival),e=>e.code==='UNRESOLVED_CONFLICT');
+ assert.throws(()=>choose(draft.data,13,E,[id(4),id(11)]),e=>e.code==='INVALID_RESOLUTION_REVIEW');
+ const reviewed=choose(draft.data,13,E,[id(11)]);
+ assert.equal(reviewed.events.length,6);assert.equal(validateCandidate(reviewed),true);
+ assert.equal(projectHistory(reviewed.events).state.get(p).fields.title,'Right');
+ assert.deepEqual(reviewed.events.at(-1).resolves,[id(4),id(11)]);
+ assert.equal(observationAt(reviewed.events,reviewed.checkpoints,6000).snapshot.find(r=>r.id===p).fields.title,'Left');
+ assert.deepEqual(mergeCandidate(reviewed,checkpoint),mergeCandidate(checkpoint,reviewed));
+ const continued=add(reviewed,14,A,[patch(q,{title:'After review'})]);
+ assert.equal(projectHistory(continued.events).state.get(q).fields.title,'After review');
+ const bad=structuredClone(reviewed);bad.events.at(-1).effects[0].values.title='Forged';
+ assert.equal(validateCandidate(bad),false);
  const late=add(right,12,B,[patch(q,{title:'Late'})]);
  assert.throws(()=>unionCandidate(first,late),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
+ const descendant=add(first,15,C,[patch(q,{title:'Descendant'})]);
+ assert.throws(()=>unionCandidate(descendant,rival),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
 });
 test('new epoch never allows forged independent marker or reuse of suppressed identity',()=>{
  const a=add(base,2,A,[create(id(250)),patch(p,{title:'Left'})]),b=add(base,3,B,[patch(p,{title:'Right'})]);
@@ -76,4 +96,27 @@ test('late concurrent change to previously safe project in later epoch blocks it
  assert.equal(merged.projection.safeState.has(p),false);assert.equal(merged.projection.safeState.has(q),false);
  assert.ok(merged.projection.blockedEventIds.includes(id(7)));assert.equal(merged.data.events.length,8);
  assert.deepEqual(unionCandidate(late,independent),merged);
+});
+
+test('concurrent resolutions with a different observed frontier or later competing reviews fail closed',()=>{
+ const common=unionCandidate(left,right).data;
+ const rival=choose(common,11,D,[id(3)]);
+ const third=add(base,12,E,[patch(q,{description:'Other observation'})]);
+ const different=choose(unionCandidate(common,third).data,13,E,[id(3)]);
+ assert.throws(()=>unionCandidate(first,different),e=>e.code==='UNSUPPORTED_RESOLUTION_CHAIN');
+ const draft=unionCandidate(first,rival).data;
+ const one=choose(draft,14,id(105),[id(4)]),two=choose(draft,15,id(106),[id(11)]);
+ // Nested concurrent reviews not yet generalized.
+ assert.throws(()=>unionCandidate(one,two),e=>e.code==='UNSUPPORTED_RESOLUTION_CHAIN'||e.code==='INVALID_RESOLUTION_REVIEW');
+});
+test('even matching concurrent decisions stay visible; malformed branch cannot be hidden',()=>{
+ const same=choose(unionCandidate(left,right).data,11,D,[id(2)]);
+ const draft=unionCandidate(first,same);
+ assert.equal(draft.projection.conflict.type,'concurrent-resolution');
+ assert.equal(draft.data.events.length,5);
+ const corrupt=structuredClone(same);corrupt.events.at(-1).effects[0].values.title='Forged';
+ assert.equal(validateCandidate(corrupt),false);
+ const forged=structuredClone(draft.data);
+ forged.events.find(e=>e.eventId===id(11)).effects[0].values.title='Forged';
+ assert.throws(()=>unionCandidate(forged,first),e=>e.code==='INVALID_SELECTION_PLAN');
 });

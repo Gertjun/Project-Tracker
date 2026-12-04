@@ -14,11 +14,31 @@ export function projectHistory(events){
     const out=inspectConflicts(events);
     return out.status==='conflict'?{...out,conflict:{...out.conflicts[0],reason:out.conflicts[0].reasons[0]}}:out;
   }
-  for(let i=1;i<resolutions.length;i++)requireThat(index.happensBefore(resolutions[i-1].eventId,resolutions[i].eventId),
-    'UNSUPPORTED_RESOLUTION_CHAIN','Gelijktijdige resoluties vereisen expliciete afzonderlijke afhandeling.');
-  const first=resolutions[0],prefix=index.closure([first.eventId]);
-  let result=projectFirstResolution(indexEvents(prefix),first),anchor=first;
-  for(const next of resolutions.slice(1)){
+  const first=resolutions[0];
+  const competing=resolutions.filter(r=>r===first||!index.happensBefore(first.eventId,r.eventId));
+  let result,anchor,remaining;
+  if(competing.length>1){
+    const competition=inspectInitialCompetition(index,competing);
+    const candidates=new Set(competing.map(r=>r.eventId));
+    remaining=resolutions.filter(r=>!candidates.has(r.eventId));
+    if(!remaining.length){
+      requireThat(index.order.length===competition.covered.size,'UNSUPPORTED_RESOLUTION_CONTINUATION','Afstammelingen van concurrerende resoluties vereisen aanvullende behandeling.');
+      return competition.projection;
+    }
+    const review=remaining.shift();
+    requireThat(equal(review.parentEventIds,competition.projection.frontier)&&equal(review.resolves,competition.projection.frontier)&&
+      review.selectedEventIds?.length===1&&candidates.has(review.selectedEventIds[0]),
+      'INVALID_RESOLUTION_REVIEW','Nieuwe beoordeling vereist exact alle geobserveerde resoluties en één expliciete keuze.');
+    const chosen=competition.branches.get(review.selectedEventIds[0]);
+    requireThat(equal(review.effects,index.byId.get(review.selectedEventIds[0]).effects),'INVALID_RESOLUTION_REVIEW','Beoordeling mag gekozen resolutie niet ongemerkt wijzigen.');
+    result={status:'known',state:chosen.state,resolved:[...chosen.resolved,{eventId:review.eventId,eventIds:[...review.resolves],selectedEventIds:[...review.selectedEventIds]}]};
+    anchor=review;
+  }else{
+    const prefix=index.closure([first.eventId]);
+    result=projectFirstResolution(indexEvents(prefix),first);anchor=first;remaining=resolutions.slice(1);
+  }
+  for(const next of remaining){
+    requireThat(index.happensBefore(anchor.eventId,next.eventId),'UNSUPPORTED_RESOLUTION_CHAIN','Gelijktijdige latere resoluties vereisen aanvullende afhandeling.');
     requireThat(Object.hasOwn(next,'selectedEventIds'),'UNSUPPORTED_RESOLUTION_CHAIN','Volgende resolutie vereist volledige commandoselectie.');
     const observed=index.closure(next.parentEventIds);
     const segment=observed.filter(e=>index.happensBefore(anchor.eventId,e.eventId));
@@ -36,6 +56,29 @@ export function projectHistory(events){
   return out.status==='known'?{status:'known',state:out.state,frontier:index.frontier,resolved:result.resolved}:
     {...out,frontier:index.frontier,conflict:{...out.conflicts[0],reason:out.conflicts[0].reasons[0]},resolved:result.resolved};
 }
+// First supported case: rival initial resolutions of exactly the same
+// observed command history. Never use UUID/time or even identical effects
+// to silently decide between separate decisions. No descendant is ignored.
+function inspectInitialCompetition(index,competing){
+  const first=competing[0];
+  requireThat(competing.length<=64&&competing.every(r=>equal(r.parentEventIds,first.parentEventIds)&&equal(r.resolves,first.resolves)),
+    'UNSUPPORTED_RESOLUTION_CHAIN','Alle concurrerende resoluties moeten dezelfde causale conflictbasis observeren.');
+  const observed=index.closure(first.parentEventIds);
+  requireThat(observed.every(e=>e.type==='command'),'UNSUPPORTED_RESOLUTION_CHAIN','Alleen concurrerende eerste resoluties ondersteund.');
+  const branches=new Map(),covered=new Set(observed.map(e=>e.eventId));
+  const unknown=new Set(observed.flatMap(e=>e.effects.map(x=>x.entityId)));
+  for(const r of competing){
+    const prefix=index.closure([r.eventId]),branch=projectFirstResolution(indexEvents(prefix),r);
+    requireThat(branch.status==='known','INVALID_RESOLUTION_BRANCH','Oorspronkelijke resolutie is niet valide.');
+    branches.set(r.eventId,branch);covered.add(r.eventId);
+    for(const id of branch.state.keys())unknown.add(id);
+  }
+  const eventIds=ids(competing),entityIds=[...new Set(competing.flatMap(e=>e.effects.map(x=>x.entityId)))].sort();
+  const conflict={id:'concurrent-resolution:'+eventIds.join(','),type:'concurrent-resolution',eventIds,entityIds,reason:'CONCURRENT_RESOLUTIONS'};
+  const projection={status:'conflict',state:null,frontier:eventIds,conflict,conflicts:[{...conflict,reasons:[conflict.reason]}],
+    blockedEventIds:eventIds,unknownEntityIds:[...unknown].sort(),safeState:new Map(),resolved:[]};
+  return {branches,covered,projection};
+}
 function assertEpochCoverage(index,anchor,all,segment){
   const allowed=new Set([...index.closure([anchor.eventId]),...segment].map(e=>e.eventId));
   requireThat(all.every(e=>allowed.has(e.eventId)),'UNSUPPORTED_RESOLUTION_CONTINUATION','Late wijzigingen buiten de geobserveerde resolutiegrens vereisen aanvullende behandeling.');
@@ -45,6 +88,12 @@ export function planHistorySelection(events,selectedEventIds){
   if(!resolutions.length)return selectionPlan(events,selectedEventIds);
   const result=projectHistory(events);
   requireThat(result.status==='conflict','INVALID_RESOLUTION_TARGET','Geen commandoconflict.');
+  if(result.conflict?.type==='concurrent-resolution'){
+    requireThat(Array.isArray(selectedEventIds)&&selectedEventIds.length===1&&result.frontier.includes(selectedEventIds[0]),
+      'INVALID_RESOLUTION_REVIEW','Kies expliciet één volledige eerder vastgelegde resolutie.');
+    const chosen=index.byId.get(selectedEventIds[0]),branch=projectHistory(index.closure([chosen.eventId]));
+    return {resolves:[...result.frontier],selectedEventIds:[...selectedEventIds],effects:structuredClone(chosen.effects),state:branch.state,frontier:[...result.frontier]};
+  }
   const anchor=resolutions.at(-1),prefix=index.closure([anchor.eventId]),base=projectHistory(prefix);
   const order=index.order.filter(e=>index.happensBefore(anchor.eventId,e.eventId));
   return selectionFromInspection({...index,order,frontier:result.frontier},result,selectedEventIds,base.state);
