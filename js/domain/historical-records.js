@@ -1,0 +1,114 @@
+// Explicit immutable observations: the event identity binds the reviewed
+// scope to its causal frontier. Derived views are not a second source of truth.
+import {canonical,equal,requireThat} from '../data/schema.js';
+import {indexEvents} from '../history/causality.js';
+import {projectHistory} from '../history/resolution.js';
+import {leafScope,captureLeafScope,compareLeafRevision} from './acceptance-scope.js';
+const live=r=>r&&!r.fields.archived&&r.fields.status!=='cancelled';
+const sortIds=a=>a.sort((x,y)=>x.id<y.id?-1:x.id>y.id?1:0);
+const observed=(events,frontier)=>{
+  const index=indexEvents(events),history=index.closure(frontier),p=projectHistory(history);
+  requireThat(p.status==='known'&&equal(p.frontier,frontier),'UNKNOWN_RECORD_SCOPE','Geen verifieerbare waarneming.');
+  return {history,state:p.state};
+};
+function revisionRefs(history,ids){
+  return ids.map(id=>({id,eventIds:history.filter(e=>e.effects.some(x=>x.entityId===id)).map(e=>e.eventId).sort()}));
+}
+function checkEvidence(state,targetId,ids){
+  const target=state.get(targetId);
+  for(const id of ids){const r=state.get(id);
+    requireThat(r?.type==='reference'&&live(r)&&r.fields.projectId===target.fields.projectId&&(!r.fields.targetId||r.fields.targetId===targetId),
+      'INVALID_EVIDENCE','Bewijs behoort niet bij de geobserveerde scope.');
+  }
+}
+function tips(state,type,targetId){
+  const rows=[...state.values()].filter(r=>r.type===type&&r.fields.targetId===targetId);
+  const old=new Set(rows.map(r=>r.fields.supersedes).filter(Boolean));
+  return sortIds(rows.filter(r=>!old.has(r.id)));
+}
+export function attemptFields(events,{eventId,targetId,recordedAt,result,evidenceIds=[],reviewerLabel=null,candidateRef=null,supersedes=null,reason=''},type='acceptanceAttempt'){
+  const index=indexEvents(events),frontier=index.frontier,{history,state}=observed(events,frontier);
+  const scope=leafScope(state,targetId);
+  requireThat(type==='testRecord'||scope.content.acceptanceRequired===true,'NOT_APPLICABLE','Geen formele acceptatiescope.');
+  const criterionIds=scope.criteria.map(r=>r.id),ev=[...evidenceIds].sort();
+  checkEvidence(state,targetId,ev);
+  if(reviewerLabel!==null)requireThat(state.get(reviewerLabel)?.type==='personLabel'&&live(state.get(reviewerLabel)),'INVALID_REVIEWER','Onbekend beoordelaarlabel.');
+  const previous=tips(state,type,targetId);
+  requireThat(previous.length<=1,'AMBIGUOUS_ATTEMPTS','Gelijktijdige pogingen vereisen expliciete afhandeling.');
+  requireThat((previous[0]?.id||null)===supersedes,'INVALID_SUPERSEDES','Verwijs naar de actuele geobserveerde poging.');
+  if(result==='reopened')requireThat(previous.length===1&&previous[0].fields.result==='accepted','INVALID_REOPEN','Alleen een geaccepteerde poging kan worden heropend.');
+  if(type==='acceptanceAttempt'&&result==='accepted')requireThat(ev.length>0||reason.trim().length>0,'MISSING_ACCEPTANCE_BASIS','Leg bewijs of expliciete motivering vast.');
+  return {targetId,criterionIds,scopeRevision:eventId,criterionRevisionRefs:revisionRefs(history,criterionIds),
+    evidenceIds:ev,evidenceRevisionRefs:revisionRefs(history,ev),observedFrontier:frontier,recordedAt,result,reviewerLabel,candidateRef,supersedes,reason};
+}
+export function baselineSnapshot(events,projectId,frontier=indexEvents(events).frontier){
+  const {state}=observed(events,frontier),project=state.get(projectId);
+  requireThat(project?.type==='project'&&live(project),'INVALID_BASELINE_SCOPE','Actief project vereist.');
+  const calendar=project.fields.calendar||{timeZone:'Europe/Amsterdam',mode:'weekdays',holidays:[]};
+  const items=sortIds([...state.values()].filter(r=>r.type==='workItem'&&r.fields.projectId===projectId&&live(r)).map(r=>({
+    id:r.id,parentId:r.fields.parentId,kind:r.fields.kind,title:r.fields.title,weight:r.fields.weight,
+    scopeUnits:r.fields.scopeUnits??1,required:r.fields.required,acceptanceRequired:r.fields.acceptanceRequired,
+    plannedStart:r.fields.plannedStart??null,plannedFinish:r.fields.plannedFinish??null,duration:r.fields.duration??null
+  })));
+  const itemIds=new Set(items.map(x=>x.id));
+  const dependencies=sortIds([...state.values()].filter(r=>r.type==='dependency'&&r.fields.active&&!r.fields.archived&&
+    (itemIds.has(r.fields.predecessorId)||itemIds.has(r.fields.successorId))).map(r=>({id:r.id,...r.fields})));
+  return canonical({projectId,frontier:[...frontier],calendar,scopeUnitLabel:project.fields.scopeUnitLabel??null,items,dependencies});
+}
+export function baselineFields(events,{projectId,title,reason,recordedAt,supersedes=null}){
+  const frontier=indexEvents(events).frontier,{state}=observed(events,frontier);
+  baselineSnapshot(events,projectId,frontier);
+  const rows=[...state.values()].filter(r=>r.type==='baseline'&&r.fields.projectId===projectId);
+  const old=new Set(rows.map(r=>r.fields.supersedes).filter(Boolean)),heads=rows.filter(r=>!old.has(r.id));
+  requireThat(heads.length<=1,'AMBIGUOUS_BASELINES','Kies expliciet tussen concurrerende baselines.');
+  requireThat((heads[0]?.id||null)===supersedes,'INVALID_SUPERSEDES','Verwijs naar de actuele geobserveerde baseline.');
+  return {projectId,title,reason,recordedAt,observedFrontier:frontier,supersedes};
+}
+const historical=new Set(['acceptanceAttempt','testRecord','baseline']);
+export function assertHistoricalRecords(events){
+  const index=indexEvents(events);let work=0;
+  for(const event of index.order){
+    const records=event.effects.filter(e=>historical.has(e.entityType));
+    if(!records.length)continue;
+    work+=Math.max(1,events.length)*records.length;
+    requireThat(work<=200000,'RECORD_REPLAY_LIMIT','Historische registratiecontrole overschrijdt de werklimiet.');
+    requireThat(event.type==='command'&&records.length===event.effects.length,'MIXED_RECORD_COMMAND','Beoordeling/baseline moet afzonderlijk van inhoudswijzigingen worden vastgelegd.');
+    const past=index.closure(event.parentEventIds),targets=new Set();
+    for(const effect of records){
+      const f=effect.values,type=effect.entityType,key=type+':'+(f.targetId||f.projectId);
+      requireThat(effect.action==='create'&&!targets.has(key)&&f.recordedAt===event.recordedAt&&equal(f.observedFrontier,event.parentEventIds),
+        'INVALID_RECORD_OBSERVATION','Historische registratie wijkt af van commandogrens.');
+      targets.add(key);
+      const expected=type==='baseline'?baselineFields(past,f):attemptFields(past,{...f,eventId:event.eventId},type);
+      requireThat(equal(expected,f),'INVALID_RECORD_REVISIONS','Registratie verwijst niet naar exacte geobserveerde revisies.');
+    }
+  }
+}
+export function readBaseline(events,baselineId){
+  assertHistoricalRecords(events);
+  const p=projectHistory(events);
+  requireThat(p.status==='known','UNKNOWN_BASELINE','Geen betrouwbare actuele baseline-index.');
+  const r=p.state.get(baselineId);
+  requireThat(r?.type==='baseline','UNKNOWN_BASELINE','Onbekende baseline.');
+  return baselineSnapshot(events,r.fields.projectId,r.fields.observedFrontier);
+}
+export function acceptanceStatus(events,targetId){
+  assertHistoricalRecords(events);
+  const p=projectHistory(events);
+  if(p.status!=='known')return {status:'unknown',reason:'CONFLICT'};
+  const r=p.state.get(targetId);
+  if(r?.type!=='workItem'||!live(r)||!live(p.state.get(r.fields.projectId))||!r.fields.acceptanceRequired)return {status:'notApplicable'};
+  if([...p.state.values()].some(x=>x.type==='workItem'&&x.fields.parentId===targetId&&live(x)))return {status:'unknown',reason:'GROUP_SCOPE'};
+  const current=tips(p.state,'acceptanceAttempt',targetId);
+  if(!current.length)return {status:'notAccepted'};
+  if(current.length!==1)return {status:'unknown',reason:'CONCURRENT_ATTEMPTS'};
+  const record=current[0],f=record.fields;
+  if(f.result!=='accepted')return {status:'notAccepted',attemptId:record.id};
+  const snapshot=captureLeafScope(events,targetId,f.observedFrontier);
+  const comparison=compareLeafRevision(events,snapshot);
+  if(comparison.status==='unknown')return comparison;
+  if(comparison.status==='changed')return {status:'notAccepted',reason:'SCOPE_CHANGED',attemptId:record.id};
+  const index=indexEvents(events),refs=revisionRefs(index.order,f.evidenceIds);
+  if(!equal(refs,f.evidenceRevisionRefs))return {status:'notAccepted',reason:'EVIDENCE_CHANGED',attemptId:record.id};
+  return {status:'accepted',attemptId:record.id,scopeRevision:f.scopeRevision};
+}

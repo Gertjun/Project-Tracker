@@ -5,9 +5,11 @@ import {validatePayload as validateFoundation} from './foundation.js';
 import {emptyDomain,assertDomainEnvelope,canonical,requireThat} from './schema.js';
 import {unionEvents,indexEvents} from '../history/causality.js';
 import {projectHistory} from '../history/resolution.js';
+import {assertHistoricalRecords} from '../domain/historical-records.js';
 import {assertCheckpoints,unionCheckpoints} from '../history/checkpoints.js';
 export function assertCandidate(data){
   assertDomainEnvelope(data);
+  assertHistoricalRecords(data.events);
   const result=projectHistory(data.events);
   requireThat(result.status==='known','UNRESOLVED_CONFLICT','Volledige conflictvalidatie is nog niet beschikbaar.');
   assertCheckpoints(data.events,data.checkpoints);

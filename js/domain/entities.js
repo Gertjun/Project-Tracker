@@ -9,13 +9,24 @@ const units=x=>nonnegative(x)&&x>0;
 const order=x=>Number.isSafeInteger(x)&&x>=0;
 const safeUrl=x=>typeof x==='string'&&x.length<=2048&&(()=>{try{const u=new URL(x);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password;}catch{return false;}})();
 const dates={plannedStart:day,plannedFinish:day,actualStart:day,actualFinish:day};
-const common={archived:boolean};
+// Calendar model is frozen by a baseline's causal observation.
+const calendar=x=>exact(x,['timeZone','mode','holidays'])&&typeof x.timeZone==='string'&&x.timeZone.length<=100&&
+  (()=>{try{new Intl.DateTimeFormat('en',{timeZone:x.timeZone});return true;}catch{return false;}})()&&
+  ['weekdays','calendarDays'].includes(x.mode)&&Array.isArray(x.holidays)&&x.holidays.length<=3660&&
+  Array.from(x.holidays).every((d,i)=>dateOnly(d)&&(i===0||x.holidays[i-1]<d));
+const revisions=x=>Array.isArray(x)&&x.length<=256&&Array.from(x).every((r,i)=>
+  exact(r,['id','eventIds'])&&uuid(r.id)&&sortedUniqueIds(r.eventIds,10000)&&r.eventIds.length>0&&(i===0||x[i-1].id<r.id));
+const observation={observedFrontier:sortedUniqueIds,recordedAt:timestamp};
+const attempt={targetId:uuid,criterionIds:x=>sortedUniqueIds(x,256),scopeRevision:uuid,
+  criterionRevisionRefs:revisions,evidenceIds:x=>sortedUniqueIds(x,256),evidenceRevisionRefs:revisions,...observation};
+const attemptOptions={reviewerLabel:ref,candidateRef:str,supersedes:ref,reason:text};
+
 const immutable=new Set(['acceptanceAttempt','testRecord','baseline','timeEntry','costEntry']);
 const spec=(required,optional={})=>({required,optional});
 const fieldSpecs={
   category:spec({name:title,archived:boolean},{color}),
   personLabel:spec({name:title,archived:boolean}),
-  project:spec({title,description:text,status:oneOf('draft','planned','active','paused','completed','cancelled'),priority:small,archived:boolean},{categoryId:ref,ownerId:ref,portfolioWeight:weight,scopeUnitLabel:nullable(title),...dates}),
+  project:spec({title,description:text,status:oneOf('draft','planned','active','paused','completed','cancelled'),priority:small,archived:boolean},{categoryId:ref,ownerId:ref,portfolioWeight:weight,scopeUnitLabel:nullable(title),calendar,...dates}),
   workItem:spec({projectId:uuid,parentId:ref,kind:oneOf('phase','package','task','subtask','milestone'),title,status:oneOf('todo','doing','blocked','done','cancelled'),archived:boolean,required:boolean,acceptanceRequired:boolean,weight,progressMode:oneOf('manual','checklist','derived'),progress:nullable(fraction),orderKey:order},{description:text,ownerId:ref,priority:small,blockedReason:str,scopeUnits:units,duration:nonnegativeInt,...dates}),
   dependency:spec({predecessorId:uuid,successorId:uuid,type:oneOf('FS'),lagDays:nonnegativeInt,active:boolean,archived:boolean}),
   criterion:spec({targetId:uuid,text:title,required:boolean,archived:boolean}),
@@ -25,8 +36,9 @@ const fieldSpecs={
   action:spec({projectId:uuid,title,status:oneOf('open','doing','done','cancelled'),archived:boolean},{targetId:ref,ownerId:ref,dueDate:day,description:text,relatedId:ref}),
   change:spec({projectId:uuid,title,status:oneOf('proposed','accepted','rejected','implemented'),archived:boolean},{targetId:ref,description:text,scopeImpact:text,scheduleImpact:text,budgetImpact:text,decisionId:ref,baselineId:ref}),
   finding:spec({projectId:uuid,title,severity:oneOf('low','medium','high','critical'),status:oneOf('open','doing','verified','closed'),archived:boolean},{targetId:ref,ownerId:ref,description:text,source:text,actionId:ref}),
-  acceptanceAttempt:spec({targetId:uuid,criterionIds:x=>sortedUniqueIds(x,256),scopeRevision:uuid,criterionRevisionRefs:x=>sortedUniqueIds(x,256),recordedAt:timestamp,result:oneOf('accepted','rejected','notApplicable'),evidenceIds:x=>sortedUniqueIds(x,256)},{reviewerLabel:ref,candidateRef:str,supersedes:ref,reason:text}),
-  testRecord:spec({targetId:uuid,criterionIds:x=>sortedUniqueIds(x,256),scopeRevision:uuid,criterionRevisionRefs:x=>sortedUniqueIds(x,256),recordedAt:timestamp,result:oneOf('passed','failed','notApplicable'),evidenceIds:x=>sortedUniqueIds(x,256)},{reviewerLabel:ref,candidateRef:str,supersedes:ref,reason:text}),
+  acceptanceAttempt:spec({...attempt,result:oneOf('accepted','rejected','notApplicable','reopened')},attemptOptions),
+  testRecord:spec({...attempt,result:oneOf('passed','failed','notApplicable')},attemptOptions),
+  baseline:spec({projectId:uuid,title,reason:title,...observation},{supersedes:ref}),
   timeEntry:spec({projectId:uuid,date:dateOnly,minutes:positiveInt},{workItemId:ref,correctionOf:ref}),
   costEntry:spec({projectId:uuid,date:dateOnly,minorUnits:nonnegativeInt,currency:x=>typeof x==='string'&&/^[A-Z]{3}$/.test(x)},{workItemId:ref,correctionOf:ref}),
 };
@@ -57,8 +69,8 @@ export function assertEntity(type,fields) {
   }
   if(type==='dependency')requireThat(fields.predecessorId!==fields.successorId,'SELF_EDGE','Afhankelijkheid naar zichzelf.');
   if(type==='acceptanceAttempt'||type==='testRecord'){
-    requireThat(fields.criterionIds.length===fields.criterionRevisionRefs.length,'INVALID_CRITERION_REVISIONS','Criteria en revisies zijn niet volledig.');
-    requireThat(fields.result!=='notApplicable'||!!fields.reason?.trim(),'MISSING_REASON','Reden voor niet van toepassing ontbreekt.');
+    requireThat(fields.criterionIds.length===fields.criterionRevisionRefs.length&&fields.criterionIds.every((id,i)=>id===fields.criterionRevisionRefs[i].id)&&fields.evidenceIds.length===fields.evidenceRevisionRefs.length&&fields.evidenceIds.every((id,i)=>id===fields.evidenceRevisionRefs[i].id),'INVALID_CRITERION_REVISIONS','Criteria en revisies zijn niet volledig.');
+    requireThat(!['notApplicable','reopened'].includes(fields.result)||!!fields.reason?.trim(),'MISSING_REASON','Reden voor niet van toepassing ontbreekt.');
   }
 }
 export function assertEffect(effect) {

@@ -58,11 +58,13 @@ export function assertState(state){
     }
     if(r.type==='action'&&f.relatedId)sameProject(ref(f.relatedId,['risk','decision','workItem','finding','change','action']),f.projectId);
     if(r.type==='change'&&f.decisionId)sameProject(ref(f.decisionId,['decision']),f.projectId);
-    if(r.type==='change'&&f.baselineId)requireThat(false,'UNSUPPORTED_BASELINE','Baselinecontract nog niet beschikbaar.');
+    if(r.type==='change'&&f.baselineId)sameProject(ref(f.baselineId,['baseline']),f.projectId);
+    if(r.type==='baseline'&&f.supersedes){requireThat(f.supersedes!==id,'INVALID_SUPERSEDES','Baseline verwijst naar zichzelf.');sameProject(ref(f.supersedes,['baseline']),f.projectId);}
     if(r.type==='finding'&&f.actionId)sameProject(ref(f.actionId,['action']),f.projectId);
     if(['acceptanceAttempt','testRecord'].includes(r.type)){
       const t=target(f.targetId),p=projectOf(t);
-      for(const cid of f.criterionIds){const c=ref(cid,['criterion']);requireThat(c.fields.targetId===t.id,'INVALID_CRITERION_TARGET','Criterium behoort niet bij dit doel.');}
+      // Historical membership is checked on the record's observed frontier, not against today's mutable criterion target.
+      for(const cid of f.criterionIds)ref(cid,['criterion']);
       for(const eid of f.evidenceIds)sameProject(ref(eid,['reference']),p);
       optional(f.reviewerLabel,['personLabel']);
       if(f.supersedes){const previous=ref(f.supersedes,[r.type]);requireThat(previous.id!==id&&previous.fields.targetId===t.id,'INVALID_SUPERSEDES','Ongeldige voorgaande poging.');}

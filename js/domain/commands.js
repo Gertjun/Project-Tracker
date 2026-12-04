@@ -4,6 +4,7 @@ import {assertDomainEnvelope,EVENT_VERSION,LIMITS,requireThat} from '../data/sch
 import {indexEvents,assertEvent} from '../history/causality.js';
 import {projectHistory} from '../history/resolution.js';
 import {applyEffects} from './state.js';
+import {assertHistoricalRecords} from './historical-records.js';
 import {assertCheckpoints} from '../history/checkpoints.js';
 export function appendCommand(data,{eventId,actorId,recordedAt,effectiveDate,reason,effects}){
   assertDomainEnvelope(data);
@@ -18,7 +19,7 @@ export function appendCommand(data,{eventId,actorId,recordedAt,effectiveDate,rea
   if(reason!==undefined)event.reason=reason;
   assertEvent(event);
   const state=applyEffects(projection.state,event.effects);
-  const next=structuredClone(data);next.events.push(event);indexEvents(next.events);assertCheckpoints(next.events,next.checkpoints);
+  const next=structuredClone(data);next.events.push(event);indexEvents(next.events);assertHistoricalRecords(next.events);assertCheckpoints(next.events,next.checkpoints);
   return {data:next,event:structuredClone(event),state};
 }
 
@@ -32,6 +33,7 @@ export function appendResolution(data,{eventId,actorId,recordedAt,reason,resolve
     reason,resolves:structuredClone(resolves),effects:structuredClone(effects)};
   assertEvent(event);
   const next=structuredClone(data);next.events.push(event);
+  assertHistoricalRecords(next.events);
   const projection=projectHistory(next.events);
   requireThat(projection.status==='known','UNRESOLVED_CONFLICT','Resolutie levert geen geldige projectie.');
   assertCheckpoints(next.events,next.checkpoints);
