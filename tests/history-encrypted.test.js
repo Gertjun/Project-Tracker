@@ -7,7 +7,8 @@ import {decryptJSON,encryptJSON} from '../js/core/crypto.js';
 import {emptyDomain} from '../js/data/schema.js';
 import {initialData as foundation,validatePayload as oldValidator,reconcilePayload as oldReconcile,merge as oldMerge,migrate as oldMigrate} from '../js/data/foundation.js';
 import {validateCandidate,migrateCandidate,mergeCandidate,reconcileCandidate,summarizeCandidateRestore} from '../js/data/candidate.js';
-import {commitDomainMutation,prepareDomainMutation} from '../js/domain/mutation-boundary.js';
+import {validateWorkspace,migrateWorkspace,mergeWorkspace,reconcileWorkspace,summarizeWorkspaceRestore} from '../js/data/workspace.js';
+import {commitDomainMutation,prepareDomainMutation,commitWorkspaceMutation} from '../js/domain/mutation-boundary.js';
 import {appendCommand} from '../js/domain/commands.js';
 import {appendCheckpoint,observationAt} from '../js/history/checkpoints.js';
 import {projectHistory} from '../js/history/resolution.js';
@@ -24,6 +25,7 @@ function memory(){
  setItem(k,v){if(k===failing)throw Error('synthetic quota');m.set(k,String(v));},removeItem:k=>m.delete(k),snapshot:()=>JSON.stringify([...m]),fail:k=>{failing=k;}};
 }
 function make(storage,storagePrefix){return createVault({storage,storagePrefix,kdfIterations:100000,validatePayload:validateCandidate,reconcilePayload:reconcileCandidate,restoreMode:'merge',summarizeRestore:summarizeCandidateRestore});}
+function makeWorkspace(storage,storagePrefix){return createVault({storage,storagePrefix,kdfIterations:100000,validatePayload:validateWorkspace,reconcilePayload:reconcileWorkspace,restoreMode:'merge',summarizeRestore:summarizeWorkspaceRestore});}
 function mockRemote(){
  let remote=null,serial=0,puts=0,gets=0,failNext=false,offline=false;
  return {
@@ -48,17 +50,19 @@ const append=async(v,n,effects)=>{
 };
 const projection=v=>projectHistory(v.getData().events).state;
 const ids=v=>v.getData().events.map(e=>e.eventId).sort();
-async function fixture(name,run){
- const sa=memory(),sb=memory(),a=make(sa,name+'-a'),b=make(sb,name+'-b'),remote=mockRemote(),nativeFetch=globalThis.fetch;
+async function fixture(name,run,workspace=false){
+ const factory=workspace?makeWorkspace:make;
+ const sa=memory(),sb=memory(),a=factory(sa,name+'-a'),b=factory(sb,name+'-b'),remote=mockRemote(),nativeFetch=globalThis.fetch;
+ const syncOptions=workspace?{...opts,merge:mergeWorkspace,migrate:migrateWorkspace}:opts;
  globalThis.fetch=remote.fetch.bind(remote);
  try{
   await a.create(password,emptyDomain());await append(a,1,[create(p),create(q)]);
   const syncA=createSync({vault:a,appName:'Synthetic schema 2'}),syncB=createSync({vault:b,appName:'Synthetic schema 2'});
-  await syncA.syncNow(opts);
+  await syncA.syncNow(syncOptions);
   await b.importEnvelopeWithKey(remote.remote.envelope,a.getDataKey(),{syncMeta:{sha:remote.remote.sha,dirty:false}});
   assert.notEqual(a.getDeviceId(),b.getDeviceId());
-  await syncB.syncNow(opts);await syncA.syncNow(opts);await syncB.syncNow(opts);
-  await run({a,b,sa,sb,remote,syncA,syncB});
+  await syncB.syncNow(syncOptions);await syncA.syncNow(syncOptions);await syncB.syncNow(syncOptions);
+  await run({a,b,sa,sb,remote,syncA,syncB,syncOptions});
  }finally{globalThis.fetch=nativeFetch;sa.fail(null);sb.fail(null);await a.dispose();await b.dispose();}
 }
 test('two actual encrypted clients: offline commands, dirty merge, clean download, SHA retry and preserved archive history',async()=>fixture('domain-sync',async({a,b,sa,sb,remote,syncA,syncB})=>{
@@ -165,3 +169,84 @@ test('guarded domain adapter rejects foreign actor and malformed request without
  await assert.rejects(commitDomainMutation(a,{kind:'replace',input:{actorId:a.getDeviceId()}}),e=>e.code==='INVALID_MUTATION_REQUEST');
  assert.equal(sa.snapshot(),before);assert.equal(a.getRevision(),rev);assert.equal(remote.puts,puts);assert.deepEqual(ids(a),[id(1)]);
 }));
+
+const workspaceRequest=(v,kind,n,fields)=>commitWorkspaceMutation(v,{kind,input:{eventId:id(n),actorId:v.getDeviceId(),recordedAt:1000+n,reason:'Synthetic explicit decision',...fields}});
+test('isolated encrypted workspace retains conflicts, independent writes, rival resolutions and explicit review across two clients',async()=>fixture('workspace-conflict',async({a,b,sa,sb,remote,syncA,syncB,syncOptions})=>{
+ await append(a,2,[patch(p,{title:'Left private title'})]);
+ await commitDomainMutation(a,{kind:'checkpoint',input:{id:id(300),actorId:a.getDeviceId(),observedAt:5000}});
+ await append(b,3,[patch(p,{title:'Right private title'})]);
+ await syncA.syncNow(syncOptions);await syncB.syncNow(syncOptions);await syncA.syncNow(syncOptions);
+ for(const v of [a,b]){
+  assert.deepEqual(ids(v),[id(1),id(2),id(3)]);
+  const out=projectHistory(v.getData().events);
+  assert.equal(out.status,'conflict');assert.equal(out.state,null);
+  assert.equal(validateWorkspace(v.getData()),true);assert.equal(validateCandidate(v.getData()),false);
+ }
+ const before=sa.snapshot(),rev=a.getRevision();
+ await assert.rejects(append(a,4,[patch(p,{title:'Blind overwrite'})]),e=>e.code==='UNRESOLVED_CONFLICT');
+ await assert.rejects(workspaceRequest(a,'independent',4,{effects:[patch(p,{title:'Forbidden'})]}),e=>e.code==='UNSAFE_CONFLICT_WRITE');
+ assert.equal(sa.snapshot(),before);assert.equal(a.getRevision(),rev);
+ await workspaceRequest(a,'independent',4,{effects:[patch(q,{description:'Independent private note'})]});
+ await syncA.syncNow(syncOptions);await syncB.syncNow(syncOptions);
+ assert.equal(projectHistory(b.getData().events).safeState.get(q).fields.description,'Independent private note');
+ await workspaceRequest(a,'selection',5,{selectedEventIds:[id(2)]});
+ await workspaceRequest(b,'selection',6,{selectedEventIds:[id(3)]});
+ await syncA.syncNow(syncOptions);await syncB.syncNow(syncOptions);await syncA.syncNow(syncOptions);
+ assert.equal(projectHistory(a.getData().events).conflict.type,'concurrent-resolution');
+ assert.deepEqual(ids(a),[1,2,3,4,5,6].map(id));assert.deepEqual(ids(b),ids(a));
+ a.lock();await a.unlockWithPassword(password);
+ assert.equal(projectHistory(a.getData().events).status,'conflict');
+ await workspaceRequest(a,'selection',7,{selectedEventIds:[id(6)]});
+ await syncA.syncNow(syncOptions);await syncB.syncNow(syncOptions);
+ assert.deepEqual(ids(b),[1,2,3,4,5,6,7].map(id));
+ assert.equal(projection(b).get(p).fields.title,'Right private title');
+ assert.equal(projection(b).get(q).fields.description,'Independent private note');
+ assert.equal(observationAt(b.getData().events,b.getData().checkpoints,5000).snapshot.find(x=>x.id===p).fields.title,'Left private title');
+ assert.equal(Object.keys(b.getData().__pwaSync.deletions).length,0);
+ assert.ok(!JSON.stringify(remote.remote.envelope).includes('private title'));assert.ok(!sa.snapshot().includes('private note'));assert.ok(!sb.snapshot().includes('private title'));
+}),true);
+test('isolated workspace cross-key restore preview discloses conflicts, cancel is read-only, force preserves remote-only event',async()=>fixture('workspace-restore',async({a,b,sa,remote,syncA,syncB,syncOptions})=>{
+ const backup=makeWorkspace(memory(),'workspace-restore-backup');
+ try{
+  const prior=a.getData();
+  const incoming=appendCommand(prior,{eventId:id(10),actorId:id(110),recordedAt:1010,effects:[patch(p,{title:'Backup private title'})]}).data;
+  await backup.create(backupPassword,appendCheckpoint(incoming,{id:id(310),actorId:id(110),observedAt:4500}).data);
+  await append(a,2,[patch(p,{title:'Local private title'})]);
+  await append(b,3,[patch(q,{description:'Remote only note'})]);await syncB.syncNow(syncOptions);
+  const bytes=sa.snapshot(),rev=a.getRevision(),puts=remote.puts,wrap=a.getEnvelope().wrappedKey;
+  const preview=await a.prepareRestorePreview(backup.getEnvelope(),backupPassword);
+  assert.equal(preview.sameKey,false);
+  assert.equal(preview.summary.find(x=>x.label==='Conflictgroepen na herstel').value,1);
+  assert.equal(preview.summary.find(x=>x.label==='Verloren bestaande events').value,0);
+  assert.ok(!JSON.stringify(preview.summary).includes('private title'));
+  assert.equal(sa.snapshot(),bytes);assert.equal(a.getRevision(),rev);assert.equal(remote.puts,puts);
+  a.cancelRestorePreview(preview);await assert.rejects(a.commitRestorePreview(preview));assert.equal(sa.snapshot(),bytes);
+  await a.commitRestorePreview(await a.prepareRestorePreview(backup.getEnvelope(),backupPassword));
+  assert.equal(projectHistory(a.getData().events).status,'conflict');
+  await syncA.syncNow(syncOptions);await syncB.syncNow(syncOptions);
+  assert.deepEqual(ids(a),[1,2,3,10].map(id));assert.deepEqual(ids(b),ids(a));
+  assert.equal(projectHistory(b.getData().events).safeState.get(q).fields.description,'Remote only note');
+  assert.equal(a.getData().checkpoints.length,1);assert.deepEqual(a.getEnvelope().wrappedKey,wrap);
+  await workspaceRequest(a,'selection',11,{selectedEventIds:[id(10)]});
+  await syncA.syncNow(syncOptions);await syncB.syncNow(syncOptions);
+  assert.equal(projection(b).get(p).fields.title,'Backup private title');
+  assert.equal(projection(b).get(q).fields.description,'Remote only note');
+  a.lock();await assert.rejects(a.unlockWithPassword(backupPassword));await a.unlockWithPassword(password);
+ }finally{await backup.dispose();}
+}),true);
+test('workspace refuses corrupt remote history even if another valid conflict exists',async()=>fixture('workspace-corrupt',async({a,b,sa,remote,syncA,syncB,syncOptions})=>{
+ const base=a.getData();
+ await append(a,2,[patch(p,{title:'Left'})]);await append(b,3,[patch(p,{title:'Right'})]);
+ await syncA.syncNow(syncOptions);await syncB.syncNow(syncOptions);await syncA.syncNow(syncOptions);
+ const corrupt=structuredClone(a.getData());
+ const invalid=appendCommand(base,{eventId:id(4),actorId:id(110),recordedAt:1004,effects:[patch(q,{title:'Valid before forgery'})]}).event;
+ invalid.effects[0].values={plannedStart:'2026-12-31',plannedFinish:'2026-12-01'};corrupt.events.push(invalid);
+ assert.equal(validateWorkspace(corrupt),false);
+ const envelope={...a.getEnvelope(),payload:await encryptJSON(corrupt,a.getDataKey())};
+ remote.inject(envelope);
+ const bytes=sa.snapshot(),rev=a.getRevision(),puts=remote.puts;
+ await assert.rejects(syncA.syncNow(syncOptions));
+ assert.equal(sa.snapshot(),bytes);assert.equal(a.getRevision(),rev);assert.equal(remote.puts,puts);
+ assert.deepEqual(ids(a),[id(1),id(2),id(3)]);
+ assert.equal(projectHistory(a.getData().events).status,'conflict');
+}),true);
