@@ -144,7 +144,7 @@ test('stress diagnostic 100000 events, 10000 work items and a verified checkpoin
 });
 
 test('private text-only staging is atomic and equivalent to full validation across multiple records',()=>{
- const events=fixture(2,2),replay=createReplay();
+ const {events}=fixture(2,2),replay=createReplay();
  for(const event of events)replay.apply(event.effects);
  const before=replay.snapshot();
  const patch=(n,values)=>({entityType:'project',entityId:id(200000+n),action:'patch',values});
