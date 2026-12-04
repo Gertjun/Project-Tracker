@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0 — Project Tracker foundation (niet gepubliceerd)
+- Unieke app-identiteit, lege strikte foundation-kluis, navigatie en thema's.
+- Officiële Core v1.8.0, opt-in validatie en merge-restore voor lege foundation; geen domeinmutaties of historiegarantie vóór fase 2.
+- App-specifieke Node/browser en distributiecontrole; kandidaatbewijs vereist.
+
+## Geërfde templatehistorie
+Onderstaande versies zijn geen Project Tracker releases.
+
 ## 1.6.1 — ontwikkelkandidaat (niet gepubliceerd)
 - Officiële Core 1.6.0, domeinmodule voor de demo, thema's, grafiekvergroting en synchronisatiedetails.
 - Demo-validator weigert vreemde domeingegevens zonder items; ondersteunde lege legacyvormen en onbekende velden bij geldige items behouden. Versleutelde regressies voor herstel en synchronisatie toegevoegd (CI #38 groen). Service worker weigert ook aanvragen buiten eigen app-pad vóór cachelookup.

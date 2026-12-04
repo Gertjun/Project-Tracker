@@ -51,3 +51,6 @@ Besluiten die een volgende sessie moet kennen. Oude besluiten pas je niet aan; e
 
 ## Project Tracker – fase 0 (2026-12-04)
 App-specifieke voorstelbesluiten [PT-D01–PT-D12](docs/phase-0/DECISIONS.md) staan ter beoordeling. Geen runtimewijziging, merge of publicatie.
+
+### PT-D01–PT-D12 – formele acceptatie fase 0 (4 december 2026)
+Opdrachtgever accepteert exacte commit fed524b32a1abc102ddf8d9b11246f44ddc3cb10 inclusief ontwerp, aanvullende controle, ontwikkelprogramma en beperkingen; start fase 1 toegestaan. Geen merge of publicatie. Historische voorstellen blijven leesbaar; status is nu geaccepteerd.

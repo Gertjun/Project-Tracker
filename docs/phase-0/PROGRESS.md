@@ -13,3 +13,6 @@ Alle WP's fase 0 ter beoordeling, formeel 0/8. Ontwerp voortgang 8/8 conceptstuk
 
 ## Ontwerpcontrole vervolg
 Automatisch uitgevoerde [CI 47312855730](https://github.com/Gertjun/Project-Tracker/actions/runs/47312855730) op 0a58061994724874bb6bb7ca88475e023ad9dd89: job test success, syntax, officiële Core-pin/precache, sync-tests en demo-browser success; prestatiereferentie, echte update/offlineherstart vanaf vorige release, vergelijkende prestatiemeting en artifactstap skipped. Dit is bewijs voor de ongewijzigde templatedemo, niet voor Project Tracker-functionaliteit of Core 1.8.0. Geen handmatige workflow gestart. Zie REVIEW.md voor ontwerpcontrole en nog open formele poort.
+
+## Formele acceptatie (4 december 2026)
+Opdrachtgever accepteert fase 0 op fed524b32a1abc102ddf8d9b11246f44ddc3cb10 inclusief PT-D01–PT-D12, programma, ontwerpcontrole en beperkingen. WP0.1–0.8 formeel 8/8; 10% totaal. [CI 47316396419](https://github.com/Gertjun/Project-Tracker/actions/runs/47316396419) op die head success (templatedemo, niet appfunctionaliteit). Fase 1 gestart; geen merge/publicatie.

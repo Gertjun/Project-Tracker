@@ -2,63 +2,54 @@ name: Tests
 on:
   push:
     branches: [main]
+    paths-ignore: ['**/*.md','docs/**']
   pull_request:
     branches: [main]
+    paths-ignore: ['**/*.md','docs/**']
 permissions:
   contents: read
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 22
+      - name: Controleer exacte kandidaat
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
       - name: Controleer JavaScript-syntaxis
-        run: for file in js/*.js js/core/*.js; do node --experimental-default-type=module --check "$file"; done
-      - name: Valideer officiële Core-release en precache
+        run: find js -name '*.js' -print0 | xargs -0 -n1 node --experimental-default-type=module --check
+      - name: Verifieer officiële Core-distributie v1.8.0
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pt-core"
+          cd "$RUNNER_TEMP/pt-core"
+          curl -fsSL --retry 2 https://github.com/Gertjun/PWA-Core/releases/download/v1.8.0/pwa-core-v1.8.0.zip -o pwa-core-v1.8.0.zip
+          curl -fsSL --retry 2 https://github.com/Gertjun/PWA-Core/releases/download/v1.8.0/pwa-core-v1.8.0.zip.sha256 -o pwa-core-v1.8.0.zip.sha256
+          echo 'a4b8c9f4037c3f686e8b477664e7d9f4742bded062024c6e157e8468bb296846  pwa-core-v1.8.0.zip' | sha256sum -c -
+          echo 'ad226c803c4200e3f71a67aa7b2e124aead7efd631517dd5e3b44128ea9d7a23  pwa-core-v1.8.0.zip.sha256' | sha256sum -c -
+          sha256sum -c pwa-core-v1.8.0.zip.sha256
+          unzip -q pwa-core-v1.8.0.zip
+          cd "$GITHUB_WORKSPACE"
+          node tools/verify-distribution.mjs "$RUNNER_TEMP/pt-core/PWA-Core-v1.8.0"
+      - name: Valideer officiële Core-pin en precache
         run: |
           node tools/pin.mjs verify
           node tools/precache.mjs --manifest core-manifest.json --service-worker sw.js
-      - name: Voer synchronisatietests uit
+      - name: Node regressies
         run: node --experimental-default-type=module --test tests/*.test.js
-
-      - name: Toets demo op officiële Core-pin
+      - name: Synthetische foundation in Chromium
         run: |
           mkdir -p "$RUNNER_TEMP/pwa-browser"
           cp tests/browser-deps/package*.json "$RUNNER_TEMP/pwa-browser/"
           npm ci --prefix "$RUNNER_TEMP/pwa-browser" --ignore-scripts --no-audit --no-fund
-          PLAYWRIGHT_MODULE="$RUNNER_TEMP/pwa-browser/node_modules/playwright-core/index.mjs" node tests/demo-browser.mjs
-
-      - name: Vaste prestatiereferentie ophalen
-        if: github.head_ref == 'feature/pwa-improvement-phase-3'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: 4ff0a30b7b7e5d8cb52440a5a7d38113a850dfb6
-          path: .perf-baseline
-          persist-credentials: false
-      - name: Toets echte update en offlineherstart vanaf vorige release
-        if: github.head_ref == 'feature/pwa-improvement-phase-3'
-        run: |
-          node --check tests/demo-update.mjs
-          PLAYWRIGHT_MODULE="$RUNNER_TEMP/pwa-browser/node_modules/playwright-core/index.mjs" node tests/demo-update.mjs .perf-baseline
-      - name: Vergelijk versleutelde demo-opstart en bediening
-        if: github.head_ref == 'feature/pwa-improvement-phase-3'
-        run: |
-          node --check tests/demo-performance.mjs
-          PLAYWRIGHT_MODULE="$RUNNER_TEMP/pwa-browser/node_modules/playwright-core/index.mjs" node tests/demo-performance.mjs .perf-baseline
-      - name: Prestatiebewijs bewaren
-        if: always() && github.head_ref == 'feature/pwa-improvement-phase-3'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: demo-performance
-          path: demo-performance.json
-          if-no-files-found: ignore
-          retention-days: 14
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/pwa-browser/node_modules/playwright-core/index.mjs" node tests/foundation-browser.mjs

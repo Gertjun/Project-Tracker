@@ -1,8 +1,1 @@
-<!-- Bronbestand van het icoon. Pas aan en exporteer naar PNG (zie README). -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#2563eb"/>
-  <rect x="156" y="236" width="200" height="150" rx="28" fill="#ffffff"/>
-  <path d="M196 236v-40a60 60 0 0 1 120 0v40" fill="none" stroke="#ffffff" stroke-width="36" stroke-linecap="round"/>
-  <circle cx="256" cy="300" r="20" fill="#2563eb"/>
-  <rect x="246" y="300" width="20" height="44" rx="10" fill="#2563eb"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><title>Project Tracker</title><rect width="512" height="512" fill="#162539"/><g fill="#eaf0f6"><rect x="126" y="139" width="260" height="17"/><rect x="126" y="247" width="260" height="17"/><rect x="126" y="355" width="260" height="17"/></g><g fill="#6ec7a4"><rect x="137" y="156" width="150" height="38"/><rect x="202" y="264" width="173" height="38"/><rect x="277" y="372" width="98" height="38"/></g></svg>

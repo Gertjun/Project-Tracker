@@ -1,28 +1,32 @@
-import { validatePayload } from './items.js';
+import { validatePayload, reconcilePayload } from './data/foundation.js';
 
 // =============================================================
 //  App-configuratie — PAS DIT AAN PER APP
 // =============================================================
 export const APP = {
-  name: 'Mijn App',
+  name: 'Project Tracker',
 
   // Semver. Bij ELKE release ook VERSION in sw.js gelijk ophogen,
   // anders krijgen geïnstalleerde apps de update niet.
-  version: '1.6.1',
+  version: '0.1.0',
   syncDetails: true,
   validatePayload,
-  coreVersion: '1.6.0',
+  reconcilePayload,
+  restoreMode: 'merge',
+  coreVersion: '1.8.0',
 
   // UNIEK PER APP. Alle GitHub Pages-sites onder <gebruiker>.github.io
   // delen dezelfde origin en dus dezelfde localStorage. Zonder unieke
   // prefix overschrijven apps elkaars gegevens. Nooit meer wijzigen
   // nadat de app in gebruik is (anders is de lokale kluis "weg").
-  storagePrefix: 'mijn-app',
+  storagePrefix: 'project-tracker',
 
   // Standaardlocatie van het versleutelde kluisbestand in je PRIVATE data-repo.
   // Tip: één data-repo voor al je apps, met per app een eigen map.
-  defaultDataPath: 'workspaces/mijn-app/pwa-core-v1/vault.json',
+  defaultDataPath: 'workspaces/project-tracker/pwa-core-v1/vault.json',
   defaultBranch: 'main',
+  defaultOwner: 'Gertjun',
+  defaultRepo: 'SyncData',
 
   // Standaardtijd voor automatisch vergrendelen (minuten inactiviteit of op de
   // achtergrond). 0 = uit. Per apparaat aan te passen in Instellingen > Beveiliging.
