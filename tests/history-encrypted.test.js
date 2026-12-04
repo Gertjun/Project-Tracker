@@ -250,3 +250,38 @@ test('workspace refuses corrupt remote history even if another valid conflict ex
  assert.deepEqual(ids(a),[id(1),id(2),id(3)]);
  assert.equal(projectHistory(a.getData().events).status,'conflict');
 },true));
+
+test('encrypted workspace merges offline causal chain after other device resolves; subsequent overlap remains conflict',async()=>fixture('workspace-late-chain',async({a,b,sa,sb,remote,syncA,syncB,syncOptions})=>{
+ await append(a,2,[patch(p,{title:'Resolved left'})]);await append(b,3,[patch(p,{title:'Original right'})]);
+ await syncB.syncNow(syncOptions);await syncA.syncNow(syncOptions);
+ assert.equal(inspectWorkspace(a.getData()).status,'conflict');
+ await workspaceRequest(a,'selection',4,{selectedEventIds:[id(2)]});
+ await syncA.syncNow(syncOptions);
+ // B has not downloaded the resolution or A's earlier conflicting command.
+ assert.deepEqual(ids(b),[id(1),id(3)]);
+ await append(b,5,[patch(q,{title:'Offline first title'})]);
+ await commitDomainMutation(b,{kind:'checkpoint',input:{id:id(320),actorId:b.getDeviceId(),observedAt:6000}});
+ await append(b,6,[patch(q,{description:'Offline second note'})]);
+ await append(b,7,[patch(q,{title:'Offline third title'})]);
+ const original=structuredClone(b.getData().events.find(e=>e.eventId===id(7)));
+ await syncB.syncNow(syncOptions);await syncA.syncNow(syncOptions);
+ assert.deepEqual(ids(a),[1,2,3,4,5,6,7].map(id));assert.deepEqual(ids(b),ids(a));
+ assert.equal(projection(a).get(p).fields.title,'Resolved left');
+ assert.equal(projection(b).get(q).fields.title,'Offline third title');
+ assert.equal(projection(a).get(q).fields.description,'Offline second note');
+ assert.deepEqual(a.getData().events.find(e=>e.eventId===id(7)),original);
+ const snapshot=observationAt(a.getData().events,a.getData().checkpoints,6000).snapshot;
+ assert.equal(snapshot.find(r=>r.id===p).fields.title,'Original right');
+ assert.equal(snapshot.find(r=>r.id===q).fields.title,'Offline first title');
+ await append(a,8,[patch(q,{title:'Current A'})]);await append(b,9,[patch(q,{title:'Current B'})]);
+ await syncA.syncNow(syncOptions);await syncB.syncNow(syncOptions);await syncA.syncNow(syncOptions);
+ assert.equal(inspectWorkspace(a.getData()).status,'conflict');
+ assert.deepEqual(inspectWorkspace(b.getData()).conflicts[0].eventIds,[id(8),id(9)]);
+ await workspaceRequest(b,'selection',10,{selectedEventIds:[id(9)]});
+ await syncB.syncNow(syncOptions);await syncA.syncNow(syncOptions);
+ assert.deepEqual(ids(a),[1,2,3,4,5,6,7,8,9,10].map(id));assert.deepEqual(ids(b),ids(a));
+ assert.equal(projection(a).get(q).fields.title,'Current B');
+ assert.equal(projection(b).get(q).fields.description,'Offline second note');
+ assert.ok(!JSON.stringify(remote.remote.envelope).includes('Offline second note'));
+ assert.ok(!sa.snapshot().includes('Offline second note'));assert.ok(!sb.snapshot().includes('Offline second note'));
+},true));

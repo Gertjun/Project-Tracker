@@ -197,14 +197,54 @@ test('late patch and post-resolution concurrent patch on same project are not si
  assert.equal(projectHistory(resolved.events).state.get(q).fields.title,'Offline choice');
  assert.equal(resolved.events.length,7);
 });
-test('late overlap, structural changes, multiple dependent patches, and forged branches fail closed',()=>{
+test('late overlap, structural changes and forged branches fail closed',()=>{
  for(const late of [
    add(right,12,B,[patch(p,{title:'Touches resolved project'})]),
-   add(right,12,B,[patch(q,{priority:5})]),
-   add(add(right,12,B,[patch(q,{title:'First late'})]),13,B,[patch(q,{description:'Second late'})])
+   add(right,12,B,[patch(q,{priority:5})])
  ])assert.throws(()=>unionCandidate(first,late),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
  const valid=add(right,12,B,[patch(q,{title:'Late'})]),bad=structuredClone(valid);
  bad.events.at(-1).effects[0].values.title='';
  assert.equal(validateCandidate(bad),false);
  assert.throws(()=>unionCandidate(first,bad));
+});
+
+test('late causal chain on the same project preserves all intermediate observations and converges',()=>{
+ const one=add(right,12,B,[patch(q,{title:'Offline first'})]);
+ const cp=appendCheckpoint(one,{id:id(304),actorId:B,observedAt:8100}).data;
+ const two=add(cp,13,B,[patch(q,{description:'Offline second'})]);
+ const three=add(two,14,B,[patch(q,{title:'Offline third'})]);
+ const merged=mergeCandidate(first,three),out=projectHistory(merged.events);
+ assert.equal(out.state.get(p).fields.title,'Left');
+ assert.equal(out.state.get(q).fields.title,'Offline third');
+ assert.equal(out.state.get(q).fields.description,'Offline second');
+ assert.deepEqual(out.frontier,[id(4),id(14)]);
+ assert.equal(merged.events.length,7);
+ assert.deepEqual(mergeCandidate(three,first),merged);
+ assert.deepEqual(mergeCandidate(mergeCandidate(first,one),three),merged);
+ assert.deepEqual(mergeCandidate(merged,merged),merged);
+ assert.equal(observationAt(merged.events,merged.checkpoints,8100).snapshot.find(x=>x.id===q).fields.title,'Offline first');
+ assert.equal(merged.events.find(e=>e.eventId===id(14)).parentEventIds[0],id(13));
+ const next=add(merged,15,E,[patch(q,{description:'Observed current'})]);
+ assert.equal(projectHistory(next.events).state.get(q).fields.description,'Observed current');
+ assert.equal(validateCandidate(next),true);
+});
+test('late chain conflict with current patch keeps every event and blocks dependent effects',()=>{
+ const one=add(right,12,B,[patch(q,{title:'Offline first'})]);
+ const two=add(one,13,B,[patch(q,{description:'Dependent note'})]);
+ const local=add(first,14,D,[patch(q,{title:'Current choice'})]);
+ const draft=unionCandidate(two,local);
+ assert.equal(draft.projection.status,'conflict');
+ assert.equal(draft.projection.safeState.has(q),false);
+ assert.ok(draft.projection.blockedEventIds.includes(id(13)));
+ assert.equal(draft.data.events.length,7);
+ assert.deepEqual(unionCandidate(local,two),draft);
+ assert.throws(()=>choose(draft.data,15,E,[id(12)]),e=>e.code==='UNSUPPORTED_SELECTION_DESCENDANTS');
+});
+test('unobserved prefix write reverted to same value still prohibits rebasing late chain',()=>{
+ const changed=add(base,20,D,[patch(q,{title:'Changed'})]);
+ const reverted=add(changed,21,D,[patch(q,{title:'Fixture'})]);
+ const branch=choose(unionCandidate(unionCandidate(left,right).data,reverted).data,22,C,[id(2)]);
+ const late=add(right,23,B,[patch(q,{description:'Late note'})]);
+ assert.equal(projectHistory(branch.events).state.get(q).fields.title,'Fixture');
+ assert.throws(()=>unionCandidate(branch,late),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
 });

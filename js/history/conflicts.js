@@ -190,12 +190,26 @@ export function inspectEpoch(index,anchor,baseState,order,{workLimit=200000}={})
       requireThat(prior.status==='known','UNSUPPORTED_RESOLUTION_CONTINUATION','Late tak moet zelfstandig conflictvrij zijn.');
       applyEffects(prior.state,e.effects);
       const observedIds=new Set(observed.map(x=>x.eventId));
-      // Require equality of the whole target record AND no unobserved
-      // prefix event touching it, even when a value was later restored.
+      // Reconstruct only the late ancestors actually observed by this
+      // command on top of the resolved base. They were independently
+      // validated earlier in topological order, and are text-only patches.
+      // Compare whole records, not just the edited field.
+      const lateAncestors=observed.filter(x=>segmentIds.has(x.eventId));
+      const rebased=createReplay(baseState);
+      for(const x of lateAncestors){
+        charge(Math.max(1,baseState.size));
+        requireThat(!index.happensBefore(anchor,x.eventId)&&x.independent!==true&&
+          x.effects.every(y=>y.entityType==='project'&&y.action==='patch'&&Object.keys(y.values).every(k=>k==='title'||k==='description')),
+          'UNSUPPORTED_RESOLUTION_CONTINUATION','Late voorgeschiedenis moet uitsluitend bewezen tekstpatches bevatten.');
+        rebased.apply(x.effects);
+      }
+      const expected=rebased.snapshot();
+      // Even if a value was reverted, an unobserved prefix write to a
+      // target remains a barrier. Never silently transfer intent.
       for(const effect of e.effects){
         const id=effect.entityId;
-        requireThat(prior.state.has(id)&&baseState.has(id)&&
-          equal(prior.state.get(id),baseState.get(id))&&
+        requireThat(prior.state.has(id)&&expected.has(id)&&
+          equal(prior.state.get(id),expected.get(id))&&
           !prefix.some(x=>!observedIds.has(x.eventId)&&x.effects.some(y=>y.entityId===id)),
           'UNSUPPORTED_RESOLUTION_CONTINUATION','Late wijziging raakt een gewijzigde of onzekere projectidentiteit.');
       }
