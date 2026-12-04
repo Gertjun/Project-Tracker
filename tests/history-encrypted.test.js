@@ -225,7 +225,7 @@ test('isolated workspace cross-key restore preview discloses conflicts, cancel i
   assert.equal(projectHistory(a.getData().events).status,'conflict');
   await syncA.syncNow(syncOptions);await syncB.syncNow(syncOptions);
   assert.deepEqual(ids(a),[1,2,3,10].map(id));assert.deepEqual(ids(b),ids(a));
-  assert.equal(projectHistory(b.getData().events).safeState.get(q).fields.description,'Remote only note');
+  assert.equal(inspectWorkspace(b.getData()).safeState.get(q).fields.description,'Remote only note');
   assert.equal(a.getData().checkpoints.length,1);assert.deepEqual(a.getEnvelope().wrappedKey,wrap);
   await workspaceRequest(a,'selection',11,{selectedEventIds:[id(10)]});
   await syncA.syncNow(syncOptions);await syncB.syncNow(syncOptions);
