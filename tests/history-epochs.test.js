@@ -248,3 +248,33 @@ test('unobserved prefix write reverted to same value still prohibits rebasing la
  assert.equal(projectHistory(branch.events).state.get(q).fields.title,'Fixture');
  assert.throws(()=>unionCandidate(branch,late),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
 });
+
+test('late work item text chain is replayed only when its original record and identity are proven unchanged',()=>{
+ const w=id(260);
+ const item={entityType:'workItem',entityId:w,action:'create',values:{projectId:q,parentId:null,kind:'task',title:'Original work',status:'todo',archived:false,required:true,acceptanceRequired:false,weight:1,progressMode:'manual',progress:0,orderKey:1}};
+ const root=add(base,20,A,[item]);
+ const a=add(root,21,A,[patch(p,{title:'Left'})]),b=add(root,22,B,[patch(p,{title:'Right'})]);
+ const resolved=choose(unionCandidate(a,b).data,23,C,[id(21)]);
+ const change=(values)=>({entityType:'workItem',entityId:w,action:'patch',values});
+ const offline=add(b,24,B,[change({title:'Offline work'})]);
+ const cp=appendCheckpoint(offline,{id:id(360),actorId:B,observedAt:9000}).data;
+ const late=add(cp,25,B,[change({description:'Offline note'})]);
+ const merged=mergeCandidate(resolved,late);
+ assert.equal(validateCandidate(merged),true);
+ assert.equal(projectHistory(merged.events).state.get(w).fields.title,'Offline work');
+ assert.equal(projectHistory(merged.events).state.get(w).fields.description,'Offline note');
+ assert.deepEqual(mergeCandidate(late,resolved),merged);
+ assert.deepEqual(merged.events.find(e=>e.eventId===id(25)).parentEventIds,[id(24)]);
+ assert.equal(observationAt(merged.events,merged.checkpoints,9000).snapshot.find(x=>x.id===p).fields.title,'Right');
+ const structural=add(b,26,B,[change({weight:2})]);
+ assert.throws(()=>unionCandidate(resolved,structural),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
+ const changed=add(a,27,A,[change({title:'Changed on prefix'})]);
+ const reviewed=choose(unionCandidate(changed,b).data,28,C,[id(21)]);
+ assert.throws(()=>unionCandidate(reviewed,late),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
+ const local=add(resolved,29,D,[change({title:'Local work'})]);
+ const draft=unionCandidate(late,local);
+ assert.equal(draft.projection.status,'conflict');
+ assert.equal(draft.projection.safeState.has(w),false);
+ assert.ok(draft.projection.blockedEventIds.includes(id(25)));
+ assert.deepEqual(unionCandidate(local,late),draft);
+});

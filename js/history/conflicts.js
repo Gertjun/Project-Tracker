@@ -164,6 +164,9 @@ function segmentView(index,order,anchor){
   for(const e of order)for(const id of e.parentEventIds)if(ids.has(id))nonTips.add(id);
   return {...index,order,frontier:sorted([...ids].filter(id=>!nonTips.has(id)))};
 }
+// The same non-relational fields are validated by the private replay path.
+// No structural, progress, lifecycle, or acceptance changes are rebased.
+const lateTextPatch=x=>['project','workItem'].includes(x.entityType)&&x.action==='patch'&&Object.keys(x.values).every(k=>k==='title'||k==='description');
 export function inspectEpoch(index,anchor,baseState,order,{workLimit=200000}={}){
   requireThat(Number.isSafeInteger(workLimit)&&workLimit>0,'REPLAY_LIMIT','Ongeldige replaylimiet.');
   const prefix=index.closure([anchor]),prefixIds=new Set(prefix.map(e=>e.eventId));
@@ -184,8 +187,8 @@ export function inspectEpoch(index,anchor,baseState,order,{workLimit=200000}={})
       charge(Math.max(1,prefix.length+order.length));
       const observed=index.closure(e.parentEventIds);
       requireThat(e.independent!==true&&observed.every(x=>x.type==='command'&&x.independent!==true)&&
-        e.effects.every(x=>x.entityType==='project'&&x.action==='patch'&&Object.keys(x.values).every(k=>k==='title'||k==='description')),
-        'UNSUPPORTED_RESOLUTION_CONTINUATION','Late tak vereist een bestaande niet-relationele projecttekstwijziging.');
+        e.effects.every(lateTextPatch),
+        'UNSUPPORTED_RESOLUTION_CONTINUATION','Late tak vereist een bestaande niet-relationele tekstwijziging aan een project of werkitem.');
       const prior=projectUncontested(observed);
       requireThat(prior.status==='known','UNSUPPORTED_RESOLUTION_CONTINUATION','Late tak moet zelfstandig conflictvrij zijn.');
       applyEffects(prior.state,e.effects);
@@ -199,7 +202,7 @@ export function inspectEpoch(index,anchor,baseState,order,{workLimit=200000}={})
       for(const x of lateAncestors){
         charge(Math.max(1,baseState.size));
         requireThat(!index.happensBefore(anchor,x.eventId)&&x.independent!==true&&
-          x.effects.every(y=>y.entityType==='project'&&y.action==='patch'&&Object.keys(y.values).every(k=>k==='title'||k==='description')),
+          x.effects.every(lateTextPatch),
           'UNSUPPORTED_RESOLUTION_CONTINUATION','Late voorgeschiedenis moet uitsluitend bewezen tekstpatches bevatten.');
         rebased.apply(x.effects);
       }
@@ -211,7 +214,7 @@ export function inspectEpoch(index,anchor,baseState,order,{workLimit=200000}={})
         requireThat(prior.state.has(id)&&expected.has(id)&&
           equal(prior.state.get(id),expected.get(id))&&
           !prefix.some(x=>!observedIds.has(x.eventId)&&x.effects.some(y=>y.entityId===id)),
-          'UNSUPPORTED_RESOLUTION_CONTINUATION','Late wijziging raakt een gewijzigde of onzekere projectidentiteit.');
+          'UNSUPPORTED_RESOLUTION_CONTINUATION','Late wijziging raakt een gewijzigde of onzekere entiteit.');
       }
       continue;
     }
