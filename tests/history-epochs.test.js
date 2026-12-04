@@ -98,7 +98,7 @@ test('late concurrent change to previously safe project in later epoch blocks it
  assert.deepEqual(unionCandidate(late,independent),merged);
 });
 
-test('concurrent resolutions with a different observed frontier or later competing reviews fail closed',()=>{
+test('different observed frontiers fail closed; concurrent reviews require a further review',()=>{
  const common=unionCandidate(left,right).data;
  const rival=choose(common,11,D,[id(3)]);
  const third=add(base,12,E,[patch(q,{description:'Other observation'})]);
@@ -106,8 +106,17 @@ test('concurrent resolutions with a different observed frontier or later competi
  assert.throws(()=>unionCandidate(first,different),e=>e.code==='UNSUPPORTED_RESOLUTION_CHAIN');
  const draft=unionCandidate(first,rival).data;
  const one=choose(draft,14,id(105),[id(4)]),two=choose(draft,15,id(106),[id(11)]);
- // Nested concurrent reviews not yet generalized.
- assert.throws(()=>unionCandidate(one,two),e=>e.code==='UNSUPPORTED_RESOLUTION_CHAIN'||e.code==='INVALID_RESOLUTION_REVIEW');
+ const nested=unionCandidate(one,two);
+ assert.equal(nested.projection.conflict.type,'concurrent-resolution');
+ assert.deepEqual(nested.projection.frontier,[id(14),id(15)]);
+ assert.equal(validateCandidate(nested.data),false);
+ const final=choose(nested.data,16,id(107),[id(15)]);
+ assert.equal(projectHistory(final.events).state.get(p).fields.title,'Right');
+ assert.equal(final.events.length,8);
+ assert.equal(validateCandidate(final),true);
+ assert.deepEqual(mergeCandidate(final,one),mergeCandidate(one,final));
+ const corrupt=structuredClone(nested.data);corrupt.events.find(e=>e.eventId===id(15)).effects[0].values.title='Forged';
+ assert.throws(()=>unionCandidate(corrupt,one),e=>e.code==='INVALID_RESOLUTION_REVIEW');
 });
 test('even matching concurrent decisions stay visible; malformed branch cannot be hidden',()=>{
  const same=choose(unionCandidate(left,right).data,11,D,[id(2)]);
@@ -119,4 +128,42 @@ test('even matching concurrent decisions stay visible; malformed branch cannot b
  const forged=structuredClone(draft.data);
  forged.events.find(e=>e.eventId===id(11)).effects[0].values.title='Forged';
  assert.throws(()=>unionCandidate(forged,first),e=>e.code==='INVALID_SELECTION_PLAN');
+});
+
+test('rival resolutions in a later epoch preserve earlier decisions and each observation',()=>{
+ const a=add(first,5,A,[patch(q,{title:'Later left'})]),b=add(first,6,B,[patch(q,{title:'Later right'})]);
+ const common=unionCandidate(a,b).data;
+ const one=choose(common,7,D,[id(5)]),two=choose(common,8,E,[id(6)]);
+ const cp=appendCheckpoint(one,{id:id(302),actorId:D,observedAt:7000}).data;
+ const draft=unionCandidate(cp,two);
+ assert.equal(draft.projection.conflict.type,'concurrent-resolution');
+ assert.deepEqual(draft.projection.frontier,[id(7),id(8)]);
+ assert.equal(draft.projection.safeState.size,0);
+ assert.deepEqual(unionCandidate(two,cp),draft);
+ const reviewed=choose(draft.data,9,id(105),[id(8)]);
+ const out=projectHistory(reviewed.events);
+ assert.equal(out.state.get(p).fields.title,'Left');
+ assert.equal(out.state.get(q).fields.title,'Later right');
+ assert.equal(out.resolved.length,3);assert.equal(reviewed.events.length,9);
+ assert.equal(observationAt(reviewed.events,reviewed.checkpoints,7000).snapshot.find(r=>r.id===q).fields.title,'Later left');
+ assert.equal(validateCandidate(reviewed),true);
+ assert.deepEqual(projectHistory([...reviewed.events].reverse()),out);
+ const continued=add(reviewed,10,A,[patch(p,{description:'New ordinary edit'})]);
+ assert.equal(projectHistory(continued.events).state.get(p).fields.description,'New ordinary edit');
+ const forged=structuredClone(draft.data);forged.events.find(e=>e.eventId===id(8)).effects[0].values.title='Forged';
+ assert.throws(()=>unionCandidate(forged,one),e=>e.code==='INVALID_SELECTION_PLAN');
+ const descendant=add(one,11,D,[patch(p,{description:'Unreviewed descendant'})]);
+ assert.throws(()=>unionCandidate(descendant,two),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
+});
+test('reviewing a subset of rival decisions is not a review of the complete frontier',()=>{
+ const common=unionCandidate(left,right).data;
+ const rival=choose(common,11,D,[id(3)]),third=choose(common,12,E,[id(2)]);
+ const draft=unionCandidate(unionCandidate(first,rival).data,third);
+ assert.deepEqual(draft.projection.frontier,[id(4),id(11),id(12)]);
+ const review=choose(draft.data,13,id(105),[id(11)]);
+ const forged=structuredClone(review);
+ const last=forged.events.at(-1);last.parentEventIds=[id(4),id(11)];last.resolves=[id(4),id(11)];
+ assert.equal(validateCandidate(forged),false);
+ assert.equal(projectHistory(review.events).state.get(p).fields.title,'Right');
+ assert.equal(review.events.length,7);
 });

@@ -14,41 +14,60 @@ export function projectHistory(events){
     const out=inspectConflicts(events);
     return out.status==='conflict'?{...out,conflict:{...out.conflicts[0],reason:out.conflicts[0].reasons[0]}}:out;
   }
-  const first=resolutions[0];
-  const competing=resolutions.filter(r=>r===first||!index.happensBefore(first.eventId,r.eventId));
-  let result,anchor,remaining;
-  if(competing.length>1){
-    const competition=inspectInitialCompetition(index,competing);
-    const candidates=new Set(competing.map(r=>r.eventId));
-    remaining=resolutions.filter(r=>!candidates.has(r.eventId));
-    if(!remaining.length){
-      requireThat(index.order.length===competition.covered.size,'UNSUPPORTED_RESOLUTION_CONTINUATION','Afstammelingen van concurrerende resoluties vereisen aanvullende behandeling.');
-      return competition.projection;
+  // Iterate causal decision layers. A layer can contain rival resolutions
+  // only on an identical observed frontier. Neither iteration order nor
+  // UUID order selects a winner. No recursive resolution-chain replay.
+  let remaining=resolutions,result=null,anchor=null,competition=null;
+  while(remaining.length){
+    const first=remaining[0];
+    const group=remaining.filter(r=>r===first||!index.happensBefore(first.eventId,r.eventId));
+    requireThat(group.length<=64&&group.every(r=>equal(r.parentEventIds,first.parentEventIds)&&equal(r.resolves,first.resolves)),
+      'UNSUPPORTED_RESOLUTION_CHAIN','Alle concurrerende resoluties moeten dezelfde causale conflictbasis observeren.');
+    const groupIds=new Set(ids(group));
+    remaining=remaining.filter(r=>!groupIds.has(r.eventId));
+    const branches=new Map();
+    if(competition){
+      // A review is itself a decision, which can have concurrent rivals.
+      // It must observe all previous rival tips, not a subset.
+      for(const review of group){
+        requireThat(equal(review.parentEventIds,competition.projection.frontier)&&equal(review.resolves,competition.projection.frontier)&&
+          review.selectedEventIds?.length===1&&competition.branches.has(review.selectedEventIds[0]),
+          'INVALID_RESOLUTION_REVIEW','Nieuwe beoordeling vereist exact alle geobserveerde resoluties en één expliciete keuze.');
+        const chosen=competition.branches.get(review.selectedEventIds[0]);
+        requireThat(equal(review.effects,index.byId.get(review.selectedEventIds[0]).effects),'INVALID_RESOLUTION_REVIEW','Beoordeling mag gekozen resolutie niet ongemerkt wijzigen.');
+        branches.set(review.eventId,{status:'known',state:chosen.state,resolved:[...chosen.resolved,{eventId:review.eventId,eventIds:[...review.resolves],selectedEventIds:[...review.selectedEventIds]}]});
+      }
+    }else if(anchor){
+      const observed=index.closure(first.parentEventIds);
+      const segment=observed.filter(e=>index.happensBefore(anchor.eventId,e.eventId));
+      assertEpochCoverage(index,anchor,observed,segment);
+      const inspected=inspectEpoch(index,anchor.eventId,result.state,segment);
+      for(const next of group){
+        requireThat(index.happensBefore(anchor.eventId,next.eventId)&&Object.hasOwn(next,'selectedEventIds'),
+          'UNSUPPORTED_RESOLUTION_CHAIN','Volgende resolutie vereist volledige commandoselectie op de vorige causale grens.');
+        const plan=selectionFromInspection({...index,order:segment,frontier:inspected.frontier},inspected,next.selectedEventIds,result.state);
+        requireThat(equal(plan.resolves,next.resolves)&&equal(plan.effects,next.effects)&&equal(plan.frontier,next.parentEventIds),
+          'INVALID_SELECTION_PLAN','Resolutie wijkt af van geobserveerde epoch.');
+        branches.set(next.eventId,{status:'known',state:plan.state,resolved:[...result.resolved,{eventId:next.eventId,eventIds:[...next.resolves],selectedEventIds:[...next.selectedEventIds]}]});
+      }
+    }else{
+      const observed=index.closure(first.parentEventIds);
+      requireThat(observed.every(e=>e.type==='command'),'UNSUPPORTED_RESOLUTION_CHAIN','Eerste resoluties vereisen command-only voorgeschiedenis.');
+      for(const r of group){
+        const branch=projectFirstResolution(indexEvents(index.closure([r.eventId])),r);
+        requireThat(branch.status==='known','INVALID_RESOLUTION_BRANCH','Oorspronkelijke resolutie is niet valide.');
+        branches.set(r.eventId,branch);
+      }
     }
-    const review=remaining.shift();
-    requireThat(equal(review.parentEventIds,competition.projection.frontier)&&equal(review.resolves,competition.projection.frontier)&&
-      review.selectedEventIds?.length===1&&candidates.has(review.selectedEventIds[0]),
-      'INVALID_RESOLUTION_REVIEW','Nieuwe beoordeling vereist exact alle geobserveerde resoluties en één expliciete keuze.');
-    const chosen=competition.branches.get(review.selectedEventIds[0]);
-    requireThat(equal(review.effects,index.byId.get(review.selectedEventIds[0]).effects),'INVALID_RESOLUTION_REVIEW','Beoordeling mag gekozen resolutie niet ongemerkt wijzigen.');
-    result={status:'known',state:chosen.state,resolved:[...chosen.resolved,{eventId:review.eventId,eventIds:[...review.resolves],selectedEventIds:[...review.selectedEventIds]}]};
-    anchor=review;
-  }else{
-    const prefix=index.closure([first.eventId]);
-    result=projectFirstResolution(indexEvents(prefix),first);anchor=first;remaining=resolutions.slice(1);
+    if(group.length===1){
+      anchor=first;result=branches.get(first.eventId);competition=null;
+    }else{
+      competition=describeCompetition(index,group,branches);
+    }
   }
-  for(const next of remaining){
-    requireThat(index.happensBefore(anchor.eventId,next.eventId),'UNSUPPORTED_RESOLUTION_CHAIN','Gelijktijdige latere resoluties vereisen aanvullende afhandeling.');
-    requireThat(Object.hasOwn(next,'selectedEventIds'),'UNSUPPORTED_RESOLUTION_CHAIN','Volgende resolutie vereist volledige commandoselectie.');
-    const observed=index.closure(next.parentEventIds);
-    const segment=observed.filter(e=>index.happensBefore(anchor.eventId,e.eventId));
-    assertEpochCoverage(index,anchor,observed,segment);
-    const inspected=inspectEpoch(index,anchor.eventId,result.state,segment);
-    const plan=selectionFromInspection({...index,order:segment,frontier:inspected.frontier},inspected,next.selectedEventIds,result.state);
-    requireThat(equal(plan.resolves,next.resolves)&&equal(plan.effects,next.effects)&&equal(plan.frontier,next.parentEventIds),
-      'INVALID_SELECTION_PLAN','Resolutie wijkt af van geobserveerde epoch.');
-    result={status:'known',state:plan.state,resolved:[...result.resolved,{eventId:next.eventId,eventIds:[...next.resolves],selectedEventIds:[...next.selectedEventIds]}]};
-    anchor=next;
+  if(competition){
+    requireThat(index.order.length===competition.covered.size,'UNSUPPORTED_RESOLUTION_CONTINUATION','Afstammelingen van concurrerende resoluties vereisen aanvullende behandeling.');
+    return competition.projection;
   }
   const suffix=index.order.filter(e=>index.happensBefore(anchor.eventId,e.eventId));
   assertEpochCoverage(index,anchor,index.order,suffix);
@@ -56,24 +75,14 @@ export function projectHistory(events){
   return out.status==='known'?{status:'known',state:out.state,frontier:index.frontier,resolved:result.resolved}:
     {...out,frontier:index.frontier,conflict:{...out.conflicts[0],reason:out.conflicts[0].reasons[0]},resolved:result.resolved};
 }
-// First supported case: rival initial resolutions of exactly the same
-// observed command history. Never use UUID/time or even identical effects
-// to silently decide between separate decisions. No descendant is ignored.
-function inspectInitialCompetition(index,competing){
-  const first=competing[0];
-  requireThat(competing.length<=64&&competing.every(r=>equal(r.parentEventIds,first.parentEventIds)&&equal(r.resolves,first.resolves)),
-    'UNSUPPORTED_RESOLUTION_CHAIN','Alle concurrerende resoluties moeten dezelfde causale conflictbasis observeren.');
-  const observed=index.closure(first.parentEventIds);
-  requireThat(observed.every(e=>e.type==='command'),'UNSUPPORTED_RESOLUTION_CHAIN','Alleen concurrerende eerste resoluties ondersteund.');
-  const branches=new Map(),covered=new Set(observed.map(e=>e.eventId));
+// A rival layer is an explicit unknown projection. The original decisions
+// and checkpoints remain in the history, including nonselected branches.
+function describeCompetition(index,group,branches){
+  const eventIds=ids(group),observed=index.closure(eventIds);
+  const covered=new Set(ids(observed));
   const unknown=new Set(observed.flatMap(e=>e.effects.map(x=>x.entityId)));
-  for(const r of competing){
-    const prefix=index.closure([r.eventId]),branch=projectFirstResolution(indexEvents(prefix),r);
-    requireThat(branch.status==='known','INVALID_RESOLUTION_BRANCH','Oorspronkelijke resolutie is niet valide.');
-    branches.set(r.eventId,branch);covered.add(r.eventId);
-    for(const id of branch.state.keys())unknown.add(id);
-  }
-  const eventIds=ids(competing),entityIds=[...new Set(competing.flatMap(e=>e.effects.map(x=>x.entityId)))].sort();
+  for(const branch of branches.values())for(const id of branch.state.keys())unknown.add(id);
+  const entityIds=[...new Set(group.flatMap(e=>e.effects.map(x=>x.entityId)))].sort();
   const conflict={id:'concurrent-resolution:'+eventIds.join(','),type:'concurrent-resolution',eventIds,entityIds,reason:'CONCURRENT_RESOLUTIONS'};
   const projection={status:'conflict',state:null,frontier:eventIds,conflict,conflicts:[{...conflict,reasons:[conflict.reason]}],
     blockedEventIds:eventIds,unknownEntityIds:[...unknown].sort(),safeState:new Map(),resolved:[]};
