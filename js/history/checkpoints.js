@@ -13,6 +13,18 @@ function verifiedSnapshot(index,frontier){
   requireThat(equal(projection.frontier,frontier),'INVALID_FRONTIER','Checkpointfrontier is niet maximaal.');
   return snapshot(projection.state);
 }
+// A single replay result per invocation bounds retained snapshot memory.
+function reuseCheckpointSnapshot(index){
+  let previousKey=null,previousSnapshot;
+  return frontier=>{
+    const key=JSON.stringify(frontier);
+    if(key!==previousKey){
+      previousSnapshot=verifiedSnapshot(index,frontier);
+      previousKey=key;
+    }
+    return previousSnapshot;
+  };
+}
 export function createCheckpoint(events,{id,actorId,observedAt,frontier}){
   const index=indexEvents(events),meta=checkpointMetadata({id,actorId,observedAt,frontier:frontier===undefined?index.frontier:frontier});
   return {...meta,snapshot:verifiedSnapshot(index,meta.frontier)};
@@ -30,9 +42,10 @@ export function assertCheckpoint(events,checkpoint){
 export function observationAt(events,checkpoints,observedAt){
   const matches=checkpoints.filter(c=>c.observedAt===observedAt);
   if(matches.length===0)return {status:'unknown',reason:'NO_OBSERVATION'};
-  for(const c of matches)assertCheckpoint(events,c);
+  const index=indexEvents(events),getSnapshot=reuseCheckpointSnapshot(index);
+  for(const c of matches)assertCheckpointUsing(c,getSnapshot);
   if(matches.some(c=>!equal(c.frontier,matches[0].frontier)))return {status:'unknown',reason:'AMBIGUOUS_OBSERVATION'};
-  const index=indexEvents(events),known=index.closure(matches[0].frontier);
+  const known=index.closure(matches[0].frontier);
   return {status:'observed',snapshot:structuredClone(matches[0].snapshot),frontier:[...matches[0].frontier],
     globalComplete:false,eventsOutsideObservation:events.length-known.length};
 }
@@ -43,14 +56,7 @@ export const MAX_CHECKPOINT_REPLAY_EVENTS=2_000_000;
 export function assertCheckpoints(events,checkpoints){
   requireThat(Array.isArray(checkpoints)&&checkpoints.length<=LIMITS.checkpoints,'CHECKPOINT_LIMIT','Te veel observatiepunten.');
   const index=indexEvents(events),seen=new Set();let work=0;
-  // Retain at most one independently reconstructed snapshot, scoped to this
-  // invocation. Adjacent identical frontiers share replay, never trust input.
-  let previousKey=null,previousSnapshot;
-  const getSnapshot=frontier=>{
-    const key=JSON.stringify(frontier);
-    if(key!==previousKey){previousSnapshot=verifiedSnapshot(index,frontier);previousKey=key;}
-    return previousSnapshot;
-  };
+  const getSnapshot=reuseCheckpointSnapshot(index);
   for(const cp of checkpoints){
     requireThat(cp&&uuid(cp.id)&&!seen.has(cp.id)&&!index.byId.has(cp.id),'CHECKPOINT_ID_COLLISION','Dubbele of ongeldige checkpointidentiteit.');
     seen.add(cp.id);

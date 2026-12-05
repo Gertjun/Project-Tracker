@@ -149,3 +149,8 @@ Nieuwe regressie in tests/history-epochs.test.js op exact 44f200d1404f8844219ded
 
 ## M2.6w – overlappende atomaire conflicten met twee checkpoints
 Nieuwe synthetische regressie: concurrerende commando's raken dezelfde twee records en een causaal vervolg raakt een derde. Gedeeltelijke projectie en guarded merge worden geweigerd. Beide checkpoints en oorspronkelijke events blijven aanwezig en omgekeerde union levert dezelfde uitkomst. WP2.3/2.4 blijven open. Geen runtime- of Core-pinwijziging. Exacte onafhankelijke CI volgt op de kandidaat.
+
+M2.6w [CI 47505791611](https://github.com/Gertjun/Project-Tracker/actions/runs/47505791611), job 145629652135, exact `3465effe67c292dcb69e13aa2e19f64583b03eb8` / tree `e96a1408efdc3e5dba1e30b542b90b8c49701a94`: 124/124 Node, inclusief de nieuwe conflictproef, distributie/pin/precache en Chromium geslaagd. R08 blijft open: Chromium weigert de referentieomvang op officiële Core v1.11.0.
+
+## M2.6x – hergebruik van checkpointreplay bij gelijktijdige observaties
+Bij het opvragen van één tijdstip wordt de eventindex eenmaal opgebouwd. Opeenvolgende checkpoints delen maximaal één lokaal gereconstrueerde snapshot wanneer hun canonieke frontiers gelijk zijn. Elk checkpoint houdt individuele metadata- en snapshotvalidatie. Afwijkende frontiers blijven ambigu en een vervalste snapshot blijft geblokkeerd. Geen wijziging in schema, historie, replaybudget voor payloadvalidatie of actieve runtime.

@@ -83,3 +83,18 @@ test('collection checkpoint verification reuses only the exact independently rep
  assert.throws(()=>assertCheckpoints(next.events,[cp,{...repeated,id:cp.id}]),e=>e.code==='CHECKPOINT_ID_COLLISION');
  assert.throws(()=>assertCheckpoints(next.events,[cp,{...repeated,id:id(2)}]),e=>e.code==='CHECKPOINT_ID_COLLISION');
 });
+
+test('same-time observations share replay only when their original frontiers match',()=>{
+ const first=createCheckpoint(base.events,{id:id(420),actorId:actorA,observedAt:1300});
+ const second=createCheckpoint(base.events,{id:id(421),actorId:actorB,observedAt:1300});
+ const later=add(base,2,actorA,[patch('project',p,{title:'Later'})]);
+ const concurrent=createCheckpoint(later.events,{id:id(422),actorId:actorA,observedAt:1300});
+ const observed=observationAt(later.events,[first,second],1300);
+ assert.equal(observed.status,'observed');
+ assert.equal(observed.eventsOutsideObservation,1);
+ assert.deepEqual(observationAt(later.events,[second,first],1300),observed);
+ assert.deepEqual(observationAt(later.events,[first,concurrent,second],1300),{status:'unknown',reason:'AMBIGUOUS_OBSERVATION'});
+ const forged=structuredClone(second);
+ forged.snapshot.find(r=>r.id===p).fields.title='Forged';
+ assert.throws(()=>observationAt(later.events,[first,forged],1300),e=>e.code==='CHECKPOINT_MISMATCH');
+});
