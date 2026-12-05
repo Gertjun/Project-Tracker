@@ -5,7 +5,7 @@ import {performance} from 'node:perf_hooks';
 import {projectHistory} from '../js/history/resolution.js';
 import {indexEvents,unionEvents} from '../js/history/causality.js';
 import {projectUncontested} from '../js/history/projection.js';
-import {emptyDomain} from '../js/data/schema.js';
+import {emptyDomain,equal} from '../js/data/schema.js';
 import {inspectConflicts} from '../js/history/conflicts.js';
 import {createReplay,emptyState,applyEffects} from '../js/domain/state.js';
 import {createCheckpoint,assertCheckpoint} from '../js/history/checkpoints.js';
@@ -159,4 +159,27 @@ test('private text-only staging is atomic and equivalent to full validation acro
  assert.throws(()=>replay.apply(mixed));assert.deepEqual(replay.snapshot(),expected);
  const snapshot=replay.snapshot();snapshot.get(id(200000)).fields.title='Detached';
  assert.deepEqual(replay.snapshot(),expected);
+});
+
+test('bounded checkpoint row comparison agrees with canonical JSON equality and rejects sparse or forged snapshots',()=>{
+ const {events}=fixture(12,3);
+ const cp=createCheckpoint(events,{id:id(700000),actorId:id(100000),observedAt:12345});
+ const reordered=value=>Array.isArray(value)?value.map(reordered):value&&typeof value==='object'?
+  Object.fromEntries(Object.entries(value).reverse().map(([k,v])=>[k,reordered(v)])):value;
+ const missing=structuredClone(cp);missing.snapshot.pop();
+ const extra=structuredClone(cp);extra.snapshot.push(structuredClone(extra.snapshot.at(-1)));
+ const swapped=structuredClone(cp);[swapped.snapshot[0],swapped.snapshot[2]]=[swapped.snapshot[2],swapped.snapshot[0]];
+ const first=structuredClone(cp);first.snapshot[0].fields.title='Forged first';
+ const last=structuredClone(cp);last.snapshot.at(-1).fields.description='Forged last';
+ const added=structuredClone(cp);added.snapshot.at(-1).fields.unexpected=true;
+ const hole=structuredClone(cp);delete hole.snapshot[1];
+ for(const candidate of [cp,reordered(cp),missing,extra,swapped,first,last,added,hole]){
+  const reference=equal(cp,candidate);
+  if(reference)assert.doesNotThrow(()=>assertCheckpoint(events,candidate));
+  else assert.throws(()=>assertCheckpoint(events,candidate),e=>e.code==='CHECKPOINT_MISMATCH');
+ }
+ assert.equal(equal(cp,reordered(cp)),true);
+ assert.equal(equal(cp,last),false);
+ assert.equal(cp.snapshot.length,3);
+ assert.doesNotThrow(()=>assertCheckpoint(events,cp));
 });

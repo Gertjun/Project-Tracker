@@ -33,8 +33,15 @@ function assertCheckpointUsing(checkpoint,getSnapshot){
   requireThat(exact(checkpoint,['id','actorId','observedAt','frontier','projectionVersion','snapshot'])&&checkpoint.projectionVersion===PROJECTION_VERSION&&Array.isArray(checkpoint.snapshot),
     'INVALID_CHECKPOINT','Onbekend checkpointcontract.');
   const meta=checkpointMetadata(checkpoint);
-  const expected={...meta,snapshot:getSnapshot(meta.frontier)};
-  requireThat(equal(expected,checkpoint),'CHECKPOINT_MISMATCH','Checkpoint wijkt af van causale replay.');
+  const expected=getSnapshot(meta.frontier);
+  const {snapshot:actual,...metadata}=checkpoint;
+  // Compare metadata and one ordered record at a time. For JSON payloads
+  // this is the same canonical equality, without two full snapshot strings.
+  // Never reuse an earlier checkpoint's validation or skip a trailing row.
+  const matches=Object.prototype.propertyIsEnumerable.call(checkpoint,'snapshot')&&
+    equal(meta,metadata)&&expected.length===actual.length&&
+    expected.every((record,i)=>Object.hasOwn(actual,i)&&equal(record,actual[i]));
+  requireThat(matches,'CHECKPOINT_MISMATCH','Checkpoint wijkt af van causale replay.');
 }
 export function assertCheckpoint(events,checkpoint){
   assertCheckpointUsing(checkpoint,frontier=>verifiedSnapshot(indexEvents(events),frontier));
