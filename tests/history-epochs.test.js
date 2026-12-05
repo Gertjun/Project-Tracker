@@ -307,3 +307,23 @@ test('late atomic multi-record text command is accepted or refused as a complete
  assert.equal(projectHistory(resolved.events).state.get(q).fields.title,'Fixture');
  assert.equal(projectHistory(resolved.events).state.get(w).fields.weight,1);
 });
+
+test('conflicting late multi-record command withholds its entire effect and causal descendant',()=>{
+ const w=id(262);
+ const root=add(base,40,A,[{entityType:'workItem',entityId:w,action:'create',values:{projectId:q,parentId:null,kind:'task',title:'Original work',status:'todo',archived:false,required:true,acceptanceRequired:false,weight:1,progressMode:'manual',progress:0,orderKey:1}}]);
+ const a=add(root,41,A,[patch(p,{title:'Left'})]),b=add(root,42,B,[patch(p,{title:'Right'})]);
+ const resolved=choose(unionCandidate(a,b).data,43,C,[id(41)]);
+ const change=values=>({entityType:'workItem',entityId:w,action:'patch',values});
+ const offline=add(b,44,B,[patch(q,{title:'Offline project'}),change({title:'Offline work'})]);
+ const descendant=add(offline,45,B,[change({description:'Dependent note'})]);
+ const local=add(resolved,46,D,[patch(q,{title:'Current project'})]);
+ const draft=unionCandidate(descendant,local);
+ assert.equal(draft.projection.status,'conflict');
+ assert.equal(draft.projection.safeState.has(q),false);
+ assert.equal(draft.projection.safeState.has(w),false);
+ assert.ok(draft.projection.blockedEventIds.includes(id(44)));
+ assert.ok(draft.projection.blockedEventIds.includes(id(45)));
+ assert.deepEqual(draft.data.events.find(e=>e.eventId===id(44)),offline.events.find(e=>e.eventId===id(44)));
+ assert.deepEqual(unionCandidate(local,descendant),draft);
+ assert.throws(()=>choose(draft.data,47,E,[id(44)]),e=>e.code==='UNSUPPORTED_SELECTION_DESCENDANTS');
+});
