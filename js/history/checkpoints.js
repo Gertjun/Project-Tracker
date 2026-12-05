@@ -7,19 +7,24 @@ function checkpointMetadata({id,actorId,observedAt,frontier}){
   requireThat(uuid(id)&&uuid(actorId)&&timestamp(observedAt)&&sortedUniqueIds(frontier),'INVALID_CHECKPOINT','Ongeldig observatiepunt.');
   return {id,actorId,observedAt,frontier:[...frontier],projectionVersion:PROJECTION_VERSION};
 }
-function verifiedSnapshot(index,frontier){
-  const projection=projectHistory(index.closure(frontier));
+function verifiedSnapshot(index,frontier,fullProjection){
+  const observed=index.closure(frontier);
+  // Only an internally computed projection for this invocation can be reused.
+  // The exact maximal frontier and full causal closure must both match.
+  const reuse=fullProjection?.status==='known'&&observed.length===index.order.length&&
+    equal(frontier,index.frontier)&&equal(frontier,fullProjection.frontier);
+  const projection=reuse?fullProjection:projectHistory(observed);
   requireThat(projection.status==='known','UNKNOWN_CHECKPOINT','Geen betrouwbare projectie op deze frontier.');
   requireThat(equal(projection.frontier,frontier),'INVALID_FRONTIER','Checkpointfrontier is niet maximaal.');
   return snapshot(projection.state);
 }
 // A single replay result per invocation bounds retained snapshot memory.
-function reuseCheckpointSnapshot(index){
+function reuseCheckpointSnapshot(index,fullProjection){
   let previousKey=null,previousSnapshot;
   return frontier=>{
     const key=JSON.stringify(frontier);
     if(key!==previousKey){
-      previousSnapshot=verifiedSnapshot(index,frontier);
+      previousSnapshot=verifiedSnapshot(index,frontier,fullProjection);
       previousKey=key;
     }
     return previousSnapshot;
@@ -60,10 +65,10 @@ export function observationAt(events,checkpoints,observedAt){
 // Full collection validation, including immutable identity and replay evidence.
 // The budget bounds repeated observation replay before any vault installation.
 export const MAX_CHECKPOINT_REPLAY_EVENTS=2_000_000;
-export function assertCheckpoints(events,checkpoints){
+function assertCheckpointsUsing(events,checkpoints,fullProjection){
   requireThat(Array.isArray(checkpoints)&&checkpoints.length<=LIMITS.checkpoints,'CHECKPOINT_LIMIT','Te veel observatiepunten.');
   const index=indexEvents(events),seen=new Set();let work=0;
-  const getSnapshot=reuseCheckpointSnapshot(index);
+  const getSnapshot=reuseCheckpointSnapshot(index,fullProjection);
   for(const cp of checkpoints){
     requireThat(cp&&uuid(cp.id)&&!seen.has(cp.id)&&!index.byId.has(cp.id),'CHECKPOINT_ID_COLLISION','Dubbele of ongeldige checkpointidentiteit.');
     seen.add(cp.id);
@@ -72,6 +77,16 @@ export function assertCheckpoints(events,checkpoints){
     requireThat(work<=MAX_CHECKPOINT_REPLAY_EVENTS,'CHECKPOINT_REPLAY_LIMIT','Observatiecontrole overschrijdt de veilige werklimiet.');
     assertCheckpointUsing(cp,getSnapshot);
   }
+}
+export function assertCheckpoints(events,checkpoints){
+  assertCheckpointsUsing(events,checkpoints);
+}
+// Keep the trusted full replay private to this synchronous call; callers
+// cannot supply a projection or a cached state as validation evidence.
+export function projectAndAssertCheckpoints(events,checkpoints){
+  const projection=projectHistory(events);
+  assertCheckpointsUsing(events,checkpoints,projection);
+  return projection;
 }
 export function unionCheckpoints(events,a,b){
   // Inputs are checked independently by the payload contract before union.

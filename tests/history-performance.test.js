@@ -8,7 +8,7 @@ import {projectUncontested} from '../js/history/projection.js';
 import {emptyDomain,equal} from '../js/data/schema.js';
 import {inspectConflicts} from '../js/history/conflicts.js';
 import {createReplay,emptyState,applyEffects} from '../js/domain/state.js';
-import {createCheckpoint,assertCheckpoint} from '../js/history/checkpoints.js';
+import {createCheckpoint,assertCheckpoint,assertCheckpoints,projectAndAssertCheckpoints} from '../js/history/checkpoints.js';
 import {validateCandidate} from '../js/data/candidate.js';
 const id=n=>'d0000000-0000-4000-8000-'+n.toString(16).padStart(12,'0');
 function fixture(count,projects){
@@ -182,4 +182,33 @@ test('bounded checkpoint row comparison agrees with canonical JSON equality and 
  assert.equal(equal(cp,last),false);
  assert.equal(cp.snapshot.length,3);
  assert.doesNotThrow(()=>assertCheckpoint(events,cp));
+});
+
+test('full frontier replay reuse preserves independent verification of every observation',()=>{
+ const data=fixture(12,3),events=data.events,actorId=id(100000);
+ const historical=createCheckpoint(events.slice(0,6),{id:id(710000),actorId,observedAt:1007});
+ const current=createCheckpoint(events,{id:id(710001),actorId,observedAt:1020});
+ const other={...structuredClone(current),id:id(710002),observedAt:1021};
+ const oldState=structuredClone(current);oldState.snapshot=structuredClone(historical.snapshot);
+ const forged=structuredClone(other);forged.snapshot.at(-1).fields.description='Forged';
+ const historicalForgery={...structuredClone(historical),snapshot:structuredClone(current.snapshot)};
+ const nonmax={...structuredClone(current),frontier:[events[0].eventId,events.at(-1).eventId].sort()};
+ const unknown={...structuredClone(current),frontier:[id(999999)]};
+ const reference=(events,checkpoints)=>{const p=projectHistory(events);assertCheckpoints(events,checkpoints);return p;};
+ const compare=(events,checkpoints)=>{
+  let old,code;try{old=reference(events,checkpoints);}catch(e){code=e.code;assert.ok(code);}
+  if(code)assert.throws(()=>projectAndAssertCheckpoints(events,checkpoints),e=>e.code===code);
+  else assert.deepEqual(projectAndAssertCheckpoints(events,checkpoints),old);
+ };
+ for(const cps of [[historical,current,other],[other,historical,current],[current,forged],[oldState],[historicalForgery],[nonmax],[unknown],[current,current]])compare(events,cps);
+ assert.equal(validateCandidate({...data,checkpoints:[historical,current,other]}),true);
+ assert.equal(validateCandidate({...data,checkpoints:[historical,current,forged]}),false);
+ compare([...events].reverse(),[historical,current]);
+ const branch=(n,actor,title)=>({...events.at(-1),eventId:id(n),actorId:id(actor),actorSeq:1,parentEventIds:[events.at(-1).eventId],effects:[{entityType:'project',entityId:id(200000),action:'patch',values:{title}}]});
+ const a=branch(10001,100001,'Left'),b=branch(10002,100002,'Right'),conflicted=[...events,a,b];
+ compare(conflicted,[historical,current]);
+ const unresolved={...structuredClone(current),frontier:[a.eventId,b.eventId]};
+ compare(conflicted,[unresolved]);
+ const exposed=projectAndAssertCheckpoints(events,[current]);exposed.state.values().next().value.fields.title='Caller mutated';
+ compare(events,[current]);
 });
