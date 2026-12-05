@@ -146,3 +146,6 @@ Nieuwe regressie in tests/history-epochs.test.js op exact 44f200d1404f8844219ded
 
 ## M2.6v – conflict op atomair laat commando
 [CI 47498745673](https://github.com/Gertjun/Project-Tracker/actions/runs/47498745673), job 145607717885, exact c3b4ec96272278e8c34da392a3a3a3ae80439ee7: 123/123 Node, 0 fail/skip; subtest 69 bevestigt blokkering van beide records en causale nakomeling, behoud event en convergentie. Pin/distributie/precache/Chromium groen. Domeinstress 100.000 events, 10.000 items, 44.365.729 bytes: replay 1695 ms, checkpoint+validatie 5885 ms, heapmomentopname 394.912.856 bytes. Geen native bewijs. Capaciteit Core 1.11.0 blijft negatief; oude bytes/revisie/payload en recovery intact, flush geweigerd. Geen runtimewijziging, geen faseacceptatie; alle zes WP's open, formeel 19%. Docs-only bewijsregistratie.
+
+## M2.6w – overlappende atomaire conflicten met twee checkpoints
+Nieuwe synthetische regressie: concurrerende commando's raken dezelfde twee records en een causaal vervolg raakt een derde. Gedeeltelijke projectie en guarded merge worden geweigerd. Beide checkpoints en oorspronkelijke events blijven aanwezig en omgekeerde union levert dezelfde uitkomst. WP2.3/2.4 blijven open. Geen runtime- of Core-pinwijziging. Exacte onafhankelijke CI volgt op de kandidaat.

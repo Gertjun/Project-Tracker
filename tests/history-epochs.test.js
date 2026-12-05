@@ -327,3 +327,25 @@ test('conflicting late multi-record command withholds its entire effect and caus
  assert.deepEqual(unionCandidate(local,descendant),draft);
  assert.throws(()=>choose(draft.data,47,E,[id(44)]),e=>e.code==='UNSUPPORTED_SELECTION_DESCENDANTS');
 });
+
+test('two overlapping atomic conflicts preserve both device checkpoints without a partial projection',()=>{
+ const r=id(263),s=id(264);
+ const root=add(base,48,A,[create(r),create(s)]);
+ const a=add(root,49,A,[patch(p,{title:'Left'})]);
+ const b=add(root,50,B,[patch(p,{title:'Right'})]);
+ const resolved=choose(unionCandidate(a,b).data,51,C,[id(49)]);
+ const late=add(b,52,B,[patch(q,{title:'Offline Q'}),patch(r,{title:'Offline R'})]);
+ const descendant=add(late,53,B,[patch(s,{title:'Dependent S'})]);
+ const remote=appendCheckpoint(descendant,{id:id(302),actorId:B,observedAt:7000}).data;
+ const localChange=add(resolved,54,D,[patch(q,{title:'Local Q'}),patch(r,{title:'Local R'})]);
+ const local=appendCheckpoint(localChange,{id:id(303),actorId:D,observedAt:8000}).data;
+ const draft=unionCandidate(local,remote);
+ assert.equal(draft.projection.status,'conflict');
+ for(const recordId of [q,r,s])assert.equal(draft.projection.safeState.has(recordId),false);
+ for(const eventId of [52,53,54])assert.ok(draft.projection.blockedEventIds.includes(id(eventId)));
+ assert.deepEqual(draft.data.events.filter(e=>[id(52),id(53)].includes(e.eventId)),remote.events.slice(-2));
+ assert.deepEqual(draft.data.checkpoints,[...remote.checkpoints,...local.checkpoints]);
+ assert.deepEqual(unionCandidate(remote,local),draft);
+ assert.equal(validateCandidate(draft.data),false);
+ assert.throws(()=>mergeCandidate(local,remote),e=>e.code==='UNRESOLVED_CONFLICT');
+});
