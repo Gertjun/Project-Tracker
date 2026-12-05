@@ -53,3 +53,11 @@ jobs:
           cp tests/browser-deps/package*.json "$RUNNER_TEMP/pwa-browser/"
           npm ci --prefix "$RUNNER_TEMP/pwa-browser" --ignore-scripts --no-audit --no-fund
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/pwa-browser/node_modules/playwright-core/index.mjs" node tests/foundation-browser.mjs
+      - name: Checkout exacte R09-referentie
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 1cc5cb6dbb9cffb36c8f46fd3876f6979d723483
+          path: .r09-baseline
+          persist-credentials: false
+      - name: R09 gecontroleerde procespiekvergelijking
+        run: node tools/compare-r09.mjs .r09-baseline
