@@ -154,3 +154,9 @@ M2.6w [CI 47505791611](https://github.com/Gertjun/Project-Tracker/actions/runs/4
 
 ## M2.6x – hergebruik van checkpointreplay bij gelijktijdige observaties
 Bij het opvragen van één tijdstip wordt de eventindex eenmaal opgebouwd. Opeenvolgende checkpoints delen maximaal één lokaal gereconstrueerde snapshot wanneer hun canonieke frontiers gelijk zijn. Elk checkpoint houdt individuele metadata- en snapshotvalidatie. Afwijkende frontiers blijven ambigu en een vervalste snapshot blijft geblokkeerd. Geen wijziging in schema, historie, replaybudget voor payloadvalidatie of actieve runtime.
+
+### Onafhankelijke validatie M2.6x
+
+[CI 47506095290](https://github.com/Gertjun/Project-Tracker/actions/runs/47506095290), job 145630595082, op `b07f5d71b849af4dea723b0d7f64381f0164e783` / tree `a3a9bbd77dbccbc2f6e896d1f80af55fa65386e5`: 125/125 Node, officiële Core-distributie, pin, precache en Chromium geslaagd. De synthetische stressfixture (100.000 events, 44.365.729 bytes) vergde 3056 ms voor replay en 9954 ms voor checkpoint plus validatie. De heapmomentopname bedroeg 442.949.752 bytes. Een afzonderlijke lokale Node-run bereikte 755.416 KiB procespiek-RSS inclusief fixture en runtime. R09 blijft open tot representatieve metingen op de ondersteunde platforms.
+
+R08 blijft geblokkeerd op Core v1.11.0. De quotaproef bevestigt behoud van eerdere bytes, revisie, payload en recovery. [D33 CI 47506082611](https://github.com/Gertjun/PWA-Core/actions/runs/47506082611) bewijst duurzame opslag van dezelfde payloadomvang in de geïsoleerde Core-opslagproef. R08 vereist integrale validatie van Project Tracker met een officiële D33-release. WP2.1–2.6 blijven open. Formele en volledig afgeronde technische programmavoortgang blijven 19%. Deze registratie wijzigt uitsluitend documentatie.
