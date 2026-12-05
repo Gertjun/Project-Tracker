@@ -278,3 +278,32 @@ test('late work item text chain is replayed only when its original record and id
  assert.ok(draft.projection.blockedEventIds.includes(id(25)));
  assert.deepEqual(unionCandidate(local,late),draft);
 });
+
+test('late atomic multi-record text command is accepted or refused as a complete event',()=>{
+ const w=id(261);
+ const root=add(base,30,A,[{entityType:'workItem',entityId:w,action:'create',values:{projectId:q,parentId:null,kind:'task',title:'Original work',status:'todo',archived:false,required:true,acceptanceRequired:false,weight:1,progressMode:'manual',progress:0,orderKey:1}}]);
+ const a=add(root,31,A,[patch(p,{title:'Left'})]),b=add(root,32,B,[patch(p,{title:'Right'})]);
+ const common=unionCandidate(a,b).data;
+ const resolved=choose(common,33,C,[id(31)]);
+ const change=values=>({entityType:'workItem',entityId:w,action:'patch',values});
+ const offline=add(b,34,B,[patch(q,{title:'Offline project'}),change({title:'Offline work'})]);
+ const original=structuredClone(offline.events.find(e=>e.eventId===id(34)));
+ const merged=mergeCandidate(resolved,offline),out=projectHistory(merged.events);
+ assert.equal(validateCandidate(merged),true);
+ assert.equal(out.state.get(q).fields.title,'Offline project');
+ assert.equal(out.state.get(w).fields.title,'Offline work');
+ assert.deepEqual(merged.events.find(e=>e.eventId===id(34)),original);
+ assert.deepEqual(mergeCandidate(offline,resolved),merged);
+ assert.deepEqual(mergeCandidate(merged,merged),merged);
+ const prefix=add(root,35,D,[change({description:'Different prefix record'})]);
+ const reviewed=choose(unionCandidate(common,prefix).data,36,C,[id(31)]);
+ const snapshots=[structuredClone(reviewed),structuredClone(offline)];
+ assert.throws(()=>unionCandidate(reviewed,offline),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
+ assert.deepEqual(reviewed,snapshots[0]);
+ assert.deepEqual(offline,snapshots[1]);
+ assert.equal(projectHistory(reviewed.events).state.get(q).fields.title,'Fixture');
+ const mixed=add(b,37,B,[patch(q,{title:'Must not apply'}),change({weight:2})]);
+ assert.throws(()=>unionCandidate(resolved,mixed),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
+ assert.equal(projectHistory(resolved.events).state.get(q).fields.title,'Fixture');
+ assert.equal(projectHistory(resolved.events).state.get(w).fields.weight,1);
+});
