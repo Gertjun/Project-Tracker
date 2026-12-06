@@ -1,7 +1,7 @@
 // Observations are local causal frontiers, not a proof of global history.
 import {exact,uuid,timestamp,sortedUniqueIds,PROJECTION_VERSION,LIMITS,canonical,equal,requireThat} from '../data/schema.js';
 import {indexEvents} from './causality.js';
-import {projectHistory,projectHistoryWithIndex} from './resolution.js';
+import {projectHistory} from './resolution.js';
 function snapshot(state){return [...state.values()].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).map(canonical);}
 function checkpointMetadata({id,actorId,observedAt,frontier}){
   requireThat(uuid(id)&&uuid(actorId)&&timestamp(observedAt)&&sortedUniqueIds(frontier),'INVALID_CHECKPOINT','Ongeldig observatiepunt.');
@@ -65,10 +65,10 @@ export function observationAt(events,checkpoints,observedAt){
 // Full collection validation, including immutable identity and replay evidence.
 // The budget bounds repeated observation replay before any vault installation.
 export const MAX_CHECKPOINT_REPLAY_EVENTS=2_000_000;
-function assertCheckpointsUsing(events,checkpoints,verifiedHistory){
+function assertCheckpointsUsing(events,checkpoints,fullProjection){
   requireThat(Array.isArray(checkpoints)&&checkpoints.length<=LIMITS.checkpoints,'CHECKPOINT_LIMIT','Te veel observatiepunten.');
-  const index=verifiedHistory?.index??indexEvents(events),seen=new Set();let work=0;
-  const getSnapshot=reuseCheckpointSnapshot(index,verifiedHistory?.projection);
+  const index=indexEvents(events),seen=new Set();let work=0;
+  const getSnapshot=reuseCheckpointSnapshot(index,fullProjection);
   for(const cp of checkpoints){
     requireThat(cp&&uuid(cp.id)&&!seen.has(cp.id)&&!index.byId.has(cp.id),'CHECKPOINT_ID_COLLISION','Dubbele of ongeldige checkpointidentiteit.');
     seen.add(cp.id);
@@ -84,9 +84,9 @@ export function assertCheckpoints(events,checkpoints){
 // Keep the trusted full replay private to this synchronous call; callers
 // cannot supply a projection or a cached state as validation evidence.
 export function projectAndAssertCheckpoints(events,checkpoints){
-  const history=projectHistoryWithIndex(events);
-  assertCheckpointsUsing(events,checkpoints,history);
-  return history.projection;
+  const projection=projectHistory(events);
+  assertCheckpointsUsing(events,checkpoints,projection);
+  return projection;
 }
 export function unionCheckpoints(events,a,b){
   // Inputs are checked independently by the payload contract before union.
