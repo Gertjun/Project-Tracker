@@ -55,3 +55,18 @@ Nieuwe CI-meetstap: exact baseline 1cc5cb6dbb9cffb36c8f46fd3876f6979d723483 en a
 [CI 47532872073](https://github.com/Gertjun/Project-Tracker/actions/runs/47532872073), job 145713739015, exact f41deb2814ba084096dc7ed3854374e0b98a469b / tree 13bf94dabedd3f37778ef78c55381590bc631083: 126/126 Node, 0 fail/skip, foundation en meetstap geslaagd. Linux x64 Node v22.23.5, 3 verse processen per variant, identieke 44.365.729 bytes fixture. Baseline maxRSS KiB 729264/575436/711392 (mediaan 711392); kandidaat 624576/700388/738048 (mediaan 700388). Mediaan -1,55%, maximum +1,20%, overlappende spreiding. Replaymediaan 3409/3438 ms; checkpoint+validatie 10352/10841 ms. Geen overtuigende piekgeheugen- of tijdwinst. R09 niet geaccepteerd.
 
 Vervolg: projectAndAssertCheckpoints berekent de volledige projectie intern en mag deze uitsluitend binnen dezelfde synchrone validatie hergebruiken bij known, exacte maximale frontier en volledige causale closure. Andere frontiers en conflicten blijven zelfstandig replayen. Geen caller-aangeleverde projectie of persistente cache; identiteitscontrole, replaywerkbudget, recordvergelijking en historische observaties blijven intact. Differentieel bewijs tegen afzonderlijke projectHistory + assertCheckpoints, met historische, omgekeerde, onbekende, niet-maximale, conflicterende en vervalste frontiers/snapshots en caller-mutatie. Nieuwe exacte CI en dezelfde gecontroleerde meetstap vereist.
+
+### R09 – resultaat hergebruik volledige projectie
+
+[CI 47533295203](https://github.com/Gertjun/Project-Tracker/actions/runs/47533295203), job 145715070308, kandidaat `369079ecf9d808178f24199db76afc7bce7dc187`. 127/127 Node, officiële Core-distributie, pin/precache, foundation in Chromium en de gecontroleerde A/B-meting geslaagd. Linux x64, Node v22.23.5, drie verse processen per variant, 100.000 synthetische events en 44.365.729 bytes.
+
+| Maatstaf | Referentie | Kandidaat |
+|---|---:|---:|
+| Procespiek-RSS min/mediaan/max (KiB) | 570.076 / 585.860 / 643.416 | 581.256 / 586.080 / 642.636 |
+| Replay mediaan (ms) | 3.710 | 3.627 |
+| Checkpoint en validatie mediaan (ms) | 11.797 | 8.367 |
+| Heapmomentopname mediaan (bytes) | 358.334.832 | 434.579.632 |
+
+Checkpoint en validatie kosten in deze proef mediaan 29,1% minder tijd. De mediane procespiek ligt 0,04% hoger. De spreiding overlapt en de heapmomentopname is hoger. R09 blijft open. De meting omvat fixtureconstructie en het volledige Node-proces. De browser- en platformproeven uit de R09-matrix staan open. R08 blijft afhankelijk van de officiële transactionele Core-opslag.
+
+Vervolgmeting: houd fixture en platform gelijk en meet fixtureconstructie afzonderlijk van checkpointvalidatie. Vergelijk met zowel de historische referentie als deze kandidaat om de bijdrage van een volgende wijziging te isoleren. `projectHistory` en collectieve checkpointvalidatie bouwen ieder een eventindex. Een volgende kandidaat kan intern hergebruik van die index onderzoeken, met behoud van zelfstandige verificatie voor andere frontiers, foutcodes, werkbudget en validatie bij de publieke aanroepgrenzen.
