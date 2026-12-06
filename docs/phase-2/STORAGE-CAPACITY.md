@@ -80,3 +80,18 @@ De proefwijziging is teruggenomen op `ab0f0b8645d3511f9f4fa02a15c350f2f5d959da`.
 
 ### R09 — meetmethode met twee referenties (6 december 2026)
 Test-only kandidaat vanaf `a1ece68ee88bb956f84f7ed05763119e09e727b5`. Historische referentie `1cc5cb6dbb9cffb36c8f46fd3876f6979d723483`; directe gevalideerde runtime `369079ecf9d808178f24199db76afc7bce7dc187` (CI 47533295203). GitHub compare bevestigt geen verschil in js/ tussen laatstgenoemde runtime en de uitgangs-HEAD. De drie stress-testbodies en ID-helper zijn exact gelijk. De meettool instrumenteert alleen een tijdelijk, opgeruimd sibling-testbestand per checkout. Drie afwisselende volgordes op dezelfde runner, per variant drie verse fixture-only processen en drie verse volledige processen. Volledige bestaande stressasserties, 100.000 events/10.000 items/10 projecten/1 checkpoint/44.365.729 bytes, reguliere Node-, pin-, distributie- en browserproeven blijven verplicht. Fixture-only heeft een eigen gemeten procespiek en constructietijd; volledige processen rapporteren totale GNU time RSS-piek, fixture- en validatiegrensmomentopnames, cumulatieve piek tot de grens en bestaande replay/validatietijd. Verschil tussen twee pieken is geen geïsoleerde validatiepiek. Geen gewijzigde runtime, Core-pin, schema of acceptatiecriteria, geen nieuwe prestatieclaim; exacte onafhankelijke CI en native metingen blijven nodig. Instrumentatieankers en identieke oorspronkelijke workload lokaal tegen de drie exacte bronnen gecontroleerd; geen volledige Node-run lokaal uitgevoerd. R09 blijft open.
+
+
+### R09 — onafhankelijke uitkomst twee-referentiemeting
+[CI 47654825802](https://github.com/Gertjun/Project-Tracker/actions/runs/47654825802), job 146098720420, exact `1a904aec090664f25ff5b85f873a0761e9e70005` / tree `55cd33a1c15d832abe71dc4fcbcf18d472a0d503`: 127/127 Node, 0 fail/skip, distributie/pin/precache, foundation Chromium en alle 18 afzonderlijke R09-processen geslaagd. Linux x64 Node v22.23.5. De fixture blijft exact 100.000 events, 10.000 items, 10 projecten, 1 checkpoint en 44.365.729 bytes.
+
+| Maatstaf (min/mediaan/max) | Historisch 1cc5cb6 | Directe referentie 369079e | Kandidaat 1a904ae |
+|---|---:|---:|---:|
+| Fixture-only piek-RSS (KiB) | 144240/145376/145820 | 142972/145232/146028 | 143408/145764/145988 |
+| Volledige piek-RSS (KiB) | 703060/714852/741144 | 581944/588872/610240 | 582392/590600/669608 |
+| Fixture-only constructie (ms) | 142/143/148 | 142/142/152 | 140/142/144 |
+| Replay (ms) | 3045/3167/3170 | 3136/3205/3274 | 3031/3139/3220 |
+| Checkpoint + validatie (ms) | 9354/10143/10410 | 7357/7451/7516 | 7194/7642/7755 |
+| RSS op validatiegrens (bytes) | 633622528/644882432/672477184 | 506384384/513564672/524021760 | 503918592/506720256/515235840 |
+
+De huidige kandidaat heeft 17,38% lagere mediane volledige piek-RSS dan de historische referentie; de directe referentie 17,62% lager. De directe referentie en kandidaat hebben dezelfde js/-runtime; het verschil van +0,29% in mediane piek en de hogere kandidaatmaximumwaarde (+9,73%) zijn geen runtime-effectbewijs. De spreiding in deze serie ondersteunt een gunstige historische vergelijking, maar niet een algemene capaciteitsgarantie. Fixture-only pieken zijn vergelijkbaar. De checkpointsnelheid is in deze serie circa 24,7% beter dan historisch. De eerdere metingen blijven historisch bewijs met hun eigen runners/spreiding; geen herweging of vervanging. Geen aftrekking van pieken, geen renderer- of fysieke iOS/Windows-piekmeting. R09 blijft open; R08 wacht officiële D33. De volgende nieuwe runtimeproef moet tegen de directe referentie én historische referentie dezelfde meetmethode gebruiken.
