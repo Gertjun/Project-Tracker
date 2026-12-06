@@ -70,3 +70,9 @@ Vervolg: projectAndAssertCheckpoints berekent de volledige projectie intern en m
 Checkpoint en validatie kosten in deze proef mediaan 29,1% minder tijd. De mediane procespiek ligt 0,04% hoger. De spreiding overlapt en de heapmomentopname is hoger. R09 blijft open. De meting omvat fixtureconstructie en het volledige Node-proces. De browser- en platformproeven uit de R09-matrix staan open. R08 blijft afhankelijk van de officiële transactionele Core-opslag.
 
 Vervolgmeting: houd fixture en platform gelijk en meet fixtureconstructie afzonderlijk van checkpointvalidatie. Vergelijk met zowel de historische referentie als deze kandidaat om de bijdrage van een volgende wijziging te isoleren. `projectHistory` en collectieve checkpointvalidatie bouwen ieder een eventindex. Een volgende kandidaat kan intern hergebruik van die index onderzoeken, met behoud van zelfstandige verificatie voor andere frontiers, foutcodes, werkbudget en validatie bij de publieke aanroepgrenzen.
+
+### R09 – proef met hergebruik van de eventindex
+
+[CI 47625645649](https://github.com/Gertjun/Project-Tracker/actions/runs/47625645649) op `461f189db02920deb78027d66927f47712023778` leverde 127/127 Node-tests, Chromium en een volledige A/B-meting op. Tegen de historische referentie daalde de mediane checkpoint- en validatietijd van 12.144 naar 8.241 ms. De mediane procespiek steeg van 642.856 naar 786.372 KiB (+22,3%). De kandidaatmetingen liepen uiteen van 641.040 tot 790.156 KiB. De historische referentie is gelijk aan die van de voorgaande meting. Deze opzet isoleert de nieuwe wijziging niet.
+
+De proefwijziging is teruggenomen op `ab0f0b8645d3511f9f4fa02a15c350f2f5d959da`. De volgende geheugentest vergelijkt varianten op dezelfde runner rechtstreeks met de eerder gevalideerde runtime en meet fixtureconstructie en validatie apart. R09 blijft open.
