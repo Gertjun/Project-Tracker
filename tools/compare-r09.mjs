@@ -48,6 +48,20 @@ const base=workload(original.historical);
 for(const source of Object.values(original)){
  const w=workload(source);assert.equal(w.body,base.body,'Stress workload changed');assert.equal(w.helper,base.helper,'ID helper changed');
 }
+// Compare the unchanged branch workload on the same runner.
+const branchPattern='^branched reference-size history preserves conflicts, safe subset and original checkpoint$';
+function exactSection(source,anchor,endMarker){
+ const start=source.indexOf(anchor);
+ assert.ok(start>=0&&source.indexOf(anchor,start+1)===-1,'Missing or ambiguous branch fixture');
+ const end=source.indexOf(endMarker,start);
+ assert.ok(end>=0,'Incomplete branch fixture');
+ return source.slice(start,end+endMarker.length);
+}
+const branchSections=source=>[
+ exactSection(source,'function referenceEvents(){','\n}'),
+ exactSection(source,"test('branched reference-size history preserves conflicts, safe subset and original checkpoint',t=>{",'\n});')
+];
+for(const source of Object.values(original))assert.deepEqual(branchSections(source),branchSections(original.historical),'Branch fixture changed');
 const temporary='tests/.r09-measure-'+process.pid+'.mjs',created=[];
 const parse=(output,tag)=>{
  const lines=output.split('\n').filter(line=>line.includes(tag+' '));
@@ -77,6 +91,24 @@ function run(variant,round,fixtureOnly,actors){
  }else assert.ok(!r.stdout.includes('PERF_STRESS_DOMAIN '),'Fixture-only executed full validation');
  console.log('R09_AB_RUN '+JSON.stringify(row));return row;
 }
+function runBranch(variant,round){
+ const cwd=variants[variant];
+ const r=spawnSync('/usr/bin/time',['-f','R09_PROCESS_MAX_RSS_KIB %M',process.execPath,
+  '--experimental-default-type=module','--test-name-pattern='+branchPattern,temporary],
+  {cwd,encoding:'utf8',timeout:180000,maxBuffer:4*1024*1024,env:{...process.env,R09_FIXTURE_ONLY:'0',R09_ACTORS:'1'}});
+ assert.equal(r.status,0,r.error?.message??r.stderr+'\n'+r.stdout);
+ assert.match(r.stdout,/# pass 1\b/);
+ const rss=r.stderr.match(/R09_PROCESS_MAX_RSS_KIB (\d+)/);
+ assert.ok(rss,'Missing branch process RSS');
+ const data=parse(r.stdout,'PERF_REFERENCE_BRANCH');
+ assert.equal(data.events,10004);assert.equal(data.projects,10);assert.equal(data.items,1000);
+ assert.equal(data.conflicts,1);assert.equal(data.blocked,4);assert.equal(data.safeEntities,808);
+ for(const key of ['inspectMs','checkpointVerifyMs'])assert.ok(Number.isSafeInteger(data[key])&&data[key]>=0);
+ const peakRssKiB=Number(rss[1]);assert.ok(peakRssKiB>0);
+ const row={variant,round,commit:commits[variant],phase:'branch-reference',peakRssKiB,...data};
+ console.log('R09_BRANCH_RUN '+JSON.stringify(row));return row;
+}
+const branchRows=[];
 const rows=[];
 try{
  for(const [variant,cwd] of Object.entries(variants)){
@@ -86,6 +118,7 @@ try{
  for(const actors of [1,2])for(const [i,order] of orders.entries())for(const variant of order){
   rows.push(run(variant,i+1,true,actors));rows.push(run(variant,i+1,false,actors));
  }
+ for(const [i,order] of orders.entries())for(const variant of order)branchRows.push(runBranch(variant,i+1));
 }finally{for(const file of created)unlinkSync(file);}
 const metric=(rows,fn)=>{
  const a=rows.map(fn).sort((x,y)=>x-y);assert.equal(a.length,3);assert.ok(a.every(Number.isFinite));
@@ -103,3 +136,10 @@ const summarize=(variant,actors)=>{
 for(const actors of [1,2])console.log((actors===1?'R09_AB_SUMMARY ':'R09_MULTI_ACTOR_SUMMARY ')+JSON.stringify({node:process.version,platform:process.platform,arch:process.arch,commits,actors,
  historical:summarize('historical',actors),reference:summarize('reference',actors),candidate:summarize('candidate',actors),
  limitations:'Fixture-only and full are separate fresh processes; boundary RSS is a snapshot, peak-so-far is cumulative, full peak includes fixture and validation; no subtraction as isolated validation peak, no renderer/PSS/native evidence or timing threshold'}));
+
+const summarizeBranch=variant=>{
+ const group=branchRows.filter(r=>r.variant===variant);
+ return {peakRssKiB:metric(group,r=>r.peakRssKiB),inspectMs:metric(group,r=>r.inspectMs),checkpointVerifyMs:metric(group,r=>r.checkpointVerifyMs)};
+};
+console.log('R09_BRANCH_SUMMARY '+JSON.stringify({node:process.version,platform:process.platform,arch:process.arch,commits,events:10004,projects:10,items:1000,conflicts:1,blocked:4,safeEntities:808,
+ historical:summarizeBranch('historical'),reference:summarizeBranch('reference'),candidate:summarizeBranch('candidate'),limitations:'Whole process peak includes fixture, creation/verification of original checkpoint and both forward/reversed inspection; no isolated operation peak or browser/native threshold'}));

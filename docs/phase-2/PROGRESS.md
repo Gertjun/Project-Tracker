@@ -164,3 +164,7 @@ R08 blijft geblokkeerd op Core v1.11.0. De quotaproef bevestigt behoud van eerde
 
 ## M2.6y – aanvullende R09-meet- en regressiecyclus
 Op `a003c67ce7aba132b7d5d06df3c995bdd8c77c5d` (CI 47659558700 groen, 129/129 Node) is de enkel-actorindex compacter gemaakt. De volledige causale en domeinvalidatie bleef behouden; onafhankelijke graaftraversal en negatieve actor-/frontierproeven zijn geslaagd. De totale mediane procespiek is in die meetserie niet overtuigend verbeterd (+0,40% versus directe referentie), ondanks lagere validatiegrensmomentopname. Zie [STORAGE-CAPACITY](STORAGE-CAPACITY.md) voor de exacte cijfers en vervolgmeting met twee actoren. R08, R09 en WP2.1–2.6 blijven open; formeel en volledig technisch afgerond 19%. Actief schema 1 en officiële Core v1.11.0 ongewijzigd.
+
+
+### M2.6y — herhaalmeting geslaagd en derde scenario
+[CI 47671389283](https://github.com/Gertjun/Project-Tracker/actions/runs/47671389283) op `263aecf279e32b4383b053bf2573db56a3640a7e` (129/129, 36 meetprocessen) bevestigt in de herhaling -8,00% mediane piek bij één actor en -0,61% bij twee lineair causale actoren. Eerdere enkel-actorserie +0,40% blijft historisch bewijs. Aanvullende test-only vergelijking gebruikt bestaande vertakte referentietest en negen verse processen. Zie STORAGE-CAPACITY voor exacte cijfers, grenzen en onafhankelijke bewijseisen. Geen runtime- of schemawijziging, R08/R09 en WP2.1–2.6 open, formeel 19%.
