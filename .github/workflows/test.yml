@@ -59,5 +59,11 @@ jobs:
           ref: 1cc5cb6dbb9cffb36c8f46fd3876f6979d723483
           path: .r09-baseline
           persist-credentials: false
-      - name: R09 gecontroleerde procespiekvergelijking
-        run: node tools/compare-r09.mjs .r09-baseline
+      - name: Checkout laatst gevalideerde R09-runtime
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 369079ecf9d808178f24199db76afc7bce7dc187
+          path: .r09-reference
+          persist-credentials: false
+      - name: R09 gecontroleerde vergelijking met beide referenties
+        run: node tools/compare-r09.mjs .r09-baseline .r09-reference
