@@ -99,3 +99,20 @@ De huidige kandidaat heeft 17,38% lagere mediane volledige piek-RSS dan de histo
 
 ### R09 — compacte vectorrepresentatie bij één actor
 Afgebakende optimalisatie van de nog niet in APP geactiveerde schema-2-eventindex. Na ongewijzigde volledige eventvalidatie en actoridentiteitstelling bewaart een enkel-actorindex een scalaire causale observatie per event in plaats van een afzonderlijke Map. Bij nul of meerdere actoren blijft de bestaande vector-Map-route gelden. De Kahn-volgorde, alle parent-/cyclus-/actor-/resolutiechecks, foutcodes, workbudget, byId/byActor, closure en happensBefore blijven behouden; geen gebruik van tijdstempels, geen wijziging aan events, geen indexcache of caller-aangeleverd bewijs. De scalair is de vastgelegde observatie, niet een later gemuteerde eventwaarde. Nieuwe onafhankelijke graaftraversaltest (niet gebaseerd op vectorwaarden), omgekeerde/verschoven volgorde, redundante ouders, ongeldige actor-/parent-/resolutie-/frontier-/cyclusgevallen en lege index. Bestaande multi-actor- en conflictregressies behouden. Geen wijziging aan actieve app-entry, SW, schema 1, officiële Core-pin of stressfixture; geen releaseversiebump voor geïsoleerde kandidaatcode. Vergelijk met beide exacte R09-referenties op dezelfde runner. Nieuwe onafhankelijke CI vereist, geen geheugenwinstclaim vóór bewijs; bij ongunstige meting herbeoordelen of terugnemen. R08/R09 en fase 2 open.
+
+
+### R09 — onafhankelijke uitkomst compacte actorvectoren
+[CI 47659558700](https://github.com/Gertjun/Project-Tracker/actions/runs/47659558700), job 146113723391, exact `a003c67ce7aba132b7d5d06df3c995bdd8c77c5d` / tree `251712e17d2b87121d23a169b428c53b5f4e4fbe`: 129/129 Node, 0 fail/skip, distributie/pin/precache, foundation en alle 18 meetprocessen groen. Linux x64 Node v22.23.5.
+
+| Maatstaf (min/mediaan/max) | Historisch | Directe referentie | Compacte kandidaat |
+|---|---:|---:|---:|
+| Fixture-only piek-RSS (KiB) | 143832/145668/146348 | 143372/143508/144152 | 143628/145180/146036 |
+| Volledige piek-RSS (KiB) | 640848/641796/761628 | 579512/580220/763380 | 518144/582568/601548 |
+| Replay (ms) | 3875/4144/4236 | 3730/4101/4117 | 3917/3957/4158 |
+| Checkpoint+validatie (ms) | 12918/13078/13902 | 8602/9743/9953 | 9193/9257/9835 |
+| RSS validatiegrens (bytes) | 474480640/481853440/648269824 | 503914496/504561664/521891840 | 377118720/400703488/410509312 |
+
+Mediaan volledige piek +0,40% versus directe referentie, maximum -21,20%, mediane grensmomentopname -20,58%, mediane heapmomentopname -55,36%, checkpointtijd -4,99%. Historisch mediaan -9,23%. Geen overtuigende totale piekreductie; voorlopig behouden wegens functionele regressies en gunstige tussenmetingen. Resultaten zijn geen native of browserbewijs. R09 open.
+
+### R09 — herhaalmeting en gecontroleerde twee-actor-karakterisering
+Dezelfde drie exacte checkouts en onveranderde stress-testbody/ID-helper. Tijdelijke instrumentatie krijgt twee scenario's: originele enkel-actorfixture (44.365.729 bytes) en dezelfde lineaire causaliteit, 100.000 events, 10.000 workitems, 10 projecten, 1 checkpoint met afwisselend twee actoren en onafhankelijke aaneengesloten actorvolgnummers (44.354.622 bytes; verschil uitsluitend lengte actorSeq in JSON). De actor-ID's hebben dezelfde lengte; de event-ID, effecten, ouders, observatie en alle oorspronkelijke assertions blijven gelijk. Geen vergelijkbare claim voor echte vertakkingen: daarvoor blijven de functionele conflictproeven leidend. Per scenario drie volgordes × drie varianten × fixture-only/full = 18 verse processen; totaal 36. Vergelijk binnen hetzelfde scenario en runner, niet over scenario's als runtime-effect. Nieuwe tijdelijke instrumentatie identiek toegepast op historische en directe referentie en kandidaat. Geen domein-, app-, Core-pin-, schema- of acceptatiecriteriumwijziging. Onafhankelijke exacte CI vereist. R09 blijft open tot representatieve browser-/platformmetingen.

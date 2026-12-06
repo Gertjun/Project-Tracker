@@ -17,7 +17,8 @@ function workload(source){
 function instrument(source){
  const {start,end,body}=workload(source);
  const replace=(s,a,b)=>{if(s.split(a).length!==2)throw Error('Instrument anchor not unique: '+a);return s.replace(a,b);};
- let test=replace(body," const actorId=id(500000),events=[],items=10000,projects=10,count=100000;"," const fixtureStart=performance.now();\n const actorId=id(500000),events=[],items=10000,projects=10,count=100000;");
+ let test=replace(body," const actorId=id(500000),events=[],items=10000,projects=10,count=100000;"," const fixtureStart=performance.now();\n const actorId=id(500000),events=[],items=10000,projects=10,count=100000;\n const twoActors=process.env.R09_ACTORS==='2';");
+ test=replace(test,"events.push({eventId:id(n),actorId,actorSeq:n,","events.push({eventId:id(n),actorId:twoActors&&n%2===0?id(500001):actorId,actorSeq:twoActors?Math.ceil(n/2):n,");
  test=replace(test," const start=performance.now(),p=projectHistory(events),replayed=performance.now();",
  " const fixtureMs=Math.round(performance.now()-fixtureStart);\n"+
  " const fixtureMemory=process.memoryUsage();\n"+
@@ -53,11 +54,11 @@ const parse=(output,tag)=>{
  assert.equal(lines.length,1,'Missing or repeated '+tag);
  return JSON.parse(lines[0].slice(lines[0].indexOf(tag+' ')+tag.length+1));
 };
-function run(variant,round,fixtureOnly){
+function run(variant,round,fixtureOnly,actors){
  const cwd=variants[variant];
  const r=spawnSync('/usr/bin/time',['-f','R09_PROCESS_MAX_RSS_KIB %M',process.execPath,
   '--experimental-default-type=module','--test-name-pattern='+pattern,temporary],
-  {cwd,encoding:'utf8',timeout:180000,maxBuffer:4*1024*1024,env:{...process.env,R09_FIXTURE_ONLY:fixtureOnly?'1':'0'}});
+  {cwd,encoding:'utf8',timeout:180000,maxBuffer:4*1024*1024,env:{...process.env,R09_FIXTURE_ONLY:fixtureOnly?'1':'0',R09_ACTORS:String(actors)}});
  assert.equal(r.status,0,r.error?.message??r.stderr+'\n'+r.stdout);
  assert.match(r.stdout,/# pass 1\b/);
  const rss=r.stderr.match(/R09_PROCESS_MAX_RSS_KIB (\d+)/);
@@ -66,11 +67,11 @@ function run(variant,round,fixtureOnly){
  assert.ok(Number.isSafeInteger(fixture.fixtureMs)&&fixture.fixtureMs>=0);
  for(const key of ['rssBytes','heapUsedBytes','peakSoFarKiB'])assert.ok(Number.isSafeInteger(fixture[key])&&fixture[key]>0);
  const peakRssKiB=Number(rss[1]);assert.ok(peakRssKiB>0);
- const row={variant,round,commit:commits[variant],phase:fixtureOnly?'fixture-only':'full',peakRssKiB,fixture};
+ const row={variant,round,actors,commit:commits[variant],phase:fixtureOnly?'fixture-only':'full',peakRssKiB,fixture};
  if(!fixtureOnly){
   const data=parse(r.stdout,'PERF_STRESS_DOMAIN'),validationBoundary=parse(r.stdout,'R09_VALIDATION_BOUNDARY');
   assert.equal(data.events,100000);assert.equal(data.items,10000);assert.equal(data.projects,10);
-  assert.equal(data.checkpoints,1);assert.equal(data.bytes,44365729);
+  assert.equal(data.checkpoints,1);assert.equal(data.bytes,actors===1?44365729:44354622);
   for(const key of ['rssBytes','heapUsedBytes','peakSoFarKiB'])assert.ok(Number.isSafeInteger(validationBoundary[key])&&validationBoundary[key]>0);
   Object.assign(row,{...data,validationBoundary});
  }else assert.ok(!r.stdout.includes('PERF_STRESS_DOMAIN '),'Fixture-only executed full validation');
@@ -82,16 +83,16 @@ try{
   const file=resolve(cwd,temporary);writeFileSync(file,instrument(original[variant]),{flag:'wx'});created.push(file);
  }
  const orders=[['historical','reference','candidate'],['reference','candidate','historical'],['candidate','historical','reference']];
- for(const [i,order] of orders.entries())for(const variant of order){
-  rows.push(run(variant,i+1,true));rows.push(run(variant,i+1,false));
+ for(const actors of [1,2])for(const [i,order] of orders.entries())for(const variant of order){
+  rows.push(run(variant,i+1,true,actors));rows.push(run(variant,i+1,false,actors));
  }
 }finally{for(const file of created)unlinkSync(file);}
 const metric=(rows,fn)=>{
  const a=rows.map(fn).sort((x,y)=>x-y);assert.equal(a.length,3);assert.ok(a.every(Number.isFinite));
  return {min:a[0],median:a[1],max:a[2]};
 };
-const summarize=variant=>{
- const fixture=rows.filter(r=>r.variant===variant&&r.phase==='fixture-only'),full=rows.filter(r=>r.variant===variant&&r.phase==='full');
+const summarize=(variant,actors)=>{
+ const fixture=rows.filter(r=>r.actors===actors&&r.variant===variant&&r.phase==='fixture-only'),full=rows.filter(r=>r.actors===actors&&r.variant===variant&&r.phase==='full');
  return {fixtureOnlyPeakRssKiB:metric(fixture,r=>r.peakRssKiB),fixtureOnlyMs:metric(fixture,r=>r.fixture.fixtureMs),
   fullPeakRssKiB:metric(full,r=>r.peakRssKiB),fullFixtureMs:metric(full,r=>r.fixture.fixtureMs),
   fixtureBoundaryRssBytes:metric(full,r=>r.fixture.rssBytes),validationBoundaryRssBytes:metric(full,r=>r.validationBoundary.rssBytes),
@@ -99,6 +100,6 @@ const summarize=variant=>{
   replayMs:metric(full,r=>r.replayMs),checkpointAndValidationMs:metric(full,r=>r.checkpointAndValidationMs),
   heapUsedBytes:metric(full,r=>r.heapUsedBytes)};
 };
-console.log('R09_AB_SUMMARY '+JSON.stringify({node:process.version,platform:process.platform,arch:process.arch,commits,
- historical:summarize('historical'),reference:summarize('reference'),candidate:summarize('candidate'),
+for(const actors of [1,2])console.log((actors===1?'R09_AB_SUMMARY ':'R09_MULTI_ACTOR_SUMMARY ')+JSON.stringify({node:process.version,platform:process.platform,arch:process.arch,commits,actors,
+ historical:summarize('historical',actors),reference:summarize('reference',actors),candidate:summarize('candidate',actors),
  limitations:'Fixture-only and full are separate fresh processes; boundary RSS is a snapshot, peak-so-far is cumulative, full peak includes fixture and validation; no subtraction as isolated validation peak, no renderer/PSS/native evidence or timing threshold'}));
