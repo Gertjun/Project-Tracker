@@ -44,6 +44,11 @@ export function indexEvents(events) {
     seq.set(actorSeq,eventId);
   }
   requireThat(byActor.size<=LIMITS.actors,'ACTOR_LIMIT','Te veel actoridentiteiten.');
+  // One validated actor uses one scalar per event rather than a Map per event.
+  // Retain the original immutable observation at index construction; never
+  // infer it from recordedAt or a later caller-mutated event.
+  const soleActor=byActor.size===1?byActor.keys().next().value:null;
+  const sequenceAt=(v,actor)=>soleActor!==null?(actor===soleActor?v:0):(v.get(actor)||0);
   const ready=new MinHeap(), frontier=[];
   for(const [id,event] of byId){
     for(const parent of event.parentEventIds){
@@ -54,14 +59,19 @@ export function indexEvents(events) {
   }
   const order=[];
   while(ready.length){
-    const id=ready.pop(),event=byId.get(id),v=new Map();
-    for(const p of event.parentEventIds)for(const [actor,seq] of vectors.get(p))v.set(actor,Math.max(v.get(actor)||0,seq));
-    requireThat((v.get(event.actorId)||0)===event.actorSeq-1,'ACTOR_CHAIN','Actorhistorie is niet aaneengesloten.');
+    const id=ready.pop(),event=byId.get(id);let v=soleActor!==null?0:new Map();
+    for(const p of event.parentEventIds){
+      const parent=vectors.get(p);
+      if(soleActor!==null)v=Math.max(v,parent);
+      else for(const [actor,seq] of parent)v.set(actor,Math.max(v.get(actor)||0,seq));
+    }
+    requireThat(sequenceAt(v,event.actorId)===event.actorSeq-1,'ACTOR_CHAIN','Actorhistorie is niet aaneengesloten.');
     if(event.type==='resolution')for(const resolved of event.resolves){
       const other=byId.get(resolved);
-      requireThat(other&&(v.get(other.actorId)||0)>=other.actorSeq,'UNOBSERVED_RESOLUTION','Resolutie observeert niet alle kandidaten.');
+      requireThat(other&&sequenceAt(v,other.actorId)>=other.actorSeq,'UNOBSERVED_RESOLUTION','Resolutie observeert niet alle kandidaten.');
     }
-    v.set(event.actorId,event.actorSeq);vectors.set(id,v);order.push(event);
+    if(soleActor!==null)v=event.actorSeq;else v.set(event.actorId,event.actorSeq);
+    vectors.set(id,v);order.push(event);
     if(children.get(id).length===0)frontier.push(id);
     for(const child of children.get(id)){const n=indegree.get(child)-1;indegree.set(child,n);if(n===0)ready.push(child);}
   }
@@ -69,13 +79,18 @@ export function indexEvents(events) {
   const happensBefore=(a,b)=>{
     const x=byId.get(a),v=vectors.get(b);
     requireThat(x&&v,'UNKNOWN_EVENT','Onbekend event.');
-    return a!==b&&(v.get(x.actorId)||0)>=x.actorSeq;
+    return a!==b&&sequenceAt(v,x.actorId)>=x.actorSeq;
   };
   const closure=ids=>{
     requireThat(sortedUniqueIds(ids,LIMITS.parents),'INVALID_FRONTIER','Ongeldige frontier.');
-    const v=new Map();
-    for(const id of ids){requireThat(vectors.has(id),'UNKNOWN_FRONTIER','Frontier verwijst naar onbekend event.');for(const [actor,seq] of vectors.get(id))v.set(actor,Math.max(v.get(actor)||0,seq));}
-    return order.filter(e=>(v.get(e.actorId)||0)>=e.actorSeq);
+    let v=soleActor!==null?0:new Map();
+    for(const id of ids){
+      requireThat(vectors.has(id),'UNKNOWN_FRONTIER','Frontier verwijst naar onbekend event.');
+      const observed=vectors.get(id);
+      if(soleActor!==null)v=Math.max(v,observed);
+      else for(const [actor,seq] of observed)v.set(actor,Math.max(v.get(actor)||0,seq));
+    }
+    return order.filter(e=>sequenceAt(v,e.actorId)>=e.actorSeq);
   };
   return {order,byId,byActor,frontier:frontier.sort(),happensBefore,closure};
 }

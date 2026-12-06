@@ -48,3 +48,44 @@ test('strict versions, dates, numeric fields, unknown properties and atomic effe
  code(()=>assertEvent({...a,effects:[{...effect(),values:{...effect().values,deleted:true}}]}),'INVALID_ENTITY');
  code(()=>assertEvent({...a,effects:[{...effect(),values:{...effect().values,portfolioWeight:Infinity}}]}),'INVALID_ENTITY');
 });
+
+test('compact single-actor vectors agree with independent parent traversal, including redundant parents and skewed IDs',()=>{
+ // Neither clock time nor UUID lexical order represents the causal sequence.
+ const ids=[18,9,16,2,13,7,3,14,5,12,4,11,6,10,8,15,1,17];
+ const chain=ids.map((n,i)=>event(n,actorA,i+1,i===0?[]:i%3===0?[ids[i-1],ids[i-3]]:[ids[i-1]],[i===0?effect():patch('Step '+i)]));
+ const byId=new Map(chain.map(e=>[e.eventId,e]));
+ function ancestors(frontier){
+  const seen=new Set(),pending=[...frontier];
+  while(pending.length){const next=pending.pop();if(seen.has(next))continue;seen.add(next);pending.push(...byId.get(next).parentEventIds);}
+  return seen;
+ }
+ const lists=[chain,[...chain].reverse(),[...chain.slice(7),...chain.slice(0,7)]];
+ for(const input of lists){
+  const ix=indexEvents(input);
+  assert.deepEqual(ix.order.map(e=>e.eventId),ids.map(id));assert.deepEqual(ix.frontier,[id(ids.at(-1))]);
+  for(const a of chain)for(const b of chain)assert.equal(ix.happensBefore(a.eventId,b.eventId),a!==b&&ancestors([b.eventId]).has(a.eventId));
+  for(const frontier of [[],...ids.map(n=>[id(n)]),[id(ids[3]),id(ids[15])].sort(),[id(ids[2]),id(ids[17])].sort()]){
+   const expected=ancestors(frontier);assert.deepEqual(ix.closure(frontier),chain.filter(e=>expected.has(e.eventId)));
+  }
+  code(()=>ix.closure([id(999)]),'UNKNOWN_FRONTIER');
+  code(()=>ix.closure([id(1),id(1)]),'INVALID_FRONTIER');
+  code(()=>ix.happensBefore(id(999),chain[0].eventId),'UNKNOWN_EVENT');
+  code(()=>ix.happensBefore(chain[0].eventId,id(999)),'UNKNOWN_EVENT');
+ }
+ const empty=indexEvents([]);assert.deepEqual(empty.closure([]),[]);assert.deepEqual(empty.frontier,[]);
+ // Index queries retain the captured observation, not the later caller-mutated sequence.
+ const detached=structuredClone(chain),ix=indexEvents(detached);detached.at(-1).actorSeq=1;
+ assert.equal(ix.happensBefore(detached[10].eventId,detached.at(-1).eventId),true);
+});
+test('single actor compression does not bypass validation of causality or resolution observation',()=>{
+ const first=event(21,actorA,1),second=event(22,actorA,2,[21],[patch('Second')]);
+ const third=event(23,actorA,3,[22],[patch('Third')],{type:'resolution',reason:'Synthetic observation',resolves:[id(21),id(22)]});
+ assert.deepEqual(indexEvents([third,first,second]).order,[first,second,third]);
+ const future=event(24,actorA,4,[23],[patch('Future')]);
+ code(()=>indexEvents([first,second,{...third,resolves:[id(21),id(24)]},future]),'UNOBSERVED_RESOLUTION');
+ code(()=>indexEvents([first,{...second,parentEventIds:[]}]),'ACTOR_CHAIN');
+ code(()=>indexEvents([first,{...second,actorSeq:3}]),'ACTOR_CHAIN');
+ code(()=>indexEvents([first,{...second,parentEventIds:[id(999)]}]),'MISSING_PARENT');
+ code(()=>indexEvents([first,{...second,actorSeq:1}]),'ACTOR_COLLISION');
+ code(()=>indexEvents([{...first,parentEventIds:[id(22)]},second]),'CAUSAL_CYCLE');
+});
