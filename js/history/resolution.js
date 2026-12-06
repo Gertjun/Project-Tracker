@@ -8,14 +8,7 @@ import {projectSelection,selectionPlan,selectionFromInspection} from './selectio
 import {inspectConflicts,inspectEpoch} from './conflicts.js';
 const ids=items=>items.map(x=>x.eventId).sort();
 export function projectHistory(events){
-  return projectIndexedHistory(events,indexEvents(events));
-}
-export function projectHistoryWithIndex(events){
-  const index=indexEvents(events);
-  return {index,projection:projectIndexedHistory(events,index)};
-}
-function projectIndexedHistory(events,index){
-  const resolutions=index.order.filter(e=>e.type==='resolution');
+  const index=indexEvents(events), resolutions=index.order.filter(e=>e.type==='resolution');
   if(!resolutions.length){
     if(!events.some(e=>e.independent===true))return projectUncontested(events);
     const out=inspectConflicts(events);
