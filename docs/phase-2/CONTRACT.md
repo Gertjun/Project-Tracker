@@ -105,3 +105,6 @@ Vertakte referentiefixture gebruikt dezelfde 1000 werkitems als eerdere lineaire
 
 ## M2.6z — publieke historische observatiegrens
 `observationAt(events,checkpoints,observedAt)` vereist geldige UTC-ms-tijd en dezelfde volledige checkpointcollectiecontrole als payloadadmissie (identiteit, event/checkpoint-ID-collision, bestaande collectie- en replaylimiet, iedere snapshot op eigen frontier). Hergebruik de index uit die controle. Ook een ontbrekende observatie mag geen corrupte collectie als betrouwbaar onbekend rapporteren. Correcte collectie: exact punt of expliciete NO_OBSERVATION/AMBIGUOUS_OBSERVATION, detached snapshot/frontier, eventsOutsideObservation en globalComplete:false. Geen claim volledige domeinadmissie; inspectWorkspace valideert de workspace en alle domeintakken. Geen verhoging werklimieten, ongewijzigde actieve schema 1 en Core-pin. Exacte CI vereist.
+
+## M2.7a — causale correctiereferentie
+TimeEntry/CostEntry zijn immutable. Een correctionOf verwijst uitsluitend naar een registratie van hetzelfde type in de vóór het command geobserveerde state, niet naar een sibling-effect of naar een niet-geobserveerde concurrente registratie. Bestaande project-/valutagrenzen blijven. Verkeerde correctie faalt atomair vóór wijziging. Geen wijziging van latere uren-/budgetberekening of geaccepteerd wire-schema. Exacte CI vereist.

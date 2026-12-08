@@ -95,6 +95,13 @@ function transition(state,effects,validatedPrivateState=false){
     const old=next.get(id);
     if(action==='create'){
       requireThat(!old,'ENTITY_ID_COLLISION','Entiteit-ID is reeds gebruikt.');
+      // A correction must observe an earlier immutable registration.
+      // Forward references within a command remain legal for ordinary
+      // structure, but cannot manufacture the history being corrected.
+      if(['timeEntry','costEntry'].includes(type)&&values.correctionOf){
+        const previous=state.get(values.correctionOf);
+        requireThat(previous?.type===type,'INVALID_CORRECTION','Correctie vereist een eerder geobserveerde registratie.');
+      }
       next.set(id,{id,type,fields:structuredClone(values)});
     }else{
       requireThat(old?.type===type,'UNKNOWN_ENTITY','Onbekende of onjuiste entiteit.');

@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {emptyState,applyEffects,createReplay,assertState} from '../js/domain/state.js';
+import {emptyDomain} from '../js/data/schema.js';
+import {appendCommand} from '../js/domain/commands.js';
+import {validateCandidate,assertDraft} from '../js/data/candidate.js';
 const id=n=>'10000000-0000-4000-8000-'+n.toString(16).padStart(12,'0');
 const p=id(1),a=id(2),b=id(3),c=id(4),d=id(5),q=id(6);
 const create=(entityType,entityId,values)=>({entityType,entityId,action:'create',values});
@@ -74,4 +77,49 @@ test('text-only path cannot resurrect archived entity or bypass full validation 
  const invalid=applyEffects(emptyState(),[project(),item(a)]);
  invalid.get(a).fields.progressMode='derived';invalid.get(a).fields.progress=null;
  code(()=>createReplay(invalid),'EMPTY_DERIVED');
+});
+
+test('WP2.1/2.2 corrections refer to an earlier immutable registration, never a sibling effect',()=>{
+ const time=(i,correctionOf=null)=>create('timeEntry',i,{projectId:p,date:'2026-12-01',minutes:30,correctionOf});
+ const cost=(i,correctionOf=null,currency='EUR')=>create('costEntry',i,{projectId:p,date:'2026-12-01',minorUnits:100,currency,correctionOf});
+ const s=applyEffects(emptyState(),[project()]),replay=createReplay(s);
+ for(const effects of [
+  [time(a),time(b,a)],
+  [time(b,a),time(a)],
+  [time(a,b),time(b,a)],
+  [cost(a),cost(b,a)],
+  [cost(a,b),cost(b,a)],
+  [time(a,a)],
+  [patch('project',p,{title:'Must not apply'}),time(b,a)]
+ ]){
+  code(()=>applyEffects(s,effects),'INVALID_CORRECTION');
+  code(()=>replay.apply(effects),'INVALID_CORRECTION');
+  assert.deepEqual(replay.snapshot(),s);
+ }
+ const first=applyEffects(s,[time(a),cost(c)]);
+ const next=applyEffects(first,[time(b,a),cost(d,c)]);
+ assert.deepEqual(next.get(a),first.get(a));assert.deepEqual(next.get(c),first.get(c));
+ assert.equal(next.get(b).fields.correctionOf,a);assert.equal(next.get(d).fields.correctionOf,c);
+ code(()=>applyEffects(first,[time(b,c)]),'INVALID_CORRECTION');
+ code(()=>applyEffects(first,[cost(d,c,'USD')]),'CURRENCY_MISMATCH');
+ assert.equal(first.size,3);assert.equal(s.size,1);
+});
+
+test('WP2.1/2.2 wire admission rejects correction of an unobserved concurrent registration',()=>{
+ const actorA=id(100),actorB=id(101),e1=id(201),e2=id(202),e3=id(203);
+ const time=(i,correctionOf=null)=>create('timeEntry',i,{projectId:p,date:'2026-12-01',minutes:30,correctionOf});
+ const add=(d,eventId,actorId,effects)=>appendCommand(d,{eventId,actorId,recordedAt:1000,effects}).data;
+ const base=add(emptyDomain(),e1,actorA,[project()]);
+ const first=add(base,e2,actorA,[time(a)]);
+ const good=add(first,e3,actorB,[time(b,a)]);
+ assert.equal(validateCandidate(good),true);
+ assert.equal(good.events.length,3);
+ const forged=structuredClone(good);
+ forged.events[2].parentEventIds=[e1]; // actor B did not observe original a
+ assert.equal(validateCandidate(forged),false);
+ assert.throws(()=>assertDraft(forged),e=>e.code==='INVALID_CORRECTION');
+ const sameCommand=structuredClone(first);sameCommand.events[1].effects.push(time(b,a));
+ assert.equal(validateCandidate(sameCommand),false);
+ code(()=>add(base,e2,actorA,[time(a),time(b,a)]),'INVALID_CORRECTION');
+ assert.equal(first.events[1].effects.length,1);
 });
