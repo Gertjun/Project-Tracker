@@ -119,3 +119,36 @@ test('observation rejects corrupt checkpoint collections even outside the reques
  assert.throws(()=>observationAt(later.events,Array(10001).fill(first),1400),e=>e.code==='CHECKPOINT_LIMIT');
  assert.deepEqual([first,second],original);
 });
+
+test('WP2.4 checkpoint frontiers reject conflicts, redundant ancestors and missing events',()=>{
+ const left=add(base,2,actorA,[patch('project',p,{title:'Left'})]);
+ const right=add(base,3,actorB,[patch('project',p,{title:'Right'})]);
+ const events=unionEvents(left.events,right.events);
+ const args={id:id(440),actorId:actorA,observedAt:1600};
+ assert.throws(()=>createCheckpoint(events,args),e=>e.code==='UNKNOWN_CHECKPOINT');
+ assert.throws(()=>createCheckpoint(events,{...args,frontier:[id(1),id(2)]}),e=>e.code==='INVALID_FRONTIER');
+ assert.throws(()=>createCheckpoint(events,{...args,frontier:[id(999)]}),e=>e.code==='UNKNOWN_FRONTIER');
+ const leftCp=createCheckpoint(left.events,args);
+ assertCheckpoint(events,leftCp);
+ assert.equal(observationAt(events,[leftCp],1600).snapshot.find(x=>x.id===p).fields.title,'Left');
+ assert.equal(observationAt(events,[leftCp],1600).eventsOutsideObservation,1);
+ assert.deepEqual(observationAt(events,[leftCp],1601),{status:'unknown',reason:'NO_OBSERVATION'});
+ const empty=createCheckpoint([],{...args,id:id(441),observedAt:0});
+ assert.deepEqual(observationAt(events,[empty],0),{status:'observed',snapshot:[],frontier:[],globalComplete:false,eventsOutsideObservation:3});
+ assert.throws(()=>observationAt(events,[{...leftCp,frontier:[id(2),id(3)]}],1600),e=>e.code==='UNKNOWN_CHECKPOINT');
+});
+
+test('WP2.4 collection replay budget counts each verified observation even with shared frontier',()=>{
+ // 1000 events x 2000 observations = exact existing 2,000,000 work limit.
+ // All observations share one replay, but must be individually validated
+ // and charged. No change to production budget or fixture stress limits.
+ const events=[base.events[0]];
+ for(let n=2;n<=1000;n++)events.push({eventId:id(n),actorId:actorA,actorSeq:n,parentEventIds:[id(n-1)],eventVersion:1,recordedAt:n,type:'command',effects:[patch('project',p,{description:'Revision '+n})]});
+ const cp=createCheckpoint(events,{id:id(10000),actorId:actorA,observedAt:2000});
+ const checkpoints=Array.from({length:2000},(_,i)=>({...cp,id:id(10000+i),observedAt:2000+i}));
+ assertCheckpoints(events,checkpoints);
+ const excess={...cp,id:id(12000),observedAt:4000};
+ assert.throws(()=>observationAt(events,[...checkpoints,excess],4000),e=>e.code==='CHECKPOINT_REPLAY_LIMIT');
+ assert.equal(observationAt(events,checkpoints,3999).snapshot.find(x=>x.id===p).fields.description,'Revision 1000');
+ assert.equal(checkpoints.length,2000);
+});
