@@ -134,3 +134,19 @@ Eén actor in herhaling -8,00% mediane piek en -25,71% validatiegrens tegenover 
 
 ### R09 — echte causale vertakkingen als derde scenario
 Naast de ongewijzigde 36 meetprocessen negen verse processen met bestaande referentie-branchtest: 10.004 events, 10 projecten, 1.000 items, drie actoren (gemeenschappelijke historie en twee concurrente takken), één conflict, vier geblokkeerde events, 808 veilige entiteiten, oorspronkelijk checkpoint en permutatie-invariant. De fixturebuilder, volledige testbody en ID-helper zijn exact gelijk in de drie checkouts; alle bestaande assertions blijven, geen runtimewijziging. Meet dezelfde runner, drie afwisselende volgordes, GNU time gehele procespiek, inspectie- en checkpointvalidatietijd. Piek bevat ook fixtureconstructie, checkpointcreatie en herhaalde omgekeerde inspectie; niet interpreteren als geïsoleerde conflictpiek. Geen 100.000-event vertakte stressclaim of native acceptatie. Nieuwe exacte onafhankelijke CI vereist, R08/R09 open.
+
+### R09 — onafhankelijke derde-scenarioresultaten (8 december 2026 geregistreerd)
+[CI 47684672888](https://github.com/Gertjun/Project-Tracker/actions/runs/47684672888), job 146193409918, exact `87deb95f09d4d4ff6932241624cd6be0283c71d3` / tree `f367ac70d85b84ec4c98203f95f7bc46a4793f18`: 129/129 Node, 0 fail/skip, distributie/pin/precache, foundation en alle 45 meetprocessen groen. Linux x64 Node v22.23.5. Historische referentie 1cc5cb6dbb9cffb36c8f46fd3876f6979d723483; directe referentie 369079ecf9d808178f24199db76afc7bce7dc187. De kandidaat en voorgaande 263aecf279e32b4383b053bf2573db56a3640a7e hebben identieke runtime; alleen meettool en twee documenten zijn gewijzigd.
+
+| Scenario / maatstaf | Historisch | Directe referentie | Kandidaat |
+|---|---:|---:|---:|
+| Eén actor piek-RSS min/mediaan/max (KiB) | 563520/567044/709792 | 580904/595360/603104 | 518724/597860/693024 |
+| Eén actor checkpoint+validatie mediaan (ms) | 7270 | 5464 | 5402 |
+| Eén actor RSS validatiegrens mediaan (B) | 494342144 | 520044544 | 413593600 |
+| Twee actoren piek-RSS min/mediaan/max (KiB) | 626348/628176/634060 | 601196/606068/608948 | 599676/603176/604396 |
+| Twee actoren checkpoint+validatie mediaan (ms) | 8225 | 5633 | 5500 |
+| Vertakte referentie piek-RSS min/mediaan/max (KiB) | 171328/174640/176312 | 171140/174424/179828 | 162848/164672/169604 |
+| Vertakte inspectie mediaan (ms) | 3333 | 3274 | 3427 |
+| Vertakte checkpointvalidatie mediaan (ms) | 684 | 701 | 683 |
+
+T.o.v. de directe referentie: enkel-actor mediane piek +0,42%, maximum +14,91%, twee actoren mediane piek -0,48%, vertakte referentie mediane piek -5,59% met +4,67% mediane inspectietijd. De enkel-actorresultaten blijven variabel; eerdere +0,40% en -8,00% blijven geldig voor hun eigen meetseries. De vertakte fixture bevat 10.004 events, 10 projecten, 1.000 items, één conflict, vier geblokkeerde events en 808 veilige entiteiten; geen grotere vertakte stress- of native prestatiegarantie. De geheugendaling bij vertakte referentie mag niet worden toegeschreven aan de enkel-actoroptimalisatie zonder isolerend bewijs. Geen aftrekking van pieken of sluiting van R09. R08 wacht de officiële D33-release en afzonderlijke integrale appvalidatie. Uitsluitend bewijsregistratie, geen runtime-, schema-, pin- of criteriawijziging.
