@@ -98,3 +98,24 @@ test('same-time observations share replay only when their original frontiers mat
  forged.snapshot.find(r=>r.id===p).fields.title='Forged';
  assert.throws(()=>observationAt(later.events,[first,forged],1300),e=>e.code==='CHECKPOINT_MISMATCH');
 });
+
+test('observation rejects corrupt checkpoint collections even outside the requested time',()=>{
+ const first=createCheckpoint(base.events,{id:id(430),actorId:actorA,observedAt:1400});
+ const later=add(base,2,actorB,[patch('project',p,{title:'Later observation'})]);
+ const second=createCheckpoint(later.events,{id:id(431),actorId:actorB,observedAt:1500});
+ const original=structuredClone([first,second]);
+ const result=observationAt(later.events,[first,second],1400);
+ assert.equal(result.eventsOutsideObservation,1);assert.equal(result.globalComplete,false);
+ assert.equal(result.snapshot.find(x=>x.id===p).fields.title,'Original');
+ result.snapshot.find(x=>x.id===p).fields.title='Detached';result.frontier.push(id(2));
+ assert.deepEqual([first,second],original);
+ assert.deepEqual(observationAt(later.events,[first,second],1499),{status:'unknown',reason:'NO_OBSERVATION'});
+ assert.throws(()=>observationAt(later.events,[first,{...second,id:first.id}],1400),e=>e.code==='CHECKPOINT_ID_COLLISION');
+ assert.throws(()=>observationAt(later.events,[first,{...second,id:id(2)}],1400),e=>e.code==='CHECKPOINT_ID_COLLISION');
+ const forged=structuredClone(second);forged.snapshot.find(r=>r.id===p).fields.title='Forged';
+ for(const time of [1400,1499,1500])assert.throws(()=>observationAt(later.events,[first,forged],time),e=>e.code==='CHECKPOINT_MISMATCH');
+ assert.throws(()=>observationAt(later.events,[first,{...second,observedAt:-1}],1400),e=>e.code==='INVALID_CHECKPOINT');
+ assert.throws(()=>observationAt(later.events,[first,second],-1),e=>e.code==='INVALID_OBSERVATION_TIME');
+ assert.throws(()=>observationAt(later.events,Array(10001).fill(first),1400),e=>e.code==='CHECKPOINT_LIMIT');
+ assert.deepEqual([first,second],original);
+});

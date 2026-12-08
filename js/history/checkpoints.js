@@ -51,11 +51,15 @@ function assertCheckpointUsing(checkpoint,getSnapshot){
 export function assertCheckpoint(events,checkpoint){
   assertCheckpointUsing(checkpoint,frontier=>verifiedSnapshot(indexEvents(events),frontier));
 }
+// Public observation reads must not turn a corrupt collection into a
+// seemingly trustworthy point (or gap). Validate the whole collection,
+// including identities and the same replay budget as payload admission.
+// Callers still use the full workspace inspection for domain admission.
 export function observationAt(events,checkpoints,observedAt){
+  requireThat(timestamp(observedAt),'INVALID_OBSERVATION_TIME','Ongeldig observatiemoment.');
+  const index=assertCheckpointsUsing(events,checkpoints);
   const matches=checkpoints.filter(c=>c.observedAt===observedAt);
   if(matches.length===0)return {status:'unknown',reason:'NO_OBSERVATION'};
-  const index=indexEvents(events),getSnapshot=reuseCheckpointSnapshot(index);
-  for(const c of matches)assertCheckpointUsing(c,getSnapshot);
   if(matches.some(c=>!equal(c.frontier,matches[0].frontier)))return {status:'unknown',reason:'AMBIGUOUS_OBSERVATION'};
   const known=index.closure(matches[0].frontier);
   return {status:'observed',snapshot:structuredClone(matches[0].snapshot),frontier:[...matches[0].frontier],
@@ -77,6 +81,7 @@ function assertCheckpointsUsing(events,checkpoints,fullProjection){
     requireThat(work<=MAX_CHECKPOINT_REPLAY_EVENTS,'CHECKPOINT_REPLAY_LIMIT','Observatiecontrole overschrijdt de veilige werklimiet.');
     assertCheckpointUsing(cp,getSnapshot);
   }
+  return index;
 }
 export function assertCheckpoints(events,checkpoints){
   assertCheckpointsUsing(events,checkpoints);

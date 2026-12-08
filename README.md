@@ -10,4 +10,4 @@ Fase 0 formeel geaccepteerd op fed524b32a1abc102ddf8d9b11246f44ddc3cb10; fase 1 
 
 - [Fase 1](docs/phase-1.md)
 
-- [Fase 2](docs/phase-2/PROGRESS.md)
+- [Fase 2](docs/phase-2/PROGRESS.md) · [Acceptatiegereedheid per werkpakket](docs/phase-2/ACCEPTANCE-READINESS.md)
