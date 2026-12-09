@@ -17,6 +17,7 @@ function acyclic(nodes,edges,code){
 export function assertState(state){
   requireThat(state instanceof Map,'INVALID_STATE','Ongeldige projectie.');
   const templates=new Set(),templateEdges=[];
+  const decisions=new Set(),decisionEdges=[];
   const work=new Set(), hierarchy=[], dependencies=[], edgeKeys=new Set(), childCount=new Map(), decisionNumbers=new Set();
   function ref(id,types,requiredActive=false){
     const r=state.get(id);
@@ -61,7 +62,12 @@ export function assertState(state){
     }
     if(r.type==='decision'){
       if(live){const key=f.projectId+':'+f.number;requireThat(!decisionNumbers.has(key),'DUPLICATE_DECISION_NUMBER','Dubbel besluitnummer.');decisionNumbers.add(key);}
-      if(f.supersedes){requireThat(f.supersedes!==id,'INVALID_SUPERSEDES','Besluit verwijst naar zichzelf.');sameProject(ref(f.supersedes,['decision']),f.projectId);}
+      decisions.add(id);
+      if(f.supersedes){
+        requireThat(f.supersedes!==id,'INVALID_SUPERSEDES','Besluit verwijst naar zichzelf.');
+        sameProject(ref(f.supersedes,['decision']),f.projectId);
+        decisionEdges.push([f.supersedes,id]);
+      }
     }
     if(r.type==='action'&&f.relatedId)sameProject(ref(f.relatedId,['risk','decision','workItem','finding','change','action']),f.projectId);
     if(r.type==='change'&&f.decisionId)sameProject(ref(f.decisionId,['decision']),f.projectId);
@@ -87,6 +93,7 @@ export function assertState(state){
     else requireThat(f.progressMode!=='derived','EMPTY_DERIVED','Blad kan geen afgeleide voortgang hebben.');
   }
   acyclic(templates,templateEdges,'TEMPLATE_VERSION_CYCLE');
+  acyclic(decisions,decisionEdges,'DECISION_SUPERSEDES_CYCLE');
   acyclic(work,hierarchy,'HIERARCHY_CYCLE');acyclic(work,dependencies,'DEPENDENCY_CYCLE');
 }
 function transition(state,effects,validatedPrivateState=false){

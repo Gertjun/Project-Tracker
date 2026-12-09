@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {emptyState,applyEffects,createReplay,assertState} from '../js/domain/state.js';
 import {emptyDomain} from '../js/data/schema.js';
 import {appendCommand} from '../js/domain/commands.js';
-import {validateCandidate,assertDraft} from '../js/data/candidate.js';
+import {validateCandidate,assertDraft,unionCandidate} from '../js/data/candidate.js';
 const id=n=>'10000000-0000-4000-8000-'+n.toString(16).padStart(12,'0');
 const p=id(1),a=id(2),b=id(3),c=id(4),d=id(5),q=id(6);
 const create=(entityType,entityId,values)=>({entityType,entityId,action:'create',values});
@@ -122,4 +122,48 @@ test('WP2.1/2.2 wire admission rejects correction of an unobserved concurrent re
  assert.equal(validateCandidate(sameCommand),false);
  code(()=>add(base,e2,actorA,[time(a),time(b,a)]),'INVALID_CORRECTION');
  assert.equal(first.events[1].effects.length,1);
+});
+
+test('WP2.1 decision replacement links are acyclic including archived records',()=>{
+ const decision=(i,supersedes=null,projectId=p)=>create('decision',i,{projectId,title:'Synthetic decision',number:i,status:'proposed',archived:false,supersedes});
+ const base=applyEffects(emptyState(),[project(),project(q),decision(a),decision(b),decision(c,null,q)]);
+ const replay=createReplay(base);
+ const assertRejected=(s,r,effects,error)=>{
+  code(()=>applyEffects(s,effects),error);
+  code(()=>r.apply(effects),error);
+  assert.deepEqual(r.snapshot(),s);
+ };
+ assertRejected(base,replay,[patch('decision',a,{supersedes:c})],'CROSS_PROJECT_REFERENCE');
+ assertRejected(base,replay,[patch('decision',a,{supersedes:a})],'INVALID_SUPERSEDES');
+ assertRejected(base,replay,[patch('decision',a,{supersedes:b}),patch('decision',b,{supersedes:a})],'DECISION_SUPERSEDES_CYCLE');
+ assertRejected(base,replay,[decision(d,id(999))],'INVALID_REFERENCE');
+ const next=applyEffects(base,[patch('decision',a,{supersedes:b})]);
+ replay.apply([patch('decision',a,{supersedes:b})]);
+ assert.deepEqual(replay.snapshot(),next);
+ assertRejected(next,replay,[patch('project',p,{title:'Must not change'}),patch('decision',b,{supersedes:a})],'DECISION_SUPERSEDES_CYCLE');
+ const archived=applyEffects(next,[archive('decision',a)]);
+ const archiveReplay=createReplay(archived);
+ assertRejected(archived,archiveReplay,[patch('decision',b,{supersedes:a})],'DECISION_SUPERSEDES_CYCLE');
+ const empty=applyEffects(emptyState(),[project()]);
+ assertRejected(empty,createReplay(empty),[decision(a,b),decision(b,a)],'DECISION_SUPERSEDES_CYCLE');
+ assert.equal(base.get(a).fields.supersedes,null);
+});
+
+test('WP2.1 concurrent decision replacement cycle remains a conflict, not a lost command',()=>{
+ const decision=i=>create('decision',i,{projectId:p,title:'Synthetic decision',number:i,status:'proposed',archived:false,supersedes:null});
+ const actorA=id(100),actorB=id(101),e1=id(201),e2=id(202),e3=id(203);
+ const add=(data,eventId,actorId,effects)=>appendCommand(data,{eventId,actorId,recordedAt:1000,effects}).data;
+ const base=add(emptyDomain(),e1,actorA,[project(),decision(a),decision(b)]);
+ const left=add(base,e2,actorA,[patch('decision',a,{supersedes:b})]);
+ const right=add(base,e3,actorB,[patch('decision',b,{supersedes:a})]);
+ assert.equal(validateCandidate(left),true);assert.equal(validateCandidate(right),true);
+ const merged=unionCandidate(left,right),reverse=unionCandidate(right,left);
+ assert.equal(merged.projection.status,'conflict');
+ assert.deepEqual(merged.data,reverse.data);
+ assert.equal(merged.data.events.length,3);
+ assert.deepEqual(merged.data.events.map(e=>e.eventId).sort(),[e1,e2,e3].sort());
+ assert.equal(validateCandidate(merged.data),false);
+ const forged=structuredClone(left);forged.events[1].effects.push(patch('decision',b,{supersedes:a}));
+ assert.equal(validateCandidate(forged),false);
+ code(()=>assertDraft(forged),'DECISION_SUPERSEDES_CYCLE');
 });

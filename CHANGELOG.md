@@ -1,6 +1,7 @@
 # Changelog
 
 ## 0.1.2 — officiële Core v1.11.0 (ontwikkelkandidaat)
+- Geïsoleerde fase-2-kandidaat: besluitvervangingslinks mogen geen cyclus vormen, ook niet via archivering; geen actieve schema- of UI-wijziging.
 - Afzonderlijke schema-2 kandidaat: PT-D16 getypeerde immutable sjabloonversies; geen actieve appwijziging.
 - Afzonderlijke schema-2-kandidaat: compacte causale vectoren voor één actor; geen wijziging aan actieve app of schema.
 - Opt-in revisiegebonden appmutaties, officiële releasepin en bytegetrouwe Core-distributie. Afzonderlijke schema-2-tests met append-only guarded adapter en negatieve PT-D14-regressie. Schema 1 blijft actief.
