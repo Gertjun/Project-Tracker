@@ -32,3 +32,7 @@ Volgende zelfstandige kandidaat WP2.1: exacte templatevorm en wire-admissie; ont
 
 ## Volgende poort — WP2.1 / WP2.2
 M2.7a corrigeert de causale correctionOf-grens uit HISTORY; geen nieuw domeinbesluit. Voor WP2.1 blijft de in geaccepteerde ARCHITECTURE/PORTABILITY beschreven ProjectTemplate-vorm open: versie, lokale sleutels, structuur/criteria/interne afhankelijkheden/relatieve planning; geen actuals, historie, persoonlijke labels of externe ID's. Exact wire-ontwerp en keuze van persistente entiteit versus versiegebonden portable template moeten vooraf worden beoordeeld; geen opaque placeholders, geen uitvoering van fase 7. WP2.2 behoudt echte revisiegebonden atomaire opslag-/syncpoort. Geen extra formeel percentage zonder bewijs en akkoord.
+
+
+## PT-D16 — 9 december
+Ontwerp geaccepteerd; M2.7b implementeert de geïsoleerde getypeerde versie-entiteit volgens [contract](TEMPLATE-CONTRACT.md). Onafhankelijke exacte CI en volledige WP2.1-exitreview nog vereist; conflicten en integrale opslag blijven afzonderlijke poorten. 22% formeel; geen fase 7.

@@ -1,6 +1,7 @@
 // Field schemas for phase 2. Later UI features use these typed contracts.
 // No untyped free-form metadata, deletion flags, or executable content.
 import {exact,plain,uuid,title,text,dateOnly,timestamp,positiveInt,nonnegativeInt,nonnegative,fraction,boolean,nullable,oneOf,sortedUniqueIds,requireThat} from '../data/schema.js';
+import {validTemplateFields} from './project-template.js';
 const ref=nullable(uuid), day=nullable(dateOnly), str=nullable(text);
 const small=x=>Number.isSafeInteger(x)&&x>=1&&x<=5;
 const color=x=>typeof x==='string'&&/^#[0-9a-fA-F]{6}$/.test(x);
@@ -22,9 +23,10 @@ const attempt={targetId:uuid,criterionIds:x=>sortedUniqueIds(x,256),scopeRevisio
 const multiPredecessors=x=>sortedUniqueIds(x,256)&&x.length>=2;
 const attemptOptions={reviewerLabel:ref,candidateRef:str,supersedes:ref,supersedesAll:multiPredecessors,reason:text};
 
-const immutable=new Set(['acceptanceAttempt','testRecord','baseline','timeEntry','costEntry']);
+const immutable=new Set(['acceptanceAttempt','testRecord','baseline','timeEntry','costEntry','projectTemplate']);
 const spec=(required,optional={})=>({required,optional});
 const fieldSpecs={
+  projectTemplate:spec({}), // validated as one exact nested definition below
   category:spec({name:title,archived:boolean},{color}),
   personLabel:spec({name:title,archived:boolean}),
   project:spec({title,description:text,status:oneOf('draft','planned','active','paused','completed','cancelled'),priority:small,archived:boolean},{categoryId:ref,ownerId:ref,portfolioWeight:weight,scopeUnitLabel:nullable(title),calendar,...dates}),
@@ -50,6 +52,7 @@ export const isImmutable=type=>immutable.has(type);
 const hasType=type=>typeof type==='string'&&Object.hasOwn(fieldSpecs,type);
 export function validFields(type,fields,{partial=false}={}) {
   if(!hasType(type)||!plain(fields))return false;
+  if(type==='projectTemplate')return !partial&&validTemplateFields(fields);
   const {required,optional}=fieldSpecs[type];
   if(!partial&&!Object.keys(required).every(k=>Object.hasOwn(fields,k)))return false;
   return Object.entries(fields).every(([k,v])=>{

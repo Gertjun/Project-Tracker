@@ -1,5 +1,6 @@
 // Atomic projection primitives. A projection is a derived Map, never persisted.
 import {assertEffect,assertEntity,isImmutable} from './entities.js';
+import {assertTemplateVersion} from './project-template.js';
 import {requireThat,uuid} from '../data/schema.js';
 export const emptyState=()=>new Map();
 const rank={phase:0,package:1,task:2,subtask:3};
@@ -15,6 +16,7 @@ function acyclic(nodes,edges,code){
 }
 export function assertState(state){
   requireThat(state instanceof Map,'INVALID_STATE','Ongeldige projectie.');
+  const templates=new Set(),templateEdges=[];
   const work=new Set(), hierarchy=[], dependencies=[], edgeKeys=new Set(), childCount=new Map(), decisionNumbers=new Set();
   function ref(id,types,requiredActive=false){
     const r=state.get(id);
@@ -30,6 +32,11 @@ export function assertState(state){
     assertEntity(r.type,r.fields);const f=r.fields,live=active(r);
     if(f.projectId)ref(f.projectId,['project'],live&&!isImmutable(r.type));
     if(f.ownerId)ref(f.ownerId,['personLabel'],live);
+    if(r.type==='projectTemplate'){
+      assertTemplateVersion(id,f,state);templates.add(id);
+      if(f.supersedes!==null)templateEdges.push([f.supersedes,id]);
+      continue;
+    }
     if(r.type==='project'){
       optional(f.categoryId,['category'],live);
       continue;
@@ -79,6 +86,7 @@ export function assertState(state){
     if(childCount.get(id))requireThat(f.progressMode==='derived'&&f.progress===null,'DOUBLE_COUNT','Ouderitem met actieve kinderen moet afgeleide voortgang hebben.');
     else requireThat(f.progressMode!=='derived','EMPTY_DERIVED','Blad kan geen afgeleide voortgang hebben.');
   }
+  acyclic(templates,templateEdges,'TEMPLATE_VERSION_CYCLE');
   acyclic(work,hierarchy,'HIERARCHY_CYCLE');acyclic(work,dependencies,'DEPENDENCY_CYCLE');
 }
 function transition(state,effects,validatedPrivateState=false){
@@ -98,6 +106,7 @@ function transition(state,effects,validatedPrivateState=false){
       // A correction must observe an earlier immutable registration.
       // Forward references within a command remain legal for ordinary
       // structure, but cannot manufacture the history being corrected.
+      if(type==='projectTemplate')assertTemplateVersion(id,values,state);
       if(['timeEntry','costEntry'].includes(type)&&values.correctionOf){
         const previous=state.get(values.correctionOf);
         requireThat(previous?.type===type,'INVALID_CORRECTION','Correctie vereist een eerder geobserveerde registratie.');

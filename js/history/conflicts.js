@@ -7,7 +7,7 @@ import {projectUncontested,createWriteIndex} from './projection.js';
 import {emptyState,applyEffects,assertState,createReplay} from '../domain/state.js';
 import {assertHistoricalRecords} from '../domain/historical-records.js';
 const sorted=x=>[...new Set(x)].sort();
-const relationKeys=['projectId','parentId','targetId','predecessorId','successorId','categoryId','ownerId','reviewerLabel','relatedId','decisionId','baselineId','actionId','supersedes','workItemId','correctionOf'];
+const relationKeys=['projectId','parentId','targetId','predecessorId','successorId','categoryId','ownerId','reviewerLabel','relatedId','decisionId','baselineId','actionId','supersedes','workItemId','correctionOf','templateId'];
 const relationLists=['criterionIds','evidenceIds','supersedesAll'];
 const incompatible=(a,b)=>{
   if(a.entityType!==b.entityType||a.action!=='patch'||b.action!=='patch')return 'entity-lifecycle';
