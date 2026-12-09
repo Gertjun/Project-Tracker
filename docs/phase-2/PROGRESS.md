@@ -188,3 +188,5 @@ Na formele WP2.4-acceptatie (22%) blijft het bestaande HISTORY-contract gelden: 
 
 ## M2.7b — PT-D16 geaccepteerd, getypeerde sjabloonversies
 Opdrachtgever accepteert PT-D16 op 9 december. Exact [contract](TEMPLATE-CONTRACT.md), schema-2 kandidaatmodule en wire/causaliteit-/immutable-regressies toegevoegd. Twee geïsoleerde testbodies met echte opgehaalde modulebodies en JSON-clone-shim groen; integrale Node/ESM/Chromium en causale unionfixture vereisen onafhankelijke CI. Actieve app/schema/pin ongewijzigd; 22% formeel, WP2.1/2.2 blijven open. Geen fase 7.
+
+M2.7b bronzelfreview: Object.hasOwn zou een array zoals ['task'] via property-key coercion kunnen toelaten. Expliciete stringtypepoort toegevoegd vóór keylookup; negatieve typegevallen en exacte collectie-/daggrens opgenomen. Vijf geïsoleerde validatorchecks groen; exacte opvolger-CI vereist. Geen criteria- of actieve runtimewijziging.

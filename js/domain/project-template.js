@@ -6,7 +6,7 @@ export const TEMPLATE_LIMITS=Object.freeze({records:LIMITS.effects,key:10000,day
 const key=x=>positiveInt(x)&&x<=TEMPLATE_LIMITS.key;
 const days=x=>nonnegativeInt(x)&&x<=TEMPLATE_LIMITS.days;
 const rank={phase:0,package:1,task:2,subtask:3};
-const kind=x=>Object.hasOwn(rank,x)||x==='milestone';
+const kind=x=>typeof x==='string'&&(Object.hasOwn(rank,x)||x==='milestone');
 function dag(nodes,edges){
  const ids=[...nodes],outgoing=new Map(ids.map(x=>[x,[]])), counts=new Map(ids.map(x=>[x,0]));
  for(const [a,b] of edges){outgoing.get(a).push(b);counts.set(b,counts.get(b)+1);}

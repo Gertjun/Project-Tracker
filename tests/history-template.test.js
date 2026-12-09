@@ -28,12 +28,15 @@ test('PT-D16 typed definition and local references, no actuals or external field
   x=>x.dependencies[0].successorKey=2,x=>x.dependencies[0].predecessorKey=99,
   x=>x.dependencies.push({...x.dependencies[0],key:7}),
   x=>x.dependencies.push({key:7,predecessorKey:3,successorKey:2,type:'FS',lagDays:0}),
-  x=>x.dependencies[0].type='SS',x=>delete x.items[1],x=>x.items[1].kind='constructor',
+  x=>x.dependencies[0].type='SS',x=>delete x.items[1],x=>x.items[1].kind='constructor',x=>x.items[1].kind=['task'],x=>x.items[1].kind={toString:'task'},
   x=>x.items[1].key=TEMPLATE_LIMITS.key+1,x=>x.items.push(...Array(257).fill(x.items[1])),
   x=>{x.items=Array.from({length:10},(_,i)=>({key:i+1,parentKey:null,kind:'task',title:'Task',orderKey:i,description:'x'.repeat(8192)}));x.criteria=[];x.dependencies=[];}
  ];
  for(const mutate of mutations){const x=definition();mutate(x);assert.equal(validTemplateFields(x),false);code(()=>assertEntity('projectTemplate',x),'INVALID_ENTITY');}
  const empty={...f,items:[],criteria:[],dependencies:[]};assert.ok(validTemplateFields(empty));
+ const full={...empty,items:Array.from({length:256},(_,i)=>({key:i+1,parentKey:null,kind:'task',title:'Task',orderKey:i}))};
+ assert.ok(validTemplateFields(full));full.items.push({key:257,parentKey:null,kind:'task',title:'Task',orderKey:257});assert.equal(validTemplateFields(full),false);
+ const boundary=definition();boundary.items[1].schedule={startOffset:36499,duration:1};assert.ok(validTemplateFields(boundary));boundary.items[1].schedule.duration=2;assert.equal(validTemplateFields(boundary),false);
 });
 test('PT-D16 immutable versions and causally observed predecessor, atomic refusal',()=>{
  const s=applyEffects(emptyState(),[create(root)]),replay=createReplay(s);
