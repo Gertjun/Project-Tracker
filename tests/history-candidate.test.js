@@ -96,3 +96,21 @@ test('invalid branch after a genuine conflict is not accepted as a valid detache
  assert.throws(()=>unionCandidate(corrupt,a),e=>e.code==='EVENT_ID_COLLISION');
  assert.equal(d.events.length,3);
 });
+
+test('WP2.1 full candidate admission rejects incompatible and malformed envelopes',()=>{
+ const old=foundation(),domain=emptyDomain();
+ for(const bad of [
+  {...old,appId:'foreign'},{...old,events:[]},{...domain,appId:'foreign'},{...domain,schema:3},
+  {...domain,projectionVersion:2},{...domain,events:[null]},{...domain,checkpoints:[null]},
+  {...domain,events:Array(1)},{...domain,checkpoints:Array(1)},
+  {...domain,__pwaSync:{version:2,devices:{},deletions:{}}},
+  {...domain,__pwaSync:{version:1,devices:{},deletions:{'events:x':1}}},
+  {...domain,__pwaSync:{version:1,devices:{constructor:{createdAt:0,acknowledged:{}}},deletions:{}}},
+  {...domain,unknown:{}}
+ ]){
+  assert.equal(validateCandidate(bad),false);
+  assert.throws(()=>migrateCandidate(bad));
+ }
+ const supported={...domain,__pwaSync:{version:1,devices:{'synthetic-device':{createdAt:0,lastSeenAt:1,acknowledged:{}}},deletions:{}}};
+ assert.equal(validateCandidate(supported),true);assert.deepEqual(migrateCandidate(supported),supported);
+});

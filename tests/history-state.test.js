@@ -167,3 +167,53 @@ test('WP2.1 concurrent decision replacement cycle remains a conflict, not a lost
  assert.equal(validateCandidate(forged),false);
  code(()=>assertDraft(forged),'DECISION_SUPERSEDES_CYCLE');
 });
+
+test('WP2.1 typed registers and cross-project references remain atomic',()=>{
+ const category=id(20),person=id(21),risk=id(22),decision=id(23),action=id(24),change=id(25),finding=id(26),criterion=id(27),otherDecision=id(28),otherAction=id(29);
+ const common={projectId:p,title:'Synthetic register',archived:false,targetId:a};
+ const records=[
+  create('category',category,{name:'Synthetic category',archived:false,color:'#123456'}),
+  create('personLabel',person,{name:'Synthetic label',archived:false}),
+  create('risk',risk,{...common,status:'open',likelihood:1,impact:5,ownerId:person,residualLikelihood:1,residualImpact:2}),
+  create('decision',decision,{...common,number:'D1',status:'proposed'}),
+  create('action',action,{...common,status:'open',ownerId:person,relatedId:risk,dueDate:'2026-12-09'}),
+  create('change',change,{...common,status:'proposed',decisionId:decision}),
+  create('finding',finding,{...common,severity:'high',status:'open',ownerId:person,actionId:action}),
+  create('criterion',criterion,{targetId:a,text:'Synthetic criterion',required:true,archived:false}),
+  create('decision',otherDecision,{projectId:q,title:'Other',number:'D1',status:'accepted',archived:false}),
+  create('action',otherAction,{projectId:q,title:'Other',status:'open',archived:false})
+ ];
+ const base=applyEffects(emptyState(),[project(),project(q),item(a),item(b,q),...records]);
+ const next=applyEffects(base,[patch('project',p,{categoryId:category,ownerId:person})]);
+ const replay=createReplay(next);
+ assert.equal(next.size,14);assertState(next);
+ for(const [effects,error] of [
+  [[patch('project',p,{ownerId:category})],'INVALID_REFERENCE'],
+  [[archive('personLabel',person)],'ARCHIVED_REFERENCE'],
+  [[patch('risk',risk,{targetId:b})],'CROSS_PROJECT_REFERENCE'],
+  [[patch('risk',risk,{likelihood:6})],'INVALID_PATCH'],
+  [[patch('decision',otherDecision,{number:'D2'}),patch('change',change,{decisionId:otherDecision})],'CROSS_PROJECT_REFERENCE'],
+  [[patch('action',action,{relatedId:otherAction})],'CROSS_PROJECT_REFERENCE'],
+  [[patch('finding',finding,{actionId:otherAction})],'CROSS_PROJECT_REFERENCE'],
+  [[patch('criterion',criterion,{targetId:person})],'INVALID_REFERENCE'],
+  [[create('decision',id(30),{...common,number:'D1',status:'proposed'})],'DUPLICATE_DECISION_NUMBER'],
+  [[patch('workItem',a,{progress:1.01})],'INVALID_PATCH'],
+  [[patch('workItem',a,{status:'blocked'})],'INVALID_STATUS']
+ ]){
+  code(()=>applyEffects(next,effects),error);
+  code(()=>replay.apply(effects),error);
+  assert.deepEqual(replay.snapshot(),next);
+ }
+ const archived=applyEffects(next,[archive('finding',finding)]);
+ assert.equal(archived.get(finding).fields.archived,true);assert.equal(next.get(finding).fields.archived,false);
+});
+
+test('WP2.1 reference URL and target admission reject unsafe or foreign values',()=>{
+ const base=applyEffects(emptyState(),[project(),project(q),item(a),item(b,q)]);
+ const values={projectId:p,targetId:a,title:'Synthetic reference',kind:'document',archived:false,url:'https://example.invalid/synthetic'};
+ const next=applyEffects(base,[create('reference',c,values)]);assert.equal(next.get(c).fields.url,values.url);
+ for(const url of ['javascript:alert(1)','data:text/plain,synthetic','file:///synthetic','https://user:pass@example.invalid/','not-a-url','https://example.invalid/'+ 'x'.repeat(2048)])
+  code(()=>applyEffects(base,[create('reference',c,{...values,url})]),'INVALID_ENTITY');
+ code(()=>applyEffects(base,[create('reference',c,{...values,targetId:b})]),'CROSS_PROJECT_REFERENCE');
+ assert.equal(base.size,4);
+});

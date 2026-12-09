@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {emptyDomain,assertDomainEnvelope,canonicalString} from '../js/data/schema.js';
+import {emptyDomain,assertDomainEnvelope,canonicalString,LIMITS} from '../js/data/schema.js';
 import {indexEvents,unionEvents,assertEvent} from '../js/history/causality.js';
 const id=n=>'00000000-0000-4000-8000-'+n.toString(16).padStart(12,'0');
 const actorA=id(100),actorB=id(101),actorC=id(102),project=id(200);
@@ -88,4 +88,37 @@ test('single actor compression does not bypass validation of causality or resolu
  code(()=>indexEvents([first,{...second,parentEventIds:[id(999)]}]),'MISSING_PARENT');
  code(()=>indexEvents([first,{...second,actorSeq:1}]),'ACTOR_COLLISION');
  code(()=>indexEvents([{...first,parentEventIds:[id(22)]},second]),'CAUSAL_CYCLE');
+});
+
+test('WP2.1 exact UUID, version and collection admission bounds',()=>{
+ const make=(...args)=>({...event(...args),recordedAt:1000});
+ const envelope=emptyDomain();
+ // Envelope shape limits only; replay still validates every record.
+ for(const [key,limit] of [['events',LIMITS.events],['checkpoints',LIMITS.checkpoints]]){
+  assertDomainEnvelope({...envelope,[key]:Array(limit).fill(null)});
+  code(()=>assertDomainEnvelope({...envelope,[key]:Array(limit+1).fill(null)}),'INVALID_PAYLOAD');
+ }
+ for(const values of [{appId:'foreign'},{stage:'foundation'},{schema:1},{projectionVersion:2},{unknown:1}])
+  code(()=>assertDomainEnvelope({...envelope,...values}),'INVALID_PAYLOAD');
+ const actors=Array.from({length:LIMITS.actors},(_,i)=>make(1000+i,id(2000+i),1,[],[effect(id(3000+i))]));
+ assert.equal(indexEvents(actors).byActor.size,LIMITS.actors);
+ code(()=>indexEvents([...actors,make(4000,id(5000),1,[],[effect(id(6000))])]),'ACTOR_LIMIT');
+ const parents=Array.from({length:LIMITS.parents},(_,i)=>i+1000);
+ assertEvent(make(7000,actorA,LIMITS.events,parents));
+ code(()=>assertEvent(make(7000,actorA,LIMITS.events,[...parents,8000])),'INVALID_EVENT');
+ code(()=>assertEvent(make(7000,actorA,LIMITS.events+1,parents)),'INVALID_EVENT');
+ const effects=Array.from({length:LIMITS.effects},(_,i)=>effect(id(i+9000)));
+ assertEvent(make(7000,actorA,1,[],effects));
+ code(()=>assertEvent(make(7000,actorA,1,[],[...effects,effect(id(10000))])),'INVALID_EVENT');
+ code(()=>assertEvent(make(7000,actorA,1,[],[])),'INVALID_EVENT');
+ for(const bad of ['00000000-0000-3000-8000-000000000001','00000000-0000-4000-7000-000000000001','00000000-0000-4000-8000-00000000000A','not-uuid'])
+  for(const key of ['eventId','actorId'])code(()=>assertEvent({...a,[key]:bad}),'INVALID_EVENT');
+ code(()=>assertEvent({...a,effects:[effect('not-uuid')]}),'INVALID_EFFECT');
+ const edge=effect(project,'x'.repeat(LIMITS.title));edge.values.description='x'.repeat(LIMITS.text);edge.values.portfolioWeight=1e12;
+ assertEvent({...a,effects:[edge]});
+ for(const values of [{title:'x'.repeat(LIMITS.title+1)},{description:'x'.repeat(LIMITS.text+1)},{portfolioWeight:1e12+1},{portfolioWeight:-1},{priority:0},{priority:6}])
+  code(()=>assertEvent({...a,effects:[{...edge,values:{...edge.values,...values}}]}),'INVALID_ENTITY');
+ assertEvent({...a,recordedAt:8640000000000000,effectiveDate:'2024-02-29'});
+ for(const values of [{recordedAt:8640000000000001},{recordedAt:-1},{recordedAt:0.5},{effectiveDate:'2025-02-29'},{eventVersion:0}])
+  code(()=>assertEvent({...a,...values}),'INVALID_EVENT');
 });
