@@ -1,7 +1,7 @@
 # Project Tracker
 Nederlandstalige offline-first PWA voor persoonlijke, technische en professionele projecten. Gebaseerd op [PWA-Template](https://github.com/Gertjun/PWA-Template) en [PWA-Core](https://github.com/Gertjun/PWA-Core).
 ## Stand 9 december 2026
-PT-D16 geaccepteerd; [sjablooncontract](docs/phase-2/TEMPLATE-CONTRACT.md) als geïsoleerde schema-2 kandidaat geïmplementeerd, exacte onafhankelijke CI vereist. Vorige head 02c14391 [CI 48273881622](https://github.com/Gertjun/Project-Tracker/actions/runs/48273881622) 134/134 groen.
+PT-D16 geaccepteerd; [sjablooncontract](docs/phase-2/TEMPLATE-CONTRACT.md) als geïsoleerde schema-2 kandidaat geïmplementeerd. M2.7b exacte kandidaat `af46e101aecfc7903c271ffee52c6aed1efa7c4b`, tree `2dba4a09221c4b98f44abbe4486a688a22483434`, [CI 48278519604](https://github.com/Gertjun/Project-Tracker/actions/runs/48278519604), job 148214665657: 137/137 Node, 0 fail/skip, distributie/pin/precache, foundation en volledige R09-vergelijkingscyclus success. Eerste kandidaat 249bd304 CI 48278392659 cancelled, geen PASS. M2.7c aanvullende grensregressie; nieuwe exacte CI vereist.
 
 **Actueel: 22% formeel en volledig technisch afgerond (14/54 WP).** WP2.4 geaccepteerd op `fd02b2d9e4b8fc1b5401353692d66ed5d68ededa`; [CI 48061913939](https://github.com/Gertjun/Project-Tracker/actions/runs/48061913939), job 147461901008, 132/132 Node, 0 fail/skip, officiële distributie/pin/precache, Chromium-foundation en 45 meetprocessen groen. [acceptatievoorstel PR #1](https://github.com/Gertjun/Project-Tracker/pull/1#issuecomment-7517448629). Fase 2 open, overige vijf WP's in uitvoering; Core D33 nog niet officieel. Geen schema-activering of fase 3.
 

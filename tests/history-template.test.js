@@ -61,3 +61,26 @@ test('PT-D16 branches retain competing versions, union order independent, invali
  const cyclic=new Map(merged.projection.state);cyclic.set(a,{...cyclic.get(a),fields:rev(b)});cyclic.set(b,{...cyclic.get(b),fields:rev(a)});
  code(()=>createReplay(cyclic),'TEMPLATE_VERSION_CYCLE');
 });
+
+test('PT-D16 exact combined collection, local key, text and schedule limits',()=>{
+ const empty=()=>({...definition(),title:'A',items:[],criteria:[],dependencies:[]});
+ const item=key=>({key,parentKey:null,kind:'task',title:'A',orderKey:0});
+ let f=empty();
+ f.items=Array.from({length:255},(_,i)=>item(i+1));
+ f.criteria=[{key:256,targetKey:null,text:'C',required:true}];
+ assert.equal(validTemplateFields(f),true);
+ f.criteria.push({key:257,targetKey:null,text:'C',required:true});
+ assert.equal(validTemplateFields(f),false);
+ f=empty();f.items=[item(10000)];assert.equal(validTemplateFields(f),true);
+ f.items[0].key=10001;assert.equal(validTemplateFields(f),false);
+ f=empty();f.items=[item(1),item(2)];
+ f.criteria=[{key:2,targetKey:1,text:'C',required:true}];assert.equal(validTemplateFields(f),false);
+ f=empty();f.items=[item(1)];f.items[0].schedule={startOffset:36499,duration:1};
+ assert.equal(validTemplateFields(f),true);f.items[0].schedule.duration=2;assert.equal(validTemplateFields(f),false);
+ f.items=[{...item(1),kind:'milestone',schedule:{startOffset:36500,duration:0}}];assert.equal(validTemplateFields(f),true);
+ f=empty();f.items=Array.from({length:8},(_,i)=>({...item(i+1),description:'x'.repeat(i===7?8183:8192)}));
+ assert.equal(validTemplateFields(f),true);f.items[7].description+='x';assert.equal(validTemplateFields(f),false);
+ f=empty();f.items=[item(1),item(2)];f.dependencies=[{key:3,predecessorKey:1,successorKey:2,type:'FS',lagDays:36500}];
+ assert.equal(validTemplateFields(f),true);f.dependencies[0].lagDays=36501;assert.equal(validTemplateFields(f),false);
+ f=empty();f.items=[item(1)];f.items[0].kind=['task'];assert.equal(validTemplateFields(f),false);
+});

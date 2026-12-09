@@ -36,3 +36,8 @@ M2.7a corrigeert de causale correctionOf-grens uit HISTORY; geen nieuw domeinbes
 
 ## PT-D16 — 9 december
 Ontwerp geaccepteerd; M2.7b implementeert de geïsoleerde getypeerde versie-entiteit volgens [contract](TEMPLATE-CONTRACT.md). Onafhankelijke exacte CI en volledige WP2.1-exitreview nog vereist; conflicten en integrale opslag blijven afzonderlijke poorten. 22% formeel; geen fase 7.
+
+## M2.7b bewijs en M2.7c vervolg
+M2.7b exacte kandidaat `af46e101aecfc7903c271ffee52c6aed1efa7c4b`, tree `2dba4a09221c4b98f44abbe4486a688a22483434`, [CI 48278519604](https://github.com/Gertjun/Project-Tracker/actions/runs/48278519604), job 148214665657: 137/137 Node, 0 fail/skip, distributie/pin/precache, foundation en volledige R09-vergelijkingscyclus success. Eerste kandidaat 249bd304 CI 48278392659 cancelled, geen PASS.
+
+M2.7c test-only: één aanvullende regressietest met 13 grensasserties (gecombineerde 256/257 records, cross-collection key collision, key 10000/10001, offset+duur 36500/36501, milestone bovengrens, 65536/65537 tekstunits, lag 36500/36501, non-string kind). Exact opgehaalde modulebodies in geïsoleerde JS-harness 13/13, geen volledige Node/ESM/Chromium lokaal; nieuwe exacte CI vereist. Geen wijziging van kandidaatmodel, actieve schema 1, pin 1.11.0 of app/cache 0.1.2; WP2.1/2.2 open, formeel 22%. Volledige WP2.1-exitreview blijft open.
