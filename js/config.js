@@ -8,13 +8,13 @@ export const APP = {
 
   // Semver. Bij ELKE release ook VERSION in sw.js gelijk ophogen,
   // anders krijgen geïnstalleerde apps de update niet.
-  version: '0.1.2',
+  version: '0.2.0',
   syncDetails: true,
   validatePayload,
   reconcilePayload,
   summarizeRestore,
   restoreMode: 'merge',
-  coreVersion: '1.11.0',
+  coreVersion: '1.12.1',
   revisionBoundUpdates: true,
 
   // UNIEK PER APP. Alle GitHub Pages-sites onder <gebruiker>.github.io
@@ -22,6 +22,10 @@ export const APP = {
   // prefix overschrijven apps elkaars gegevens. Nooit meer wijzigen
   // nadat de app in gebruik is (anders is de lokale kluis "weg").
   storagePrefix: 'project-tracker',
+
+  // De versleutelde kluis staat in IndexedDB (Core D33/D34). Nooit terugzetten
+  // naar localStorage zodra de app in gebruik is: dan opent de kluis niet meer.
+  vaultStorageBackend: 'indexedDB',
 
   // Standaardlocatie van het versleutelde kluisbestand in je PRIVATE data-repo.
   // Tip: één data-repo voor al je apps, met per app een eigen map.
