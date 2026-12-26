@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
+import { APP } from '../js/config.js';
+import { legacyStorageConfig } from './legacy-storage-config.mjs';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE);
 const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.webmanifest':'application/manifest+json','.png':'image/png'};
 const server=createServer(async(req,res)=>{
@@ -10,7 +12,7 @@ const server=createServer(async(req,res)=>{
   const path=url.pathname.slice('/Project-Tracker/'.length)||'index.html';
   const type=mime[extname(path)];
   if(!type || !/^[a-zA-Z0-9._/-]+$/.test(path) || path.split('/').includes('..')) return res.writeHead(404).end();
-  try {const bytes=await readFile(path);res.writeHead(200,{'Content-Type':type}).end(bytes);}catch{res.writeHead(404).end();}
+  try {const bytes=legacyStorageConfig(path,await readFile(path));res.writeHead(200,{'Content-Type':type}).end(bytes);}catch{res.writeHead(404).end();}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 let browser;
@@ -46,7 +48,7 @@ try {
   await page.evaluate(async()=>{ const v=await import('./js/core/vault.js'); if(v.getData().appId!=='project-tracker') throw Error('app identity'); try{await v.setData({schema:1,items:[]});}catch{return;}throw Error('foreign payload accepted');});
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
   const names=await page.evaluate(()=>caches.keys());
-  assert.ok(names.includes('shell:/Project-Tracker/:0.1.2'));
+  assert.ok(names.includes('shell:/Project-Tracker/:'+APP.version));
   await page.locator('#btn-lock').click();
   await page.locator('#screen-lock').waitFor();
   await context.setOffline(true);

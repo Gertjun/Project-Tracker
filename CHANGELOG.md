@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 — Core v1.12.1 met de kluis in IndexedDB (ontwikkelkandidaat, niet gepubliceerd)
+- De versleutelde kluis staat in IndexedDB. Een bestaande kluis van 0.1.2 gaat pas over na een bewuste keuze met wachtwoord. Terug naar een oudere versie kan alleen via een back-up of GitHub.
+- Het open scherm blijft staan bij een ander venster; start- en herstelschermen staan in het midden.
+- Schema 1 blijft actief. Er is nog geen projectregistratie.
+
 ## 0.1.2 — officiële Core v1.11.0 (ontwikkelkandidaat)
 - Geïsoleerde fase-2-kandidaat: besluitvervangingslinks mogen geen cyclus vormen, ook niet via archivering; geen actieve schema- of UI-wijziging.
 - Afzonderlijke schema-2 kandidaat: PT-D16 getypeerde immutable sjabloonversies; geen actieve appwijziging.

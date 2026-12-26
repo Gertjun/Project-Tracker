@@ -18,7 +18,7 @@ test('strict empty identity, no foreign or future payload and no ledger tombston
 test('config, manifest, scope, version and release pin align',async()=>{
   assert.equal(APP.storagePrefix,APP_ID);assert.equal(APP.defaultDataPath,'workspaces/project-tracker/pwa-core-v1/vault.json');
   assert.equal(APP.defaultOwner,'Gertjun');assert.equal(APP.defaultRepo,'SyncData');
-  assert.equal(APP.coreVersion,'1.11.0');assert.equal(APP.revisionBoundUpdates,true);assert.equal(APP.restoreMode,'merge');assert.equal(APP.summarizeRestore,summarizeRestore);assert.equal(APP.validatePayload,validatePayload);assert.equal(APP.reconcilePayload,reconcilePayload);
+  assert.equal(APP.coreVersion,'1.12.1');assert.equal(APP.revisionBoundUpdates,true);assert.equal(APP.vaultStorageBackend,'indexedDB');assert.equal(APP.restoreMode,'merge');assert.equal(APP.summarizeRestore,summarizeRestore);assert.equal(APP.validatePayload,validatePayload);assert.equal(APP.reconcilePayload,reconcilePayload);
   const manifest=JSON.parse(await readFile(new URL('../manifest.webmanifest',import.meta.url)));
   const lock=JSON.parse(await readFile(new URL('../pwa-core.lock.json',import.meta.url)));
   const worker=await readFile(new URL('../sw.js',import.meta.url),'utf8');

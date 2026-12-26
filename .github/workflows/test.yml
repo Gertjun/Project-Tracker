@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths-ignore: ['**/*.md','docs/**']
   pull_request:
-    branches: [main]
+    branches: [main, feature/phase-0-design]
     paths-ignore: ['**/*.md','docs/**']
 permissions:
   contents: read
@@ -28,19 +28,19 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
       - name: Controleer JavaScript-syntaxis
         run: find js -name '*.js' -print0 | xargs -0 -n1 node --experimental-default-type=module --check
-      - name: Verifieer officiële Core-distributie v1.11.0
+      - name: Verifieer officiële Core-distributie v1.12.1
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/pt-core"
           cd "$RUNNER_TEMP/pt-core"
-          curl -fsSL --retry 2 https://github.com/Gertjun/PWA-Core/releases/download/v1.11.0/pwa-core-v1.11.0.zip -o pwa-core-v1.11.0.zip
-          curl -fsSL --retry 2 https://github.com/Gertjun/PWA-Core/releases/download/v1.11.0/pwa-core-v1.11.0.zip.sha256 -o pwa-core-v1.11.0.zip.sha256
-          echo 'fc7135659cc2287d001ef519b76ae0f1c79e3ec8db7521b9e7abf19c01c82dd8  pwa-core-v1.11.0.zip' | sha256sum -c -
-          echo '178833701c0d86ebdee78d7b0ba7cca85768e32ad2b75a713c6eedb90f8d95cb  pwa-core-v1.11.0.zip.sha256' | sha256sum -c -
-          sha256sum -c pwa-core-v1.11.0.zip.sha256
-          unzip -q pwa-core-v1.11.0.zip
+          curl -fsSL --retry 2 https://github.com/Gertjun/PWA-Core/releases/download/v1.12.1/pwa-core-v1.12.1.zip -o pwa-core-v1.12.1.zip
+          curl -fsSL --retry 2 https://github.com/Gertjun/PWA-Core/releases/download/v1.12.1/pwa-core-v1.12.1.zip.sha256 -o pwa-core-v1.12.1.zip.sha256
+          echo 'f4e0f021c9ed8e5d575f50d216e8ef6b2c66c9c9f490d5bf36ac5f109b80f1d3  pwa-core-v1.12.1.zip' | sha256sum -c -
+          echo '36fcc2b5f46aced42ff216805c5b1623fba9d06abea8d20184d6d67c9b4032fc  pwa-core-v1.12.1.zip.sha256' | sha256sum -c -
+          sha256sum -c pwa-core-v1.12.1.zip.sha256
+          unzip -q pwa-core-v1.12.1.zip
           cd "$GITHUB_WORKSPACE"
-          node tools/verify-distribution.mjs "$RUNNER_TEMP/pt-core/PWA-Core-v1.11.0"
+          node tools/verify-distribution.mjs "$RUNNER_TEMP/pt-core/PWA-Core-v1.12.1"
       - name: Valideer officiële Core-pin en precache
         run: |
           node tools/pin.mjs verify
@@ -53,6 +53,14 @@ jobs:
           cp tests/browser-deps/package*.json "$RUNNER_TEMP/pwa-browser/"
           npm ci --prefix "$RUNNER_TEMP/pwa-browser" --ignore-scripts --no-audit --no-fund
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/pwa-browser/node_modules/playwright-core/index.mjs" node tests/foundation-browser.mjs
+      - name: Haal de laatste localStorage-versie 0.1.2 op
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 02d89d0fcd937d9da49bf6ab1b1f5d70eb163181
+          path: .pt-localstorage
+          persist-credentials: false
+      - name: Toets nieuwe opslag, overzetten, back-up en synchronisatie
+        run: PT_LOCALSTORAGE_ROOT="$GITHUB_WORKSPACE/.pt-localstorage" PLAYWRIGHT_MODULE="$RUNNER_TEMP/pwa-browser/node_modules/playwright-core/index.mjs" node tests/indexeddb-browser.mjs
       - name: Checkout exacte R09-referentie
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
