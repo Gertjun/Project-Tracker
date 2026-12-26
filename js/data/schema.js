@@ -5,7 +5,9 @@ export const EVENT_VERSION = 1;
 export const PROJECTION_VERSION = 1;
 // actors counts every installation that ever wrote, so reinstalling uses one up.
 // It is a protection against corrupt input, not an expected number of devices.
-export const LIMITS = Object.freeze({events:100_000, actors:256, parents:128, effects:256, checkpoints:10_000, text:8192, title:240});
+// resolves bounds what ONE decision may name and apply: long offline work on one
+// item, or a structural clash, can involve far more commands than one edit has.
+export const LIMITS = Object.freeze({resolves:10_000, events:100_000, actors:256, parents:128, effects:256, checkpoints:10_000, text:8192, title:240});
 export class HistoryError extends Error {
   constructor(code,message) { super(message); this.name='HistoryError'; this.code=code; }
 }

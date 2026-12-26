@@ -265,3 +265,17 @@ Nog open in WP2.3, bestond al:
 - Twee keuzes, waarna één apparaat al een volgend conflict koos: samenvoegen wordt geweigerd (`INVALID_RESOLUTION_REVIEW`).
 
 WP2.3 blijft open. Formeel 22%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7k — kiezen na doorwerken, WP2.3 (26 december 2026)
+Lost de meest voorkomende blokkade uit M2.7j op, volgens voorstel PT-D20 en na akkoord van Geert. Aparte branch bovenop PR #4.
+
+Bewijs met verzonnen gegevens: vier nieuwe tests in `tests/history-continued-conflicts.test.js`; in vier bestaande tests is een verwachte weigering vervangen. Daarnaast ruim 85.000 willekeurige samenvoegingen. Elk conflict was te kiezen en `UNSUPPORTED_SELECTION_DESCENDANTS` kwam daarin niet meer voor. Waar PR #4 een kluis aanvaardde, is de uitkomst gelijk. Uitzondering is laat werk op de gekozen versie: dat was een `late-change` en telt nu mee. Die proef staat niet in de repo.
+
+Lokaal gemeten (Node 22, geen platformbewijs): na circa 9.000 wijzigingen en 300 vervolgwijzigingen per apparaat duurt kiezen 1 tot 2 s, ook bij 600 wijzigingen van dezelfde titel.
+
+Nog open in WP2.3, bestond al:
+- Kiezen twee apparaten op een verschillende basis, dan wordt samenvoegen geweigerd (`UNSUPPORTED_RESOLUTION_CHAIN`). Nu er vaker gekozen kan worden, is dit in de proef de meest voorkomende weigering.
+- Een volgend conflict kiezen bovenop een onbeoordeelde dubbele keuze (`INVALID_RESOLUTION_REVIEW`).
+- Een onafhankelijke wijziging die later binnen het conflict valt, kan de keuze nog blokkeren.
+
+WP2.3 blijft open. Formeel 22%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.

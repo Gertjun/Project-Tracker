@@ -1,10 +1,10 @@
-// Explicit selection of whole terminal commands, not a timestamp winner.
-// All originals remain in the history. This version intentionally rejects
-// descendants of suppressed commands and immutable historical registrations.
+// Explicit selection of whole commands, not a timestamp winner. All originals
+// remain in the history. Work that continued on a conflicting command is not
+// part of the choice: it is `carried`, and judged on top of the chosen state.
 import {canonical,equal,requireThat} from '../data/schema.js';
 import {isImmutable} from '../domain/entities.js';
 import {indexEvents} from './causality.js';
-import {inspectConflicts} from './conflicts.js';
+import {inspectConflicts,independentPart} from './conflicts.js';
 import {emptyState,applyEffects,createReplay} from '../domain/state.js';
 const sorted=x=>[...new Set(x)].sort();
 const effectOrder=(a,b)=>a.entityId<b.entityId?-1:a.entityId>b.entityId?1:0;
@@ -12,8 +12,8 @@ const effectOrder=(a,b)=>a.entityId<b.entityId?-1:a.entityId>b.entityId?1:0;
 // on earlier ones; edits that did not see each other must not contradict, since
 // neither the fixed order nor a clock may pick the winner.
 export function combineEffects(index,selected){
-  const combined=new Map();
-  for(const event of index.order)if(selected.includes(event.eventId))for(const effect of event.effects){
+  const combined=new Map(),chosen=new Set(selected);
+  for(const event of index.order)if(chosen.has(event.eventId))for(const effect of event.effects){
     const old=combined.get(effect.entityId);
     if(!old){combined.set(effect.entityId,{effect,sources:[{event,effect}]});continue;}
     const compatible=effect.action==='patch'&&['create','patch'].includes(old.effect.action)&&old.sources.every(x=>index.happensBefore(x.event.eventId,event.eventId)||
@@ -31,32 +31,39 @@ export function selectionPlan(events,selectedEventIds){
 }
 export function selectionFromInspection(index,inspected,selectedEventIds,baseState=emptyState()){
   requireThat(inspected.status==='conflict','INVALID_RESOLUTION_TARGET','Geen commandoconflict.');
-  const resolves=sorted(inspected.conflicts.flatMap(c=>c.eventIds));
-  requireThat(equal(resolves,inspected.blockedEventIds),
-    'UNSUPPORTED_SELECTION_DESCENDANTS','Afstammelingen van conflicten vereisen expliciete afzonderlijke afhandeling.');
-  requireThat(resolves.every((id,i)=>resolves.slice(i+1).every(other=>!index.happensBefore(id,other)&&!index.happensBefore(other,id))),
-    'UNSUPPORTED_SELECTION_DESCENDANTS','Causaal afhankelijke conflictkandidaten vereisen expliciete afzonderlijke afhandeling.');
-  const selected=sorted(selectedEventIds);
-  requireThat(selected.length>0&&equal(selected,selectedEventIds)&&selected.every(id=>resolves.includes(id)),
+  // A structural group withholds everything concurrent. Registrations in it are
+  // observations, not alternatives, so they are carried as well.
+  const registers=id=>index.byId.get(id).effects.every(x=>isImmutable(x.entityType));
+  const resolves=sorted(inspected.conflicts.flatMap(c=>c.eventIds)).filter(id=>!registers(id)),named=new Set(resolves);
+  const carried=inspected.blockedEventIds.filter(id=>!named.has(id)),marked=independentPart(index.order);
+  requireThat(resolves.length>=2&&!carried.some(id=>marked.has(id)),
+    'UNSUPPORTED_SELECTION_DESCENDANTS','Een onafhankelijke wijziging binnen dit conflict vereist afzonderlijke afhandeling.');
+  const selected=sorted(selectedEventIds),chosen=new Set(selected);
+  requireThat(selected.length>0&&equal(selected,selectedEventIds)&&selected.every(id=>named.has(id)),
     'INVALID_SELECTION','Selecteer expliciet volledige conflictkandidaten.');
   const originals=resolves.map(id=>index.byId.get(id));
   requireThat(originals.every(e=>e.effects.every(x=>!isImmutable(x.entityType))),
     'IMMUTABLE_SELECTION','Historische registraties mogen niet via commandoselectie worden onderdrukt.');
-  const effects=selected.flatMap(id=>index.byId.get(id).effects).sort(effectOrder).map(canonical);
-  requireThat(new Set(effects.map(e=>e.entityId)).size===effects.length,
-    'OVERLAPPING_SELECTION','Geselecteerde commando’s overlappen; expliciete veldresolutie vereist.');
-  const suppressed=new Set(resolves);
+  // An edit that builds on an earlier edit of the same record needs that one too.
+  const writes=(e,ids)=>e.effects.some(x=>ids.has(x.entityId));
+  for(const id of selected){
+    const touched=new Set(index.byId.get(id).effects.map(x=>x.entityId));
+    requireThat(originals.every(e=>chosen.has(e.eventId)||!index.happensBefore(e.eventId,id)||!writes(e,touched)),
+      'INCOMPLETE_SELECTION','Kies ook de eerdere wijziging waarop deze voortbouwt.');
+  }
+  const effects=combineEffects(index,selected);
+  const apart=new Set([...resolves,...carried]);
   // The inspection already checked each surviving event on its own observed
   // past. Independent patches can retain parent links to suppressed commands.
   const replay=createReplay(baseState);
-  for(const e of index.order)if(!suppressed.has(e.eventId))replay.apply(e.effects);
+  for(const e of index.order)if(!apart.has(e.eventId))replay.apply(e.effects);
   replay.apply(effects);
   const state=replay.snapshot();
   // A chosen subset cannot leave another conflicting group implicit:
   // every group must have at least one explicitly selected command.
-  requireThat(inspected.conflicts.every(c=>c.eventIds.some(id=>selected.includes(id))),
+  requireThat(inspected.conflicts.every(c=>c.eventIds.some(id=>chosen.has(id))),
     'INCOMPLETE_SELECTION','Kies voor elke conflictgroep minimaal één volledig commando.');
-  return {resolves,selectedEventIds:selected,effects,state,frontier:index.frontier};
+  return {resolves,selectedEventIds:selected,effects,state,carried,frontier:index.frontier};
 }
 export function projectSelection(index,resolution){
   const observed=index.closure(resolution.parentEventIds);
@@ -79,5 +86,5 @@ export function projectSelection(index,resolution){
     requireThat(event.independent!==true,'INVALID_INDEPENDENT_CONTEXT','Onafhankelijke wijziging vereist een geobserveerd conflict.');
     state=applyEffects(state,event.effects);previous=event.eventId;
   }
-  return {status:'known',state,frontier:index.frontier,resolved:[{eventId:resolution.eventId,eventIds:[...resolution.resolves],selectedEventIds:[...resolution.selectedEventIds]}]};
+  return {status:'known',state,carried:plan.carried,frontier:index.frontier,resolved:[{eventId:resolution.eventId,eventIds:[...resolution.resolves],selectedEventIds:[...resolution.selectedEventIds]}]};
 }

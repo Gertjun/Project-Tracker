@@ -5,15 +5,15 @@ export function assertEvent(event) {
     uuid(event.eventId)&&uuid(event.actorId)&&positiveInt(event.actorSeq)&&event.actorSeq<=LIMITS.events&&
     event.eventVersion===EVENT_VERSION&&timestamp(event.recordedAt)&&sortedUniqueIds(event.parentEventIds)&&
     !event.parentEventIds.includes(event.eventId)&&['command','resolution'].includes(event.type)&&
-    Array.isArray(event.effects)&&event.effects.length>0&&event.effects.length<=LIMITS.effects&&
+    Array.isArray(event.effects)&&event.effects.length>0&&event.effects.length<=(event.type==='resolution'?LIMITS.resolves:LIMITS.effects)&&
     (!Object.hasOwn(event,'effectiveDate')||dateOnly(event.effectiveDate))&&
     (!Object.hasOwn(event,'reason')||title(event.reason)),
     'INVALID_EVENT','Ongeldig of niet-ondersteund event.');
-  if(event.type==='resolution')requireThat(title(event.reason)&&sortedUniqueIds(event.resolves,LIMITS.effects)&&event.resolves.length>=2,
+  if(event.type==='resolution')requireThat(title(event.reason)&&sortedUniqueIds(event.resolves,LIMITS.resolves)&&event.resolves.length>=2,
     'INVALID_RESOLUTION','Resolutie vereist reden en conflictkandidaten.');
   else requireThat(!Object.hasOwn(event,'resolves')&&!Object.hasOwn(event,'selectedEventIds'),'INVALID_EVENT','Resolutieverwijzing bij gewoon commando.');
-  if(Object.hasOwn(event,'selectedEventIds'))requireThat(event.type==='resolution'&&sortedUniqueIds(event.selectedEventIds,LIMITS.effects)&&
-    event.selectedEventIds.length>0&&event.selectedEventIds.every(id=>event.resolves.includes(id)),
+  if(Object.hasOwn(event,'selectedEventIds'))requireThat(event.type==='resolution'&&sortedUniqueIds(event.selectedEventIds,LIMITS.resolves)&&
+    event.selectedEventIds.length>0&&new Set([...event.resolves,...event.selectedEventIds]).size===event.resolves.length,
     'INVALID_SELECTION','Selectie moet expliciet naar conflictkandidaten verwijzen.');
   if(Object.hasOwn(event,'independent'))requireThat(event.type==='command'&&event.independent===true,'INVALID_INDEPENDENT_EVENT','Ongeldige onafhankelijke wijziging.');
   const seen=new Set();

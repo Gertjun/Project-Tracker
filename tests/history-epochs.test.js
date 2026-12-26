@@ -242,7 +242,9 @@ test('late chain conflict with current patch keeps every event and blocks depend
  assert.ok(draft.projection.blockedEventIds.includes(id(13)));
  assert.equal(draft.data.events.length,7);
  assert.deepEqual(unionCandidate(local,two),draft);
- assert.throws(()=>choose(draft.data,15,E,[id(12)]),e=>e.code==='UNSUPPORTED_SELECTION_DESCENDANTS');
+ // The dependent note was made on the chosen version, so it stays.
+ const kept=projectHistory(choose(draft.data,15,E,[id(12)]).events);assert.equal(kept.state.get(q).fields.title,'Offline first');assert.equal(kept.state.get(q).fields.description,'Dependent note');
+ assert.deepEqual(projectHistory(choose(draft.data,15,E,[id(14)]).events).conflict.eventIds,[id(13),id(15)]);
 });
 test('unobserved prefix write reverted to same value is still not combined silently',()=>{
  const changed=add(base,20,D,[patch(q,{title:'Changed'})]);
@@ -331,7 +333,8 @@ test('conflicting late multi-record command withholds its entire effect and caus
  assert.ok(draft.projection.blockedEventIds.includes(id(45)));
  assert.deepEqual(draft.data.events.find(e=>e.eventId===id(44)),offline.events.find(e=>e.eventId===id(44)));
  assert.deepEqual(unionCandidate(local,descendant),draft);
- assert.throws(()=>choose(draft.data,47,E,[id(44)]),e=>e.code==='UNSUPPORTED_SELECTION_DESCENDANTS');
+ const kept=projectHistory(choose(draft.data,47,E,[id(44)]).events);assert.equal(kept.state.get(w).fields.title,'Offline work');assert.equal(kept.state.get(w).fields.description,'Dependent note');
+ assert.equal(projectHistory(choose(draft.data,47,E,[id(46)]).events).conflict.type,'late-change');
 });
 
 test('two overlapping atomic conflicts preserve both device checkpoints without a partial projection',()=>{

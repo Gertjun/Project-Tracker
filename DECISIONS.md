@@ -116,3 +116,12 @@ Aanleiding: de WP2.3-punten uit de [beoordeling van PR #3](https://github.com/Ge
 - **Geen automatische winnaar.** Tot er gekozen is, is de hele leesstand onbekend en kan er niets bij. Alle wijzigingen blijven in de historie.
 
 Dit verruimt M2.6k en M2.6l uit het fase-2-contract. Het opslagformaat verandert niet; een keuze mag voortaan ook een eerdere keuze samen met late wijzigingen noemen.
+
+### PT-D20 — Een conflict kiezen nadat er is doorgewerkt (voorstel 26 december 2026, nog niet geaccepteerd)
+Geert gaf op 26 december akkoord om dit op te lossen. De keuzes hieronder zijn een voorstel tot de beoordeling klaar is.
+- **De keuze gaat alleen over de botsende wijzigingen.** Later werk van beide apparaten blijft behouden als het nog klopt op de gekozen stand.
+- **Later werk op de niet-gekozen versie** wordt niet stil toegepast of weggelaten. Het komt terug als `late-change` uit PT-D19.
+- **Meerdere wijzigingen van hetzelfde veld op één apparaat:** een latere wijziging kiezen kan alleen samen met de eerdere waarop zij voortbouwt.
+- **Tegenstrijdige wijzigingen van twee apparaten** kunnen niet samen worden gekozen. De volgorde beslist nooit.
+- **Voortbouwen op de gekozen versie zonder de keuze te hebben gezien** telt gewoon mee. In PT-D19 was dat nog een aparte vraag.
+- **Grens:** één keuze mag tot 10.000 wijzigingen noemen en toepassen, was 256. Een gewone wijziging houdt de grens van 256. Dit wijzigt een grens uit WP2.1.
