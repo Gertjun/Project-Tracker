@@ -72,6 +72,12 @@ test('late work on the decided item is an explicit conflict: keep the decision o
  const both=merge(kept,taken);assert.equal(conflictOf(both).type,'concurrent-resolution');
  assert.equal(field(choose(both,C,[last(taken)]),1,'title'),'Late title');
 });
+test('late work of two devices on one item is never merged by order: contradicting edits need one choice',()=>{
+ const c=add(base,C,patch(1,{title:'From C'})),e=add(base,id(4,'b'),patch(1,{title:'From E'})),f=add(base,id(5,'b'),patch(1,{status:'doing'}));
+ const merged=merge(merge(merge(one,c),e),f);assert.equal(conflictOf(merged).eventIds.length,4);
+ assert.throws(()=>choose(merged,A,[last(c),last(e)].sort()),x=>x.code==='OVERLAPPING_SELECTION');
+ const settled=choose(merged,A,[last(e),last(f)].sort());assert.equal(field(settled,1,'title'),'From E');assert.equal(field(settled,1,'status'),'doing');
+});
 test('evidence observed after a late choice uses the decided records, also when a decision rejected earlier work',()=>{
  const criterion=(n,text)=>({entityType:'criterion',entityId:id(n,'e'),action:'create',values:{targetId:id(5,'d'),text,required:true,archived:false}});
  const start=add(base,A,criterion(1,'One'),criterion(2,'Two'));

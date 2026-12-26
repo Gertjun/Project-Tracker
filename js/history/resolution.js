@@ -1,11 +1,11 @@
 // First deliberately bounded explicit resolution contract. The original
 // events are retained; only their effects in the current projection are replaced.
-import {LIMITS,canonical,equal,requireThat} from '../data/schema.js';
+import {LIMITS,equal,requireThat} from '../data/schema.js';
 import {isImmutable} from '../domain/entities.js';
 import {indexEvents} from './causality.js';
 import {projectUncontested} from './projection.js';
 import {applyEffects} from '../domain/state.js';
-import {projectSelection,selectionPlan,selectionFromInspection} from './selection.js';
+import {projectSelection,selectionPlan,selectionFromInspection,combineEffects} from './selection.js';
 import {inspectConflicts,inspectEpoch,decisionEntry,observedTargets,notCarried,independentPart} from './conflicts.js';
 const ids=items=>items.map(x=>x.eventId).sort();
 const sameChoice=(a,b)=>equal(a.effects,b.effects)&&equal(a.selectedEventIds??null,b.selectedEventIds??null);
@@ -137,14 +137,8 @@ function lateSelection(index,anchorId,entry,clash,selectedEventIds,frontier){
   requireThat(selected.length>0&&equal(selected,selectedEventIds)&&(keep||selected.every(id=>clash.includes(id))),
     'INVALID_SELECTION','Kies de eerdere keuze, of een of meer van de late wijzigingen.');
   if(keep)return {resolves,selectedEventIds:selected,effects:structuredClone(index.byId.get(anchorId).effects),state:entry.state,frontier,keep};
-  const combined=new Map();
-  for(const e of index.order)if(selected.includes(e.eventId))for(const x of e.effects){
-    const old=combined.get(x.entityId);
-    requireThat(!isImmutable(x.entityType),'IMMUTABLE_SELECTION','Historische registraties horen bij wat toen is waargenomen en kunnen niet alsnog worden toegepast.');
-    requireThat(!old||x.action==='patch'&&old.action!=='archive','OVERLAPPING_SELECTION','Geselecteerde commando’s overlappen; kies er minder.');
-    combined.set(x.entityId,old?{...old,values:{...old.values,...x.values}}:x);
-  }
-  const effects=[...combined.values()].sort((a,b)=>a.entityId<b.entityId?-1:1).map(canonical);
+  requireThat(selected.every(id=>index.byId.get(id).effects.every(x=>!isImmutable(x.entityType))),'IMMUTABLE_SELECTION','Historische registraties horen bij wat toen is waargenomen en kunnen niet alsnog worden toegepast.');
+  const effects=combineEffects(index,selected);
   return {resolves,selectedEventIds:selected,effects,state:applyEffects(entry.state,effects),frontier,keep};
 }
 function lateEntry(index,decision,entry,{resolves,state,keep}){
