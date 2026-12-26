@@ -240,3 +240,14 @@ Lokaal gemeten (Node 22, geen platformbewijs), 10.000 wijzigingen en 260 punten:
 Bekende grens: voegen twee apparaten elke ronde allebei een structurele wijziging toe die niet los te zien is, zoals een subtaak, terwijl een derde lang offline is, dan geldt nog de volledige berekening met de limiet van 2.000.000.
 
 WP2.1 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 22%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7i — herstel na derde NO-GO WP2.1 (26 december 2026)
+Herstelt het blokkerende punt uit de [beoordeling van `a72e29b`](https://github.com/Gertjun/Project-Tracker/pull/3#issuecomment-8092183291): een lang offline apparaat werd geweigerd als de andere twee in circa 200 rondes dezelfde taak hadden gewijzigd. De bekende grens voor structurele wijzigingen uit M2.7h is hiermee ook weg. `ordersAlike` is vervallen. Ook hersteld: bij 10.000 wijzigingen en een open conflict werd een losse projecttitel na nul of één keer geweigerd.
+
+Bewijs met verzonnen gegevens: negen nieuwe tests, voor en na een conflictkeuze. Circa 210.000 vergelijkingen met `556e2ca`: geen verschil in uitkomst, stand of foutcode. Een bewust ingebouwde fout in het hervatten werd direct gevonden. De vergelijking staat niet in de repo.
+
+Lokaal gemeten (Node 22, geen platformbewijs): 10.000 wijzigingen met in elke ronde dezelfde taak 2 s; 2.000 wijzigingen met in elke ronde twee subtaken 4 s, was 158 s.
+
+Bekende grens: nieuwe taken en andere structurele wijzigingen controleren nog steeds de hele stand. Werken vijf apparaten duizenden wijzigingen lang door zonder ooit een gezamenlijk moment, dan duurt dat minuten.
+
+De bouwer is de sessie die `a72e29b` beoordeelde. WP2.1 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 22%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
