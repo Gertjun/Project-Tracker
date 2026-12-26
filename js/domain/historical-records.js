@@ -102,6 +102,11 @@ function createObservedView(index){
       if(historical.has(type))add(records,type+':'+(values.targetId??values.projectId),id);
     }
   }
+  // A choice between a decision and work that missed it names both. It settles
+  // that work and leaves the decision itself in force.
+  const decisionIds=new Set(resolutions.map(e=>e.eventId));
+  const late=e=>e.resolves.some(id=>decisionIds.has(id))&&e.resolves.some(id=>!decisionIds.has(id));
+  const appliesLate=e=>late(e)&&!e.selectedEventIds.some(id=>decisionIds.has(id));
   // Commands that an observed decision did not select. A review can itself
   // reject an earlier decision; then that decision no longer rejects anything.
   function suppressedBy(eventId){
@@ -109,7 +114,7 @@ function createObservedView(index){
     if(!suppressedFor.has(key)){
       const suppressed=new Set();
       for(const e of seen.reverse())if(e.selectedEventIds&&!suppressed.has(e.eventId))
-        for(const id of e.resolves)if(!e.selectedEventIds.includes(id))suppressed.add(id);
+        for(const id of e.resolves)if(late(e)?!decisionIds.has(id):!e.selectedEventIds.includes(id))suppressed.add(id);
       suppressedFor.set(key,suppressed);
     }
     return suppressedFor.get(key);
@@ -122,7 +127,8 @@ function createObservedView(index){
       let out;
       for(const {event:source,effect} of seen(id)){
         // A selection repeats the commands it keeps; those already count themselves.
-        if(suppressed.has(source.eventId)||source.selectedEventIds)continue;
+        // A choice about late work is the exception: it applies them at that point.
+        if(suppressed.has(source.eventId)||source.selectedEventIds&&!appliesLate(source))continue;
         const {action,entityType:type,values}=effect;
         if(action==='create')out={id,type,fields:{...values}};
         else if(out)out={...out,fields:action==='patch'?{...out.fields,...values}:{...out.fields,archived:action==='archive'}};

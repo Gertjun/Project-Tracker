@@ -38,7 +38,9 @@ export function appendResolution(data,{eventId,actorId,recordedAt,reason,resolve
   const next=structuredClone(data);next.events.push(event);
   assertHistoricalRecords(next.events);
   const projection=projectHistory(next.events);
-  requireThat(projection.status==='known','UNRESOLVED_CONFLICT','Resolutie levert geen geldige projectie.');
+  // After a review, work of two devices can still clash with each other. That is
+  // a new, ordinary conflict and never a reason to refuse the review itself.
+  requireThat(projection.status==='known'||projection.resolved?.some(r=>r.eventId===eventId),'UNRESOLVED_CONFLICT','Resolutie levert geen geldige projectie.');
   assertCheckpoints(next.events,next.checkpoints);
   return {data:next,event:structuredClone(event),state:projection.state};
 }

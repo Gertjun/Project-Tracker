@@ -33,10 +33,10 @@ test('resolution rejects omitted fields, unrelated field edits, invalid target a
  assert.throws(()=>resolve(draft,{reason:''}));
  assert.throws(()=>resolve(left));
 });
-test('late concurrent commands fail closed and concurrent field resolutions require explicit review',()=>{
+test('late concurrent commands on the resolved record and concurrent field resolutions require explicit review',()=>{
  const out=resolve().data;
  const late=add(right,6,actorB,[edit({title:'Late'})]);
- assert.throws(()=>unionCandidate(out,late),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
+ const open=unionCandidate(out,late);assert.equal(open.projection.conflict.type,'late-change');assert.equal(open.projection.state,null);
  const other=resolve(draft,{eventId:id(7),actorId:id(103),effects:[edit({title:'Other',description:'Independent'})]}).data;
  const merged=unionCandidate(out,other);
  assert.equal(merged.projection.status,'conflict');assert.equal(merged.projection.state,null);

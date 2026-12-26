@@ -142,19 +142,21 @@ function createBranches(index,shape,start,tick,probes=[]){
 // caller must then use the exhaustive inspection and its own error codes.
 // A probe asks for the state at a frontier, exactly as an event with those
 // parents would observe it; the caller supplies maximal frontiers. It is only answered when that state is certain.
-export function verifyObserved(index,baseState,{workLimit=MAX_REPLAY_WORK,onEvent,probes=[],anchor}={}){
+export function verifyObserved(index,baseState,{workLimit=MAX_REPLAY_WORK,onEvent,onVisit,onError,probes=[],anchor}={}){
   let work=0;
   const tick=()=>requireThat(++work<=workLimit,'REPLAY_LIMIT','Conflictinspectie overschrijdt de veilige werklimiet.');
   try{
     const shape=causalShape(index),replay=createReplay(baseState),branches=createBranches(index,shape,createReplay(baseState),tick,probes);
     const writes=createWriteIndex(index,tick),pairs=[],tips=new Set(anchor?[anchor]:[]),due=new Map();let contested=false;
+    // A review may have observed work that this segment still has to apply.
+    const last=id=>shape.position.get(id)??index.order.findLastIndex(e=>index.happensBefore(e.eventId,id));
     for(const probe of probes){
-      const at=Math.max(...probe.frontier.map(id=>shape.position.get(id)??-1));
+      const at=Math.max(...probe.frontier.map(last));
       if(!due.has(at))due.set(at,[]);due.get(at).push(probe);
     }
     for(const probe of due.get(-1)||[])probe.answer(replay.records());
     for(const [i,event] of index.order.entries()){
-      tick();
+      tick();onVisit?.(event);
       if(event.type!=='command'||event.independent===true)return null;
       const concurrent=shape.concurrent[i];
       // Observing everything so far includes observing the conflict.
@@ -184,7 +186,7 @@ export function verifyObserved(index,baseState,{workLimit=MAX_REPLAY_WORK,onEven
         const sees=id=>frontier.some(x=>x===id||index.happensBefore(id,x));
         if(pairs.some(([a,b])=>sees(a)&&sees(b)))continue;
         if(!contested&&frontier.length===tips.size&&frontier.every(id=>tips.has(id)))answer(replay.records());
-        else if(frontier.length===1)answer(branch.records());
+        else if(frontier.length===1&&frontier[0]===event.eventId)answer(branch.records());
         else{
           let state=null;
           try{state=branches.observed(frontier);}catch(error){if(!(error instanceof HistoryError)||error.code==='REPLAY_LIMIT')throw error;}
@@ -193,7 +195,7 @@ export function verifyObserved(index,baseState,{workLimit=MAX_REPLAY_WORK,onEven
       }
     }
     return contested?{status:'conflict'}:{status:'known',state:replay.snapshot()};
-  }catch(error){if(error instanceof HistoryError)return null;throw error;}
+  }catch(error){if(error instanceof HistoryError){onError?.(error);return null;}throw error;}
 }
 export function projectUncontested(events,{workLimit=MAX_REPLAY_WORK}={}){
   requireThat(Number.isSafeInteger(workLimit)&&workLimit>0,'REPLAY_LIMIT','Ongeldige replaylimiet.');

@@ -66,7 +66,10 @@ test('competing first resolutions require review; proven unrelated late patch is
  assert.deepEqual(mergeCandidate(late,first),mergedLate);
  assert.equal(mergedLate.events.length,5);
  const descendant=add(first,15,C,[patch(q,{title:'Descendant'})]);
- assert.throws(()=>unionCandidate(descendant,rival),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
+ // Work after one of the rival decisions is kept, but nothing is certain yet.
+ const open=unionCandidate(descendant,rival);assert.equal(open.projection.conflict.type,'concurrent-resolution');assert.equal(open.projection.safeState.size,0);
+ assert.deepEqual(open.projection.blockedEventIds,[id(4),id(11),id(15)]);
+ assert.equal(projectHistory(choose(open.data,16,E,[id(11)]).events).state.get(q).fields.title,'Descendant');
 });
 test('new epoch never allows forged independent marker or reuse of suppressed identity',()=>{
  const a=add(base,2,A,[create(id(250)),patch(p,{title:'Left'})]),b=add(base,3,B,[patch(p,{title:'Right'})]);
@@ -157,7 +160,9 @@ test('rival resolutions in a later epoch preserve earlier decisions and each obs
  const forged=structuredClone(draft.data);forged.events.find(e=>e.eventId===id(8)).effects[0].values.title='Forged';
  assert.throws(()=>unionCandidate(forged,one),e=>e.code==='INVALID_SELECTION_PLAN');
  const descendant=add(one,11,D,[patch(p,{description:'Unreviewed descendant'})]);
- assert.throws(()=>unionCandidate(descendant,two),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
+ const open=unionCandidate(descendant,two);assert.equal(open.projection.conflict.type,'concurrent-resolution');
+ const settled=projectHistory(choose(open.data,12,id(105),[id(8)]).events);
+ assert.equal(settled.state.get(p).fields.description,'Unreviewed descendant');assert.equal(settled.state.get(q).fields.title,'Later right');
 });
 test('reviewing a subset of rival decisions is not a review of the complete frontier',()=>{
  const common=unionCandidate(left,right).data;
@@ -197,11 +202,10 @@ test('late patch and post-resolution concurrent patch on same project are not si
  assert.equal(projectHistory(resolved.events).state.get(q).fields.title,'Offline choice');
  assert.equal(resolved.events.length,7);
 });
-test('late overlap, structural changes and forged branches fail closed',()=>{
- for(const late of [
-   add(right,12,B,[patch(p,{title:'Touches resolved project'})]),
-   add(right,12,B,[patch(q,{priority:5})])
- ])assert.throws(()=>unionCandidate(first,late),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
+test('late overlap is an explicit conflict; unrelated late fields apply; forged branches fail closed',()=>{
+ const overlap=unionCandidate(first,add(right,12,B,[patch(p,{title:'Touches resolved project'})]));
+ assert.equal(overlap.projection.conflict.type,'late-change');assert.deepEqual(overlap.projection.conflict.eventIds,[id(4),id(12)]);assert.equal(validateCandidate(overlap.data),false);
+ assert.equal(projectHistory(mergeCandidate(first,add(right,12,B,[patch(q,{priority:5})])).events).state.get(q).fields.priority,5);
  const valid=add(right,12,B,[patch(q,{title:'Late'})]),bad=structuredClone(valid);
  bad.events.at(-1).effects[0].values.title='';
  assert.equal(validateCandidate(bad),false);
@@ -240,13 +244,13 @@ test('late chain conflict with current patch keeps every event and blocks depend
  assert.deepEqual(unionCandidate(local,two),draft);
  assert.throws(()=>choose(draft.data,15,E,[id(12)]),e=>e.code==='UNSUPPORTED_SELECTION_DESCENDANTS');
 });
-test('unobserved prefix write reverted to same value still prohibits rebasing late chain',()=>{
+test('unobserved prefix write reverted to same value is still not combined silently',()=>{
  const changed=add(base,20,D,[patch(q,{title:'Changed'})]);
  const reverted=add(changed,21,D,[patch(q,{title:'Fixture'})]);
  const branch=choose(unionCandidate(unionCandidate(left,right).data,reverted).data,22,C,[id(2)]);
  const late=add(right,23,B,[patch(q,{description:'Late note'})]);
  assert.equal(projectHistory(branch.events).state.get(q).fields.title,'Fixture');
- assert.throws(()=>unionCandidate(branch,late),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
+ const draft=unionCandidate(branch,late);assert.equal(draft.projection.conflict.type,'late-change');assert.equal(draft.projection.safeState.size,0);
 });
 
 test('late work item text chain is replayed only when its original record and identity are proven unchanged',()=>{
@@ -267,10 +271,10 @@ test('late work item text chain is replayed only when its original record and id
  assert.deepEqual(merged.events.find(e=>e.eventId===id(25)).parentEventIds,[id(24)]);
  assert.equal(observationAt(merged.events,merged.checkpoints,9000).snapshot.find(x=>x.id===p).fields.title,'Right');
  const structural=add(b,26,B,[change({weight:2})]);
- assert.throws(()=>unionCandidate(resolved,structural),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
+ assert.equal(projectHistory(mergeCandidate(resolved,structural).events).state.get(w).fields.weight,2);
  const changed=add(root,27,D,[change({title:'Changed on prefix'})]);
  const reviewed=choose(unionCandidate(unionCandidate(a,b).data,changed).data,28,C,[id(21)]);
- assert.throws(()=>unionCandidate(reviewed,late),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
+ assert.deepEqual(unionCandidate(reviewed,late).projection.conflict.eventIds,[id(24),id(25),id(28)]);
  const local=add(resolved,29,D,[change({title:'Local work'})]);
  const draft=unionCandidate(late,local);
  assert.equal(draft.projection.status,'conflict');
@@ -298,12 +302,14 @@ test('late atomic multi-record text command is accepted or refused as a complete
  const prefix=add(root,35,D,[change({description:'Different prefix record'})]);
  const reviewed=choose(unionCandidate(common,prefix).data,36,C,[id(31)]);
  const snapshots=[structuredClone(reviewed),structuredClone(offline)];
- assert.throws(()=>unionCandidate(reviewed,offline),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
+ // The whole command is withheld, not only the record that differs.
+ const draft=unionCandidate(reviewed,offline);assert.equal(draft.projection.conflict.type,'late-change');
+ assert.equal(projectHistory(choose(draft.data,38,E,[id(36)]).events).state.get(q).fields.title,'Fixture');
  assert.deepEqual(reviewed,snapshots[0]);
  assert.deepEqual(offline,snapshots[1]);
  assert.equal(projectHistory(reviewed.events).state.get(q).fields.title,'Fixture');
- const mixed=add(b,37,B,[patch(q,{title:'Must not apply'}),change({weight:2})]);
- assert.throws(()=>unionCandidate(resolved,mixed),e=>e.code==='UNSUPPORTED_RESOLUTION_CONTINUATION');
+ const mixed=add(b,37,B,[patch(q,{title:'Applies whole'}),change({weight:2})]);
+ const mixedOut=projectHistory(mergeCandidate(resolved,mixed).events);assert.equal(mixedOut.state.get(q).fields.title,'Applies whole');assert.equal(mixedOut.state.get(w).fields.weight,2);
  assert.equal(projectHistory(resolved.events).state.get(q).fields.title,'Fixture');
  assert.equal(projectHistory(resolved.events).state.get(w).fields.weight,1);
 });

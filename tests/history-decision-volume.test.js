@@ -50,8 +50,8 @@ test('a device that missed the choice may still bring in text edits, and that do
  const late=log(before.events);for(let i=0;i<40;i++)late.add(C,[patch(4+i%10,{title:'Late '+i})]);
  const joined=union(l,late);for(let i=0;i<600;i++)joined.add(A,[patch(i%20,{title:'Later '+i})]);
  assert.equal(inspectWorkspace(joined.data).status,'known');edit(joined);
- // The barrier stays: a target that the unseen history changed is refused.
- for(const effects of [[patch(1,{title:'Unaware'})],[patch(4,{status:'done'})]])assert.equal(validateWorkspace(union(l,log(before.events).add(C,effects)).data),false);
+ // The barrier stays: a target that the unseen history changed is never combined silently.
+ assert.equal(inspectWorkspace(union(l,log(before.events).add(C,[patch(1,{title:'Unaware'})])).data).conflict.type,'late-change');
 });
 test('reference volume with registrations: edit and merge after an early choice, and choose again',t=>{
  const ms={};const timed=(name,fn)=>{const s=performance.now(),r=fn();ms[name]=Math.round(performance.now()-s);return r;};
