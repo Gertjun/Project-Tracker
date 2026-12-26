@@ -205,3 +205,12 @@ WP2.1/2.2 bronreview op geaccepteerde fase-0 ARCHITECTURE (blob 0687a3e574adea2e
 M2.7d exact `1a96ad817da8dbca88f2183a9c9f5a72ac4c4342` / tree `8f558d85651e9bb67d5bb63ec19ff1e6c41b2881`, [CI 48321945116](https://github.com/Gertjun/Project-Tracker/actions/runs/48321945116), job 148366564748 success: 140/140 Node, 0 fail/skip, distributie/pin/precache, foundation en volledige R09-vergelijkingscyclus groen. Subtests 129/130 acyclische besluitvervanging en concurrente union behouden alle events. Mediane hele procespiek RSS KiB referentie/kandidaat 585564/553336 (1 actor), 601768/606620 (2), 173172/163680 (branched). Geen native bewijs, geen R08/R09-sluiting.
 
 M2.7e test-only: vier aanvullende regressies voor exacte UUID/versie/collectiegrenzen, getypeerde registers en projectreferenties, veilige URL/target, en volledige payloadadmissie/migratie van malformed/incompatible envelopes. De twee grens-/registertestbodies uitgevoerd met exacte opgehaalde modulebodies, JSON-cloneshim: 69/69 asserties groen (33 wire, 36 register); URL en volledige candidate admission niet lokaal uitgevoerd (native URL/volledige ESM afhankelijkheden ontbreken), syntaxcontrole groen. Eerste preflightfixture genereerde negatieve recordedAt; vóór branchwrite gecorrigeerd. Onafhankelijke exacte CI vereist. Bovengrens envelope shape is geen claim dat een collectie van nulls of maximale runtimebelasting valide is. Geen runtime-, model-, schema-, appversie- of pinwijziging.
+
+## M2.7f — herstel na NO-GO WP2.1 (26 december 2026)
+Herstelt het blokkerende punt en de vier kleinere punten uit de [beoordeling](https://github.com/Gertjun/Project-Tracker/pull/1#issuecomment-8087156365). Keuzes staan als voorstel in PT-D18. Dit wijzigt ook `js/history/projection.js` uit het geaccepteerde WP2.4: alleen de rekenwijze, niet de uitkomst.
+
+Lokaal gemeten (Node 22, geen platformbewijs), 10.000 wijzigingen: registratiecontrole van 25–32 s met 20 acceptaties naar circa 0,2 s met 1.000 acceptaties. Een titel wijzigen duurt circa 3–4 s, samenvoegen circa 4–5 s.
+
+Open voor WP2.3: `inspectConflicts` weigert een samenvoeging met een echt conflict op 10.000 wijzigingen al bij 9 wijzigingen per apparaat (`REPLAY_LIMIT`). Bestond al en is hier niet gewijzigd. `compareLeafRevision` meldt bij veel latere wijzigingen nog `unknown`.
+
+WP2.1 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 22%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.

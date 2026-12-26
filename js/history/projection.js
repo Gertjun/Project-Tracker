@@ -2,7 +2,7 @@
 // Resolution and localized conflict projection will extend this contract.
 import {HistoryError,equal,requireThat} from '../data/schema.js';
 import {indexEvents} from './causality.js';
-import {emptyState,applyEffects,createReplay} from '../domain/state.js';
+import {createReplay} from '../domain/state.js';
 export const MAX_REPLAY_WORK=2_000_000;
 const sortedUnique=values=>[...new Set(values)].sort();
 function conflict(type,events,entities,reason){
@@ -41,25 +41,60 @@ export function createWriteIndex(index,tick){
   }
   return {remember,concurrent};
 }
+// Walk the fixed topological order once. concurrent[i]: event i does not observe
+// everything before it. cut[i]: every event from i on observes everything before
+// i, so the state at i is a safe common base for all of them.
+function causalShape(index){
+  const {order}=index,position=new Map(order.map((e,i)=>[e.eventId,i])),concurrent=[],firstUnseen=[],frontier=new Set();
+  order.forEach((event,i)=>{
+    concurrent[i]=[...frontier].some(id=>!index.happensBefore(id,event.eventId));
+    let first=i;
+    if(concurrent[i])for(const sequence of index.byActor.values()){
+      // One actor's events are a causal chain: an event observes a prefix of it.
+      let lo=1,hi=sequence.size+1;
+      while(lo<hi){const mid=(lo+hi)>>1;if(index.happensBefore(sequence.get(mid),event.eventId))lo=mid+1;else hi=mid;}
+      if(lo<=sequence.size)first=Math.min(first,position.get(sequence.get(lo)));
+    }
+    firstUnseen[i]=first;
+    for(const id of event.parentEventIds)frontier.delete(id);
+    frontier.add(event.eventId);
+  });
+  const cut=[];let lowest=Infinity;
+  for(let i=order.length-1;i>=0;i--){lowest=Math.min(lowest,firstUnseen[i]);cut[i]=lowest>=i;}
+  return {concurrent,cut,position};
+}
 export function projectUncontested(events,{workLimit=MAX_REPLAY_WORK}={}){
   requireThat(Number.isSafeInteger(workLimit)&&workLimit>0,'REPLAY_LIMIT','Ongeldige replaylimiet.');
-  const index=indexEvents(events),processed=[],frontier=new Set();
+  const index=indexEvents(events),processed=[],shape=causalShape(index);
   const replay=createReplay();let work=0;
   function tick(){requireThat(++work<=workLimit,'REPLAY_LIMIT','Projectiereconstructie overschrijdt de veilige werklimiet.');}
   const writes=createWriteIndex(index,tick);
   // Each earlier event has already been checked on its own observed history.
-  function replayObserved(ids){
-    const observed=createReplay();
-    for(const e of index.closure(ids)){tick();observed.apply(e.effects);}
-    return observed.snapshot();
+  // Start from the last state that every remaining event observes, and keep the
+  // state of each branch tip so a branch is not rebuilt for its next event.
+  let base=createReplay(),baseAt=0;
+  const branches=new Map();
+  function observedBranch(ids){
+    const key=ids.join(),kept=branches.get(key);
+    if(kept){branches.delete(key);return kept;}
+    const observed=base.fork();
+    for(const e of index.closure(ids))if(shape.position.get(e.eventId)>=baseAt){tick();observed.apply(e.effects);}
+    return observed;
   }
-  for(const event of index.order){
+  for(const [i,event] of index.order.entries()){
     tick();
+    if(shape.cut[i]){
+      branches.clear();
+      if(shape.cut[i+1]===false){base=replay.fork();baseAt=i;}
+    }
     requireThat(event.type==='command','UNSUPPORTED_RESOLUTION','Expliciete conflictresolutie nog niet geïmplementeerd.');
-    const concurrent=[...frontier].some(id=>!index.happensBefore(id,event.eventId));
+    const concurrent=shape.concurrent[i];
     // A non-causal reference must not become valid merely because another
     // branch happens to be replayed first.
-    if(concurrent)applyEffects(replayObserved(event.parentEventIds),event.effects);
+    if(concurrent){
+      const branch=observedBranch(event.parentEventIds);
+      branch.apply(event.effects);branches.set(event.eventId,branch);
+    }
     // If the event observes all processed tips, it observes the entire
     // processed prefix. No previous write can be concurrent.
     if(concurrent)for(const effect of event.effects){
@@ -78,8 +113,6 @@ export function projectUncontested(events,{workLimit=MAX_REPLAY_WORK}={}){
     }
     for(const effect of event.effects)writes.remember(event,effect);
     processed.push(event);
-    for(const id of event.parentEventIds)frontier.delete(id);
-    frontier.add(event.eventId);
   }
   return {status:'known',state:replay.snapshot(),frontier:index.frontier};
 }

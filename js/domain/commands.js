@@ -5,6 +5,7 @@ import {indexEvents,assertEvent} from '../history/causality.js';
 import {projectHistory,planHistorySelection} from '../history/resolution.js';
 import {inspectConflicts,assertIndependentEffects} from '../history/conflicts.js';
 import {applyEffects} from './state.js';
+import {assertLocalTimeZones} from './entities.js';
 import {assertHistoricalRecords} from './historical-records.js';
 import {assertCheckpoints} from '../history/checkpoints.js';
 export function appendCommand(data,{eventId,actorId,recordedAt,effectiveDate,reason,effects}){
@@ -18,7 +19,7 @@ export function appendCommand(data,{eventId,actorId,recordedAt,effectiveDate,rea
   const event={eventId,actorId,actorSeq,parentEventIds:index.frontier,eventVersion:EVENT_VERSION,recordedAt,type:'command',effects:structuredClone(effects)};
   if(effectiveDate!==undefined)event.effectiveDate=effectiveDate;
   if(reason!==undefined)event.reason=reason;
-  assertEvent(event);
+  assertEvent(event);assertLocalTimeZones(event.effects);
   const state=applyEffects(projection.state,event.effects);
   const next=structuredClone(data);next.events.push(event);indexEvents(next.events);assertHistoricalRecords(next.events);requireThat(projectHistory(next.events).status==='known','UNRESOLVED_CONFLICT','Commando levert geen geldige projectie.');assertCheckpoints(next.events,next.checkpoints);
   return {data:next,event:structuredClone(event),state};

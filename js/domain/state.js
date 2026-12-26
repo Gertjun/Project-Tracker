@@ -1,5 +1,5 @@
 // Atomic projection primitives. A projection is a derived Map, never persisted.
-import {assertEffect,assertEntity,isImmutable} from './entities.js';
+import {assertEffect,assertEntity} from './entities.js';
 import {assertTemplateVersion} from './project-template.js';
 import {requireThat,uuid} from '../data/schema.js';
 export const emptyState=()=>new Map();
@@ -14,6 +14,34 @@ function acyclic(nodes,edges,code){
   while(ready.length){const a=ready.pop();count++;for(const b of outgoing.get(a)){const n=indegree.get(b)-1;indegree.set(b,n);if(n===0)ready.push(b);}}
   requireThat(count===nodes.size,code,'Cyclische relatie.');
 }
+// Append-only registrations refer to existing records; nothing in assertState
+// depends on them in the other direction. So a NEW registration can be checked
+// on its own against a state that is already valid. Templates are excluded:
+// their version chain is a graph and needs the full validation.
+const registrations=new Set(['acceptanceAttempt','testRecord','baseline','timeEntry','costEntry']);
+function assertRegistration(state,id,r){
+  const f=r.fields;
+  const ref=(refId,types)=>{
+    const x=state.get(refId);
+    requireThat(x&&types.includes(x.type),'INVALID_REFERENCE','Verwijzing naar ontbrekende of onjuiste entiteit.');
+    return x;
+  };
+  const sameProject=(x,p)=>requireThat(projectOf(x)===p,'CROSS_PROJECT_REFERENCE','Relatie moet binnen hetzelfde project liggen.');
+  if(f.projectId)ref(f.projectId,['project']);
+  if(r.type==='baseline')for(const previousId of f.supersedesAll||(f.supersedes?[f.supersedes]:[])){requireThat(previousId!==id,'INVALID_SUPERSEDES','Baseline verwijst naar zichzelf.');sameProject(ref(previousId,['baseline']),f.projectId);}
+  if(['acceptanceAttempt','testRecord'].includes(r.type)){
+    const t=ref(f.targetId,['project','workItem']),p=projectOf(t);
+    // Historical membership is checked on the record's observed frontier, not against today's mutable criterion target.
+    for(const cid of f.criterionIds)ref(cid,['criterion']);
+    for(const eid of f.evidenceIds)sameProject(ref(eid,['reference']),p);
+    if(f.reviewerLabel!=null)ref(f.reviewerLabel,['personLabel']);
+    for(const previousId of f.supersedesAll||(f.supersedes?[f.supersedes]:[])){const previous=ref(previousId,[r.type]);requireThat(previous.id!==id&&previous.fields.targetId===t.id,'INVALID_SUPERSEDES','Ongeldige voorgaande poging.');}
+  }
+  if(['timeEntry','costEntry'].includes(r.type)){
+    if(f.workItemId)sameProject(ref(f.workItemId,['workItem']),f.projectId);
+    if(f.correctionOf){requireThat(f.correctionOf!==id,'INVALID_CORRECTION','Correctie verwijst naar zichzelf.');const previous=ref(f.correctionOf,[r.type]);sameProject(previous,f.projectId);if(r.type==='costEntry')requireThat(previous.fields.currency===f.currency,'CURRENCY_MISMATCH','Correctie heeft andere valuta.');}
+  }
+}
 export function assertState(state){
   requireThat(state instanceof Map,'INVALID_STATE','Ongeldige projectie.');
   const templates=new Set(),templateEdges=[];
@@ -26,12 +54,12 @@ export function assertState(state){
     return r;
   }
   function optional(id,types,requiredActive=false){return id==null?null:ref(id,types,requiredActive);}
-  function target(id){return ref(id,['project','workItem']);}
   function sameProject(r,p){requireThat(projectOf(r)===p,'CROSS_PROJECT_REFERENCE','Relatie moet binnen hetzelfde project liggen.');}
   for(const [id,r] of state){
     requireThat(uuid(id)&&r.id===id,'INVALID_STATE','Entiteit-ID is ongeldig.');
     assertEntity(r.type,r.fields);const f=r.fields,live=active(r);
-    if(f.projectId)ref(f.projectId,['project'],live&&!isImmutable(r.type));
+    if(registrations.has(r.type)){assertRegistration(state,id,r);continue;}
+    if(f.projectId)ref(f.projectId,['project'],live);
     if(f.ownerId)ref(f.ownerId,['personLabel'],live);
     if(r.type==='projectTemplate'){
       assertTemplateVersion(id,f,state);templates.add(id);
@@ -69,23 +97,10 @@ export function assertState(state){
         decisionEdges.push([f.supersedes,id]);
       }
     }
-    if(r.type==='action'&&f.relatedId)sameProject(ref(f.relatedId,['risk','decision','workItem','finding','change','action']),f.projectId);
+    if(r.type==='action'&&f.relatedId){requireThat(f.relatedId!==id,'INVALID_REFERENCE','Actie verwijst naar zichzelf.');sameProject(ref(f.relatedId,['risk','decision','workItem','finding','change','action']),f.projectId);}
     if(r.type==='change'&&f.decisionId)sameProject(ref(f.decisionId,['decision']),f.projectId);
     if(r.type==='change'&&f.baselineId)sameProject(ref(f.baselineId,['baseline']),f.projectId);
-    if(r.type==='baseline')for(const previousId of f.supersedesAll||(f.supersedes?[f.supersedes]:[])){requireThat(previousId!==id,'INVALID_SUPERSEDES','Baseline verwijst naar zichzelf.');sameProject(ref(previousId,['baseline']),f.projectId);}
     if(r.type==='finding'&&f.actionId)sameProject(ref(f.actionId,['action']),f.projectId);
-    if(['acceptanceAttempt','testRecord'].includes(r.type)){
-      const t=target(f.targetId),p=projectOf(t);
-      // Historical membership is checked on the record's observed frontier, not against today's mutable criterion target.
-      for(const cid of f.criterionIds)ref(cid,['criterion']);
-      for(const eid of f.evidenceIds)sameProject(ref(eid,['reference']),p);
-      optional(f.reviewerLabel,['personLabel']);
-      for(const previousId of f.supersedesAll||(f.supersedes?[f.supersedes]:[])){const previous=ref(previousId,[r.type]);requireThat(previous.id!==id&&previous.fields.targetId===t.id,'INVALID_SUPERSEDES','Ongeldige voorgaande poging.');}
-    }
-    if(['timeEntry','costEntry'].includes(r.type)){
-      if(f.workItemId)sameProject(ref(f.workItemId,['workItem']),f.projectId);
-      if(f.correctionOf){requireThat(f.correctionOf!==id,'INVALID_CORRECTION','Correctie verwijst naar zichzelf.');const previous=ref(f.correctionOf,[r.type]);sameProject(previous,f.projectId);if(r.type==='costEntry')requireThat(previous.fields.currency===f.currency,'CURRENCY_MISMATCH','Correctie heeft andere valuta.');}
-    }
   }
   for(const id of work){
     const r=state.get(id),f=r.fields;if(!active(r))continue;
@@ -96,6 +111,15 @@ export function assertState(state){
   acyclic(decisions,decisionEdges,'DECISION_SUPERSEDES_CYCLE');
   acyclic(work,hierarchy,'HIERARCHY_CYCLE');acyclic(work,dependencies,'DEPENDENCY_CYCLE');
 }
+// Only these fields are absent from EVERY relational invariant in assertState;
+// assertEntity still checks how they combine within the record itself.
+// Anything else uses full validation. Review this list when an invariant changes.
+const localFields={
+  project:new Set(['title','description','status','priority','portfolioWeight','scopeUnitLabel','calendar','plannedStart','plannedFinish','actualStart','actualFinish']),
+  workItem:new Set(['title','description','status','blockedReason','priority','weight','progress','orderKey','required','acceptanceRequired','scopeUnits','duration','plannedStart','plannedFinish','actualStart','actualFinish'])
+};
+const isLocalPatch=effect=>effect?.action==='patch'&&Object.hasOwn(localFields,effect.entityType)&&!!effect.values&&
+  Object.keys(effect.values).every(key=>localFields[effect.entityType].has(key));
 function transition(state,effects,validatedPrivateState=false){
   requireThat(state instanceof Map&&Array.isArray(effects)&&effects.length>0,'INVALID_COMMAND','Ongeldig commando.');
   const next=new Map(state),seen=new Set();
@@ -103,10 +127,7 @@ function transition(state,effects,validatedPrivateState=false){
   for(const effect of effects){
     assertEffect(effect);const {entityId:id,entityType:type,action,values}=effect;
     requireThat(!seen.has(id),'DUPLICATE_EFFECT','Meerdere effecten voor dezelfde entiteit.');seen.add(id);
-    // Only these fields on these entity types are absent from EVERY
-    // relational invariant in assertState. Anything else uses full validation.
-    localOnly=localOnly&&action==='patch'&&['project','workItem'].includes(type)&&
-      Object.keys(values).every(key=>key==='title'||key==='description');
+    localOnly=localOnly&&(isLocalPatch(effect)||action==='create'&&registrations.has(type));
     const old=next.get(id);
     if(action==='create'){
       requireThat(!old,'ENTITY_ID_COLLISION','Entiteit-ID is reeds gebruikt.');
@@ -129,7 +150,7 @@ function transition(state,effects,validatedPrivateState=false){
     }
   }
   // Validate only after all effects: an intermediate invalid tree is never exposed.
-  if(localOnly){for(const id of seen){const r=next.get(id);assertEntity(r.type,r.fields);}}
+  if(localOnly){for(const id of seen){const r=next.get(id);assertEntity(r.type,r.fields);if(registrations.has(r.type))assertRegistration(next,id,r);}}
   else assertState(next);
   return next;
 }
@@ -142,13 +163,11 @@ function detachState(state){
 // A private replay never exposes the shared records of intermediate states.
 // Every transition preserves all invariants, either by full validation or
 // by validation of changed records on a proven non-relational patch.
-// The private map is never exposed. For proven text-only patches, stage
+// The private map is never exposed. For proven local patches, stage
 // every changed record and validate it before writing ANY record. This
 // avoids copying the full Map per event without relaxing atomicity.
-function applyPrivateTextPatches(state,effects){
-  if(!Array.isArray(effects)||!effects.length||!effects.every(effect=>effect?.action==='patch'&&
-    ['project','workItem'].includes(effect.entityType)&&effect.values&&
-    Object.keys(effect.values).every(key=>key==='title'||key==='description')))return false;
+function applyPrivateLocalPatches(state,effects){
+  if(!Array.isArray(effects)||!effects.length||!effects.every(isLocalPatch))return false;
   const staged=new Map();
   for(const effect of effects){
     assertEffect(effect);
@@ -165,10 +184,15 @@ function applyPrivateTextPatches(state,effects){
   return true;
 }
 export function createReplay(initial=emptyState()){
-  let current=detachState(initial);
-  assertState(current);
+  const state=detachState(initial);
+  assertState(state);
+  return privateReplay(state);
+}
+// Records are replaced, never edited, so a fork can share them with its origin.
+function privateReplay(current){
   return Object.freeze({
-    apply(effects){if(!applyPrivateTextPatches(current,effects))current=transition(current,effects,true);},
+    fork(){return privateReplay(new Map(current));},
+    apply(effects){if(!applyPrivateLocalPatches(current,effects))current=transition(current,effects,true);},
     snapshot(){return detachState(current);}
   });
 }

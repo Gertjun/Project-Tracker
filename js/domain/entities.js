@@ -10,9 +10,13 @@ const units=x=>nonnegative(x)&&x>0;
 const order=x=>Number.isSafeInteger(x)&&x>=0;
 const safeUrl=x=>typeof x==='string'&&x.length<=2048&&(()=>{try{const u=new URL(x);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password;}catch{return false;}})();
 const dates={plannedStart:day,plannedFinish:day,actualStart:day,actualFinish:day};
+// A stored vault must be equally valid on every device. Which zones Intl knows
+// differs per browser, so the stored form is checked by shape only (a name, no
+// UTC offset). assertLocalTimeZones checks a NEW command on the own device.
+const zoneName=x=>typeof x==='string'&&x.length<=100&&/^[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+){0,2}$/.test(x);
+const knownZone=x=>{try{new Intl.DateTimeFormat('en',{timeZone:x});return true;}catch{return false;}};
 // Calendar model is frozen by a baseline's causal observation.
-const calendar=x=>exact(x,['timeZone','mode','holidays'])&&typeof x.timeZone==='string'&&x.timeZone.length<=100&&
-  (()=>{try{new Intl.DateTimeFormat('en',{timeZone:x.timeZone});return true;}catch{return false;}})()&&
+const calendar=x=>exact(x,['timeZone','mode','holidays'])&&zoneName(x.timeZone)&&
   ['weekdays','calendarDays'].includes(x.mode)&&Array.isArray(x.holidays)&&x.holidays.length<=3660&&
   Array.from(x.holidays).every((d,i)=>dateOnly(d)&&(i===0||x.holidays[i-1]<d));
 const revisions=x=>Array.isArray(x)&&x.length<=256&&Array.from(x).every((r,i)=>
@@ -27,14 +31,14 @@ const immutable=new Set(['acceptanceAttempt','testRecord','baseline','timeEntry'
 const spec=(required,optional={})=>({required,optional});
 const fieldSpecs={
   projectTemplate:spec({}), // validated as one exact nested definition below
-  category:spec({name:title,archived:boolean},{color}),
+  category:spec({name:title,archived:boolean},{color:nullable(color)}),
   personLabel:spec({name:title,archived:boolean}),
-  project:spec({title,description:text,status:oneOf('draft','planned','active','paused','completed','cancelled'),priority:small,archived:boolean},{categoryId:ref,ownerId:ref,portfolioWeight:weight,scopeUnitLabel:nullable(title),calendar,...dates}),
-  workItem:spec({projectId:uuid,parentId:ref,kind:oneOf('phase','package','task','subtask','milestone'),title,status:oneOf('todo','doing','blocked','done','cancelled'),archived:boolean,required:boolean,acceptanceRequired:boolean,weight,progressMode:oneOf('manual','checklist','derived'),progress:nullable(fraction),orderKey:order},{description:text,ownerId:ref,priority:small,blockedReason:str,scopeUnits:units,duration:nonnegativeInt,...dates}),
+  project:spec({title,description:text,status:oneOf('draft','planned','active','paused','completed','cancelled'),priority:small,archived:boolean},{categoryId:ref,ownerId:ref,portfolioWeight:nullable(weight),scopeUnitLabel:nullable(title),calendar:nullable(calendar),...dates}),
+  workItem:spec({projectId:uuid,parentId:ref,kind:oneOf('phase','package','task','subtask','milestone'),title,status:oneOf('todo','doing','blocked','done','cancelled'),archived:boolean,required:boolean,acceptanceRequired:boolean,weight,progressMode:oneOf('manual','checklist','derived'),progress:nullable(fraction),orderKey:order},{description:text,ownerId:ref,priority:nullable(small),blockedReason:str,scopeUnits:nullable(units),duration:nullable(nonnegativeInt),...dates}),
   dependency:spec({predecessorId:uuid,successorId:uuid,type:oneOf('FS'),lagDays:nonnegativeInt,active:boolean,archived:boolean}),
   criterion:spec({targetId:uuid,text:title,required:boolean,archived:boolean}),
   reference:spec({projectId:uuid,title,url:safeUrl,kind:oneOf('document','issue','pullRequest','workflow','other'),archived:boolean},{targetId:ref}),
-  risk:spec({projectId:uuid,title,likelihood:small,impact:small,status:oneOf('open','mitigating','closed'),archived:boolean},{targetId:ref,ownerId:ref,description:text,mitigation:text,residualLikelihood:small,residualImpact:small}),
+  risk:spec({projectId:uuid,title,likelihood:small,impact:small,status:oneOf('open','mitigating','closed'),archived:boolean},{targetId:ref,ownerId:ref,description:text,mitigation:text,residualLikelihood:nullable(small),residualImpact:nullable(small)}),
   decision:spec({projectId:uuid,title,number:title,status:oneOf('proposed','accepted','superseded','rejected'),archived:boolean},{targetId:ref,description:text,rationale:text,decisionDate:day,supersedes:ref}),
   action:spec({projectId:uuid,title,status:oneOf('open','doing','done','cancelled'),archived:boolean},{targetId:ref,ownerId:ref,dueDate:day,description:text,relatedId:ref}),
   change:spec({projectId:uuid,title,status:oneOf('proposed','accepted','rejected','implemented'),archived:boolean},{targetId:ref,description:text,scopeImpact:text,scheduleImpact:text,budgetImpact:text,decisionId:ref,baselineId:ref}),
@@ -66,7 +70,7 @@ export function assertEntity(type,fields) {
     requireThat(!fields[a]||!fields[b]||fields[a]<=fields[b],'INVALID_DATES','Einddatum ligt vóór startdatum.');
   }
   if(type==='workItem'){
-    requireThat(fields.kind!=='milestone'||(fields.duration===undefined||fields.duration===0),'INVALID_MILESTONE','Mijlpaal moet nulduur hebben.');
+    requireThat(fields.kind!=='milestone'||(fields.duration==null||fields.duration===0),'INVALID_MILESTONE','Mijlpaal moet nulduur hebben.');
     requireThat(fields.kind==='milestone'||fields.duration!==0,'INVALID_DURATION','Nulduur alleen voor mijlpalen.');
     requireThat(fields.progressMode!=='derived'||fields.progress===null,'INVALID_PROGRESS','Afgeleide voortgang is niet handmatig.');
     requireThat(fields.status!=='blocked'||!!fields.blockedReason?.trim(),'INVALID_STATUS','Blokkadereden ontbreekt.');
@@ -77,6 +81,10 @@ export function assertEntity(type,fields) {
     requireThat(fields.criterionIds.length===fields.criterionRevisionRefs.length&&fields.criterionIds.every((id,i)=>id===fields.criterionRevisionRefs[i].id)&&fields.evidenceIds.length===fields.evidenceRevisionRefs.length&&fields.evidenceIds.every((id,i)=>id===fields.evidenceRevisionRefs[i].id),'INVALID_CRITERION_REVISIONS','Criteria en revisies zijn niet volledig.');
     requireThat(!['notApplicable','reopened'].includes(fields.result)||!!fields.reason?.trim(),'MISSING_REASON','Reden voor niet van toepassing ontbreekt.');
   }
+}
+export function assertLocalTimeZones(effects){
+  for(const {values} of effects)if(values?.calendar)requireThat(knownZone(values.calendar.timeZone),
+    'UNKNOWN_TIME_ZONE','Dit apparaat kent de gekozen tijdzone niet.');
 }
 export function assertEffect(effect) {
   requireThat(exact(effect,['entityType','entityId','action'],['values'])&&hasType(effect.entityType)&&uuid(effect.entityId)&&

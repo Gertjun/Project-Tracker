@@ -108,3 +108,10 @@ Vertakte referentiefixture gebruikt dezelfde 1000 werkitems als eerdere lineaire
 
 ## M2.7a — causale correctiereferentie
 TimeEntry/CostEntry zijn immutable. Een correctionOf verwijst uitsluitend naar een registratie van hetzelfde type in de vóór het command geobserveerde state, niet naar een sibling-effect of naar een niet-geobserveerde concurrente registratie. Bestaande project-/valutagrenzen blijven. Verkeerde correctie faalt atomair vóór wijziging. Geen wijziging van latere uren-/budgetberekening of geaccepteerd wire-schema. Exacte CI vereist.
+
+## M2.7f – registraties en werkgrenzen (voorstel PT-D18)
+Registratiecontrole leest per acceptatie, test of baseline alleen de geobserveerde writes van de betrokken records. Bouwen en controleren gebruiken dezelfde regel (`expectedAttempt`/`expectedBaseline`). Dit is een leesbeeld: of de geobserveerde historie conflictvrij is, blijft een oordeel van `projectHistory`/`inspectConflicts`, die elk toelatingspad ook uitvoert. `RECORD_REPLAY_LIMIT` vervalt.
+
+Projectie: concurrerende takken starten vanaf de laatste gezamenlijke stand en houden hun eigen stand bij. Elke tak wordt nog steeds op het eigen verleden gevalideerd. Werklimiet en conflictregels zijn gelijk gebleven.
+
+De beperkte allowlist uit M2.6h is uitgebreid met velden die in geen enkele relationele invariant voorkomen, en met nieuwe registraties. Bij een nieuwe globale invariant moet `localFields` in `state.js` opnieuw worden beoordeeld.
