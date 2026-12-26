@@ -1,0 +1,78 @@
+// WP2.1 repair: one earlier conflict choice never locks a vault. Within the
+// reference volume ordinary edits and merges stay possible after a decision.
+// Synthetic data only. No timing threshold; durations are diagnostics.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {performance} from 'node:perf_hooks';
+import {emptyDomain} from '../js/data/schema.js';
+import {validateWorkspace,mergeWorkspace,inspectWorkspace} from '../js/data/workspace.js';
+import {appendCommand,appendSelection} from '../js/domain/commands.js';
+import {indexEvents} from '../js/history/causality.js';
+import {inspectConflicts} from '../js/history/conflicts.js';
+const id=(n,p='a')=>p+'0000000-0000-4000-8000-'+n.toString(16).padStart(12,'0');
+const A=id(1,'b'),B=id(2,'b'),C=id(3,'b');
+const project={title:'Project',description:'',status:'active',priority:3,archived:false};
+const work=projectId=>({projectId,parentId:null,kind:'task',title:'Work',status:'todo',archived:false,required:true,acceptanceRequired:true,weight:1,progressMode:'manual',progress:0,orderKey:0});
+const create=(entityType,entityId,values)=>({entityType,entityId,action:'create',values});
+const patch=(n,values)=>({entityType:'workItem',entityId:id(n,'d'),action:'patch',values});
+let next=0;
+// Append without validating, so the fixture itself never defines what is valid.
+function log(events=[]){
+ const seq=new Map(),out=[...events];let tip=events.length?indexEvents(events).frontier:[];
+ for(const e of events)seq.set(e.actorId,Math.max(seq.get(e.actorId)||0,e.actorSeq));
+ return {events:out,get tip(){return tip;},get data(){return {...emptyDomain(),events:out};},
+  add(actorId,effects,eventId=id(++next)){const actorSeq=(seq.get(actorId)||0)+1;out.push({eventId,actorId,actorSeq,parentEventIds:[...tip],eventVersion:1,recordedAt:1000,type:'command',effects});seq.set(actorId,actorSeq);tip=[eventId];return this;}};
+}
+const start=(projects,items)=>{const l=log().add(A,Array.from({length:projects},(_,i)=>create('project',id(i,'c'),project)));
+ for(let i=0;i<items;i++)l.add(A,[create('workItem',id(i,'d'),work(id(i%projects,'c')))]);return l;};
+const union=(a,b)=>log([...new Map([...a.events,...b.events].map(e=>[e.eventId,e])).values()]);
+const both=(l,a,b)=>union(a(log(l.events)),b(log(l.events)));
+const edit=(l,n=5)=>appendCommand(l.data,{eventId:id(++next),actorId:A,recordedAt:2000,effects:[patch(n,{title:'Next edit'})]});
+function choose(l){
+ const conflicts=inspectWorkspace(l.data).conflicts;assert.equal(conflicts.length,1);
+ return log(appendSelection(l.data,{eventId:id(++next),actorId:A,recordedAt:1000,reason:'Synthetic choice',selectedEventIds:[conflicts[0].eventIds[0]]}).data.events);
+}
+const titleConflict=l=>both(l,a=>a.add(A,[patch(1,{title:'Choice A'})]),b=>b.add(B,[patch(1,{title:'Choice B'})]));
+test('small vault: choice, merge without conflict, then hundreds of ordinary edits and offline rounds',()=>{
+ let l=choose(titleConflict(start(1,20)));
+ l=both(l,a=>a.add(A,[patch(2,{title:'A'})]),b=>b.add(B,[patch(3,{status:'doing'})]));
+ for(let i=0;i<600;i++)l.add(A,[patch(i%20,{title:'Later '+i})]);
+ assert.equal(edit(l).state.get(id(5,'d')).fields.title,'Next edit');
+ for(let round=0;round<150;round++)l=both(l,a=>a.add(A,[patch(round%10,{title:'A'+round})]),b=>b.add(B,[patch(10+round%10,{progress:0.5,title:'B'+round})]));
+ const view=inspectWorkspace(l.data);assert.equal(view.status,'known');assert.equal(view.state.get(id(9,'d')).fields.title,'A149');
+ assert.equal(view.resolved.length,1);edit(l);
+});
+test('a device that missed the choice may still bring in text edits, and that does not lock the vault',()=>{
+ const before=start(1,20),l=choose(titleConflict(before));
+ const late=log(before.events);for(let i=0;i<40;i++)late.add(C,[patch(4+i%10,{title:'Late '+i})]);
+ const joined=union(l,late);for(let i=0;i<600;i++)joined.add(A,[patch(i%20,{title:'Later '+i})]);
+ assert.equal(inspectWorkspace(joined.data).status,'known');edit(joined);
+ // The barrier stays: a target that the unseen history changed is refused.
+ for(const effects of [[patch(1,{title:'Unaware'})],[patch(4,{status:'done'})]])assert.equal(validateWorkspace(union(l,log(before.events).add(C,effects)).data),false);
+});
+test('reference volume with registrations: edit and merge after an early choice, and choose again',t=>{
+ const ms={};const timed=(name,fn)=>{const s=performance.now(),r=fn();ms[name]=Math.round(performance.now()-s);return r;};
+ let l=choose(titleConflict(start(10,1000)));
+ for(const [type,prefix,result] of [['acceptanceAttempt','1','accepted'],['testRecord','2','passed']])for(let i=0;i<1000;i++){
+  const eventId=id(++next);l.add(A,[create(type,id(i,prefix),{targetId:id(i,'d'),criterionIds:[],scopeRevision:eventId,criterionRevisionRefs:[],evidenceIds:[],evidenceRevisionRefs:[],observedFrontier:[...l.tip],recordedAt:1000,result,reviewerLabel:null,candidateRef:null,supersedes:null,reason:'Synthetic'})],eventId);}
+ for(let i=0;i<100;i++)l.add(A,[create('baseline',id(i,'f'),{projectId:id(i%10,'c'),title:'Plan',reason:'Synthetic',recordedAt:1000,observedFrontier:[...l.tip],supersedes:i<10?null:id(i-10,'f')})]);
+ l=both(l,a=>a.add(A,[patch(2,{title:'A'})]),b=>b.add(B,[patch(3,{title:'B'})]));
+ while(l.events.length<10000)l.add(A,[patch(l.events.length%1000,{title:'Revision '+l.events.length})]);
+ timed('edit',()=>edit(l));
+ const a=log(l.events),b=log(l.events);for(let i=0;i<250;i++){a.add(A,[patch(i,{title:'Device A '+i})]);b.add(B,[patch(500+i,{status:'done',progress:1})]);}
+ const merged=timed('merge',()=>mergeWorkspace(a.data,b.data));assert.equal(inspectWorkspace(merged).status,'known');
+ const forged=structuredClone(merged);forged.events.find(e=>e.effects[0].entityId===id(999,'1')).effects[0].values.supersedes=id(998,'1');
+ assert.equal(validateWorkspace(forged),false);
+ // A new real conflict at this volume can be merged, chosen and continued.
+ // Only the last command of each device touches the same item.
+ b.add(B,[patch(900,{title:'Second conflict'})]);a.add(A,[patch(900,{title:'Other value'})]);
+ const contested=timed('conflict',()=>mergeWorkspace(a.data,b.data)),chosen=timed('choice',()=>choose(log(contested.events)));
+ timed('editAfterChoice',()=>edit(chosen));
+ t.diagnostic('PERF_DECISION '+JSON.stringify(ms));
+});
+test('descendants of an open conflict are still refused, also after an earlier merge',()=>{
+ let l=start(1,20);l=both(l,a=>a.add(A,[patch(2,{title:'A'})]),b=>b.add(B,[patch(3,{title:'B'})]));l.add(A,[patch(4,{title:'Joined'})]);
+ const contested=titleConflict(l),ids=inspectConflicts(contested.events).conflicts[0].eventIds;assert.equal(ids.length,2);
+ contested.add(C,[patch(6,{title:'Ignores the conflict'})]);
+ assert.throws(()=>inspectConflicts(contested.events),e=>e.code==='UNSUPPORTED_CONFLICT_DESCENDANT');
+});

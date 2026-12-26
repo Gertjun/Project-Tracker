@@ -5,7 +5,7 @@ import {canonical,equal,requireThat} from '../data/schema.js';
 import {isImmutable} from '../domain/entities.js';
 import {indexEvents} from './causality.js';
 import {inspectConflicts} from './conflicts.js';
-import {emptyState,applyEffects} from '../domain/state.js';
+import {emptyState,applyEffects,createReplay} from '../domain/state.js';
 const sorted=x=>[...new Set(x)].sort();
 const effectOrder=(a,b)=>a.entityId<b.entityId?-1:a.entityId>b.entityId?1:0;
 export function selectionPlan(events,selectedEventIds){
@@ -33,9 +33,10 @@ export function selectionFromInspection(index,inspected,selectedEventIds,baseSta
   const suppressed=new Set(resolves);
   // The inspection already checked each surviving event on its own observed
   // past. Independent patches can retain parent links to suppressed commands.
-  let base=baseState;
-  for(const e of index.order)if(!suppressed.has(e.eventId))base=applyEffects(base,e.effects);
-  const state=applyEffects(base,effects);
+  const replay=createReplay(baseState);
+  for(const e of index.order)if(!suppressed.has(e.eventId))replay.apply(e.effects);
+  replay.apply(effects);
+  const state=replay.snapshot();
   // A chosen subset cannot leave another conflicting group implicit:
   // every group must have at least one explicitly selected command.
   requireThat(inspected.conflicts.every(c=>c.eventIds.some(id=>selected.includes(id))),

@@ -99,6 +99,7 @@ Voor schema 2 nog te regelen: Core vergelijkt lijsten op volgorde. Lijsten moete
 Aanleiding: [NO-GO voor WP2.1](https://github.com/Gertjun/Project-Tracker/pull/1#issuecomment-8087156365). Geert gaf op 26 december opdracht voor het herstel. De keuzes hieronder zijn een voorstel tot de beoordeling klaar is.
 - **Omvang:** bij de referentie (10 projecten, 1.000 items, 10.000 wijzigingen) horen 1.000 acceptaties, 1.000 tests en 100 baselines. Die tellen mee in de 10.000.
 - **Geen aparte limiet op registraties.** De harde grens blijft 100.000 wijzigingen per kluis. Daarboven weigert de app nog steeds; dat is tien keer de referentie.
+- **Na een conflictkeuze:** een kluis zonder open conflict heeft dezelfde werklimiet als elke andere kluis (2.000.000 stappen). De lagere limiet van 200.000 geldt alleen nog voor het uitzoeken van een open conflict.
 - **Installaties:** maximaal 256 in plaats van 64. Elke nieuwe installatie telt mee, ook na opnieuw installeren.
 - **Tijdzone:** de kluis bewaart alleen een naam, geen `+01:00`. Of een apparaat de naam kent, wordt alleen bij een nieuwe wijziging gecontroleerd. Zo is een kluis op elk apparaat even geldig.
 - **Leegmaken:** optionele getallen, kleur en projectkalender mogen weer leeg (`null`).

@@ -214,3 +214,16 @@ Lokaal gemeten (Node 22, geen platformbewijs), 10.000 wijzigingen: registratieco
 Open voor WP2.3: `inspectConflicts` weigert een samenvoeging met een echt conflict op 10.000 wijzigingen al bij 9 wijzigingen per apparaat (`REPLAY_LIMIT`). Bestond al en is hier niet gewijzigd. `compareLeafRevision` meldt bij veel latere wijzigingen nog `unknown`.
 
 WP2.1 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 22%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7g — herstel na tweede NO-GO WP2.1 (26 december 2026)
+Herstelt het blokkerende punt uit de [beoordeling van PR #3](https://github.com/Gertjun/Project-Tracker/pull/3#issuecomment-8088135087): na één conflictkeuze en één gewone samenvoeging liep de kluis vast op `REPLAY_LIMIT`. Raakt `projection.js`, `conflicts.js`, `selection.js` en `state.js`; alleen de rekenwijze, niet de uitkomst.
+
+Bewijs met verzonnen gegevens: `tests/history-decision-volume.test.js`, klein en op 10.000 wijzigingen met 2.100 registraties. Drie van de vier tests falen op `556e2ca`. Oud en nieuw gaven in circa 350.000 vergelijkingen, op willekeurige en deels ongeldige histories, geen verschil in uitkomst, stand of foutcode; drie bewust ingebouwde fouten werden wel gevonden. Die vergelijking staat niet in de repo.
+
+Lokaal gemeten op 10.000 wijzigingen (Node 22, geen platformbewijs): wijzigen 5,5 s, samenvoegen 9 s, een nieuw conflict samenvoegen 10 s, kiezen 14 s. De eerder genoemde grens van 9 wijzigingen per apparaat bij een echt conflict (M2.7f) geldt hier niet meer.
+
+Nog open:
+- `CHECKPOINT_REPLAY_LIMIT` (WP2.4): observatiepunten × wijzigingen boven 2.000.000 weigert elke volgende wijziging, bijvoorbeeld 200 punten bij 10.000 wijzigingen. Bestond al; hier niet gewijzigd omdat WP2.4 is geaccepteerd. Vraagt een besluit van Geert vóór schema 2.
+- Een conflict waarna een apparaat op dezelfde tak heeft doorgewerkt, kan nog niet worden gekozen (`UNSUPPORTED_SELECTION_DESCENDANTS`, WP2.3). Bestond al.
+
+WP2.1 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 22%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.

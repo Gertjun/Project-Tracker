@@ -115,3 +115,6 @@ Registratiecontrole leest per acceptatie, test of baseline alleen de geobserveer
 Projectie: concurrerende takken starten vanaf de laatste gezamenlijke stand en houden hun eigen stand bij. Elke tak wordt nog steeds op het eigen verleden gevalideerd. Werklimiet en conflictregels zijn gelijk gebleven.
 
 De beperkte allowlist uit M2.6h is uitgebreid met velden die in geen enkele relationele invariant voorkomen, en met nieuwe registraties. Bij een nieuwe globale invariant moet `localFields` in `state.js` opnieuw worden beoordeeld.
+
+## M2.7g – controle na een conflictkeuze (voorstel PT-D18)
+`verifyObserved` controleert in één doorgang elke wijziging op precies wat zij zag, ook in het deel na een keuze. Late tekstwijzigingen houden dezelfde grens: het hele record moet gelijk zijn en een niet-geziene wijziging aan hetzelfde record blijft een blokkade. Kan deze controle iets niet bewijzen, dan volgt de bestaande uitgebreide controle met de bestaande foutcodes; de snelle controle weigert zelf nooit.

@@ -193,6 +193,7 @@ function privateReplay(current){
   return Object.freeze({
     fork(){return privateReplay(new Map(current));},
     apply(effects){if(!applyPrivateLocalPatches(current,effects))current=transition(current,effects,true);},
+    read(id){return structuredClone(current.get(id));},
     snapshot(){return detachState(current);}
   });
 }

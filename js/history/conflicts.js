@@ -3,7 +3,7 @@
 // No domain writes or sync installation are authorized by this inspection.
 import {HistoryError,equal,requireThat} from '../data/schema.js';
 import {indexEvents} from './causality.js';
-import {projectUncontested,createWriteIndex} from './projection.js';
+import {projectUncontested,createWriteIndex,verifyObserved,MAX_REPLAY_WORK} from './projection.js';
 import {emptyState,applyEffects,assertState,createReplay} from '../domain/state.js';
 import {assertHistoricalRecords} from '../domain/historical-records.js';
 const sorted=x=>[...new Set(x)].sort();
@@ -40,17 +40,24 @@ export function assertIndependentEffects(prior,effects){
     'UNSAFE_CONFLICT_WRITE','Alleen niet-getroffen projecten en niet-relationele velden zijn toegestaan.');
   return applyEffects(prior.safeState,effects);
 }
-export function inspectConflicts(events,{workLimit=200000}={}){
+// Only the exhaustive inspection of a contested history has this budget. A
+// history without open conflict has the same budget as any other projection,
+// so an earlier merge or decision can never lock a vault that is still valid.
+const CONTESTED_WORK=200_000;
+const knownProjection=(state,frontier)=>({status:'known',state,frontier,conflicts:[],blockedEventIds:[],unknownEntityIds:[],safeState:state});
+export function inspectConflicts(events,{workLimit=MAX_REPLAY_WORK}={}){
   requireThat(Number.isSafeInteger(workLimit)&&workLimit>0,'REPLAY_LIMIT','Ongeldige replaylimiet.');
   const index=indexEvents(events);
   requireThat(index.order.every(e=>e.type==='command'),'UNSUPPORTED_CONFLICT_INSPECTION','Meerdere resoluties vereisen nog een uitgebreid replaycontract.');
   let work=0;
-  const charge=(n=1)=>requireThat((work+=n)<=workLimit,'REPLAY_LIMIT','Conflictinspectie overschrijdt de veilige werklimiet.');
+  const charge=(n=1)=>requireThat((work+=n)<=Math.min(workLimit,CONTESTED_WORK),'REPLAY_LIMIT','Conflictinspectie overschrijdt de veilige werklimiet.');
   const verified=new Set();
+  const observed=verifyObserved(index,emptyState(),{workLimit});
+  if(observed?.status==='known'){assertHistoricalRecords(events);return knownProjection(observed.state,index.frontier);}
   let linear=true,previous=null,linearReplay=createReplay();
   // Validate in topological order. Only already verified independent events
   // may bypass causal blocking in a smaller observed prefix.
-  for(const event of index.order){
+  if(!observed)for(const event of index.order){
     if(linear&&(!previous||index.happensBefore(previous,event.eventId))){
       charge();
       requireThat(event.independent!==true,'INVALID_INDEPENDENT_CONTEXT','Onafhankelijke wijziging vereist een geobserveerd conflict.');
@@ -167,15 +174,46 @@ function segmentView(index,order,anchor){
 // The same non-relational fields are validated by the private replay path.
 // No structural, progress, lifecycle, or acceptance changes are rebased.
 const lateTextPatch=x=>['project','workItem'].includes(x.entityType)&&x.action==='patch'&&Object.keys(x.values).every(k=>k==='title'||k==='description');
-export function inspectEpoch(index,anchor,baseState,order,{workLimit=200000}={}){
+// Same rules as the exhaustive walk in inspectEpoch, without a replay per event.
+// Returns null whenever a rule is not provably met; never a rejection.
+function verifyEpoch(index,anchor,baseState,order,prefix,reserved,workLimit){
+  const segment=segmentView(index,order,anchor);
+  if(order.some(e=>e.type!=='command'||e.independent===true||e.effects.some(x=>x.action==='create'&&reserved.has(x.entityId))))return null;
+  const late=order.filter(e=>!index.happensBefore(anchor,e.eventId));
+  if(late.length&&!verifyLate(index,baseState,prefix,late,workLimit))return null;
+  return verifyObserved(segment,baseState,{workLimit});
+}
+function verifyLate(index,baseState,prefix,late,workLimit){
+  if(!late.every(e=>e.effects.every(lateTextPatch)))return false;
+  // What the late branches observed themselves: commands only, no decision.
+  const tips=late.filter(e=>!late.some(x=>index.happensBefore(e.eventId,x.eventId)));
+  const past=index.order.filter(e=>tips.some(t=>t===e||index.happensBefore(e.eventId,t.eventId)));
+  if(past.some(e=>e.type!=='command'||e.independent===true))return false;
+  const prefixWrites=new Map(),lateWrites=new Map(),lateIds=new Set(late.map(e=>e.eventId));
+  const add=(map,event,effect)=>{if(!map.has(effect.entityId))map.set(effect.entityId,[]);map.get(effect.entityId).push({event,effect});};
+  for(const e of prefix)for(const effect of e.effects)add(prefixWrites,e,effect);
+  for(const e of late)for(const effect of e.effects)add(lateWrites,e,effect);
+  // Compare whole records, not just the edited field. Even if a value was
+  // reverted, an unobserved prefix write to a target remains a barrier.
+  const untouched=(event,prior)=>!lateIds.has(event.eventId)||event.effects.every(({entityId:id})=>{
+    const seen=x=>index.happensBefore(x.event.eventId,event.eventId),record=prior.read(id),base=baseState.get(id);
+    if(!record||!base||!(prefixWrites.get(id)||[]).every(seen))return false;
+    const fields=Object.assign({},base.fields,...lateWrites.get(id).filter(seen).map(x=>x.effect.values));
+    return equal(record,{...base,fields});
+  });
+  return verifyObserved({...index,order:past},emptyState(),{workLimit,onEvent:untouched})!==null;
+}
+export function inspectEpoch(index,anchor,baseState,order,{workLimit=MAX_REPLAY_WORK}={}){
   requireThat(Number.isSafeInteger(workLimit)&&workLimit>0,'REPLAY_LIMIT','Ongeldige replaylimiet.');
   const prefix=index.closure([anchor]),prefixIds=new Set(prefix.map(e=>e.eventId));
   const segmentIds=new Set(order.map(e=>e.eventId)),reserved=new Set(prefix.flatMap(e=>e.effects.filter(x=>x.action==='create').map(x=>x.entityId)));
   let work=0;
-  const charge=(n=1)=>requireThat((work+=n)<=workLimit,'REPLAY_LIMIT','Resolutie-epoch overschrijdt de veilige werklimiet.');
+  const charge=(n=1)=>requireThat((work+=n)<=Math.min(workLimit,CONTESTED_WORK),'REPLAY_LIMIT','Resolutie-epoch overschrijdt de veilige werklimiet.');
   const verified=new Set();
+  const observed=verifyEpoch(index,anchor,baseState,order,prefix,reserved,workLimit);
+  if(observed?.status==='known')return knownProjection(observed.state,segmentView(index,order,anchor).frontier);
   let linear=true,previous=anchor,linearReplay=createReplay(baseState);
-  for(const e of order){
+  if(!observed)for(const e of order){
     charge();
     requireThat(e.type==='command'&&e.parentEventIds.every(id=>prefixIds.has(id)||segmentIds.has(id)),
       'UNSUPPORTED_RESOLUTION_CONTINUATION','Nieuwe commando’s moeten binnen de gecontroleerde historie vallen.');
