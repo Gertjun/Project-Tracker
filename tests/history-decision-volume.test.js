@@ -7,10 +7,9 @@ import assert from 'node:assert/strict';
 import {performance} from 'node:perf_hooks';
 import {emptyDomain} from '../js/data/schema.js';
 import {validateWorkspace,mergeWorkspace,inspectWorkspace} from '../js/data/workspace.js';
-import {appendCommand,appendSelection} from '../js/domain/commands.js';
+import {appendCommand,appendSelection,appendIndependentCommand} from '../js/domain/commands.js';
 import {indexEvents} from '../js/history/causality.js';
 import {inspectConflicts} from '../js/history/conflicts.js';
-import {projectHistory} from '../js/history/resolution.js';
 import {assertCheckpoints,createCheckpoint} from '../js/history/checkpoints.js';
 import {createReplay} from '../js/domain/state.js';
 const id=(n,p='a')=>p+'0000000-0000-4000-8000-'+n.toString(16).padStart(12,'0');
@@ -104,18 +103,42 @@ test('observations around a choice: valid ones hold, a redundant older ancestor 
  assert.throws(()=>assertCheckpoints(l.events,[redundant]),e=>e.code==='INVALID_FRONTIER');
  assert.throws(()=>assertCheckpoints(l.events,[{...cp,frontier:contested.tip}]),e=>e.code==='UNKNOWN_CHECKPOINT');
 });
-test('a device that was offline during hundreds of rounds can still merge at reference volume',()=>{
- for(const structural of [false,true]){
-  const l=start(1,500);const offline=log(l.events).add(C,[patch(499,{title:'Offline'})]);let round=0;
-  // Two others keep merging: every round has two branches and one join.
-  const seq={[A]:l.events.length,[B]:0},events=[...l.events];let tip=l.tip;
-  const add=(actorId,parents,effects)=>{const eventId=id(++next);events.push({eventId,actorId,actorSeq:++seq[actorId],parentEventIds:[...parents].sort(),eventVersion:1,recordedAt:1000,type:'command',effects});return [eventId];};
-  const total=structural?3000:10000;
-  while(events.length<total){let a=tip,b=tip;for(let i=0;i<5;i++){const n=(round*5+i)%240;
-    a=add(A,a,[structural&&!i?create('workItem',id(1000+round,'d'),work(id(0,'c'))):patch(n,{title:'A'+round})]);
-    b=add(B,b,[structural&&!i?create('workItem',id(5000+round,'d'),work(id(0,'c'))):patch(240+n,{title:'B'+round})]);}
-   tip=[...a,...b];round++;}
-  const joined=[...events,offline.events.at(-1)],view=projectHistory(joined);
-  assert.equal(view.status,'known');assert.equal(view.state.get(id(499,'d')).fields.title,'Offline');assert.equal(view.state.get(id(1,'d')).fields.title.startsWith('A'),true);
- }
+// Two devices keep merging while a third one is offline since the start: every
+// round has two branches and one join, and no moment that everybody has seen.
+function rounds(l,total,editsOf){
+ const seq={},events=[...l.events];for(const e of events)seq[e.actorId]=Math.max(seq[e.actorId]||0,e.actorSeq);
+ const add=(actorId,parents,effects)=>{const eventId=id(++next);seq[actorId]=(seq[actorId]||0)+1;events.push({eventId,actorId,actorSeq:seq[actorId],parentEventIds:[...parents].sort(),eventVersion:1,recordedAt:1000,type:'command',effects});return [eventId];};
+ let tip=l.tip;for(let round=0;events.length<total;round++){let a=tip,b=tip;for(const [mine,theirs] of editsOf(round)){a=add(A,a,mine);b=add(B,b,theirs);}tip=[...a,...b];}
+ return events;
+}
+const titles=round=>[1,2,3,4].map(i=>{const n=(round*5+i)%240;return [[patch(n,{title:'A'+round})],[patch(240+n,{title:'B'+round})]];});
+const subtask=(n,parent)=>[create('workItem',id(n,'d'),{...work(id(0,'c')),parentId:id(parent,'d'),kind:'subtask'}),...(parent<500?[patch(parent,{progressMode:'derived',progress:null})]:[])];
+const kinds={
+ separate:[10000,round=>[[[patch(round%240,{title:'A'+round})],[patch(240+round%240,{title:'B'+round})]],...titles(round)]],
+ // Not a conflict: the same task, but another field.
+ sameTask:[10000,round=>[[[patch(round%240,{title:'A'+round})],[patch(round%240,{status:round%2?'doing':'done'})]],...titles(round)]],
+ newItems:[3000,round=>[[[create('workItem',id(1000+round,'d'),work(id(0,'c')))],[create('workItem',id(5000+round,'d'),work(id(0,'c')))]],...titles(round)]],
+ subtasks:[3000,round=>[[subtask(1000+round,250+round%240),subtask(5000+round,round%240)],...titles(round)].map((x,i)=>i?x:round<240?x:titles(round)[0])]
+};
+for(const [kind,[total,editsOf]] of Object.entries(kinds))for(const afterChoice of [false,true])test(`offline during hundreds of rounds, then merge at volume: ${kind}${afterChoice?' after a choice':''}`,t=>{
+ let l=start(1,500);if(afterChoice)l=choose(both(l,a=>a.add(A,[patch(490,{title:'Choice A'})]),b=>b.add(B,[patch(490,{title:'Choice B'})])));
+ const offline={...l.data,events:log(l.events).add(C,[patch(499,{title:'Offline'})]).events},current={...l.data,events:rounds(l,total,editsOf)};
+ const s=performance.now(),merged=mergeWorkspace(current,offline);t.diagnostic('PERF_OFFLINE '+kind+' '+Math.round(performance.now()-s));
+ const view=inspectWorkspace(merged);assert.equal(view.status,'known');
+ assert.equal(view.state.get(id(499,'d')).fields.title,'Offline');assert.equal(view.state.get(id(1,'d')).fields.title.startsWith('A'),true);
+ if(kind==='sameTask')assert.equal(['doing','done'].includes(view.state.get(id(1,'d')).fields.status),true);
+});
+test('an open conflict at reference volume still allows many independent project edits, also after merges',()=>{
+ let l=start(10,1000);l=both(l,a=>a.add(A,[patch(2,{title:'A'})]),b=>b.add(B,[patch(3,{title:'B'})]));
+ while(l.events.length<10000)l.add(A,[patch(l.events.length%900,{title:'Revision '+l.events.length})]);
+ let data=both(l,a=>a.add(A,[patch(951,{title:'X'})]),b=>b.add(B,[patch(951,{title:'Y'})])).data;
+ const loose=(d,actorId,project,values)=>appendIndependentCommand(d,{eventId:id(++next),actorId,recordedAt:2000,effects:[{entityType:'project',entityId:id(project,'c'),action:'patch',values}]}).data;
+ for(let i=0;i<4;i++)data=loose(data,A,3,{title:'Loose '+i});
+ data=mergeWorkspace(loose(data,A,3,{title:'Mine'}),loose(data,B,4,{title:'Theirs'}));
+ const view=inspectWorkspace(data);assert.equal(view.status,'conflict');assert.equal(view.safeState.get(id(3,'c')).fields.title,'Mine');assert.equal(view.safeState.get(id(4,'c')).fields.title,'Theirs');
+ // A write to the affected project is still refused, at any position.
+ assert.throws(()=>loose(data,A,1,{title:'Unsafe'}),e=>e.code==='UNSAFE_CONFLICT_WRITE');
+ const forged=structuredClone(data);forged.events.findLast(e=>e.independent&&e.actorId===A).effects[0].entityId=id(1,'c');
+ assert.equal(validateWorkspace(forged),false);
+ const chosen=choose(log(data.events));assert.equal(edit(chosen).state.get(id(3,'c')).fields.title,'Mine');
 });

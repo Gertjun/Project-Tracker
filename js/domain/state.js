@@ -120,25 +120,6 @@ const localFields={
 };
 const isLocalPatch=effect=>effect?.action==='patch'&&Object.hasOwn(localFields,effect.entityType)&&!!effect.values&&
   Object.keys(effect.values).every(key=>localFields[effect.entityType].has(key));
-// Creations that no other record can depend on yet, and that only need their own
-// references to exist and be active. They touch no graph, count or number that
-// spans records, so their place among concurrent commands cannot matter.
-const standalone=new Set(['category','personLabel','project','criterion','reference','risk','action','change','finding']);
-const isStandaloneCreate=({action,entityType,values})=>action==='create'&&
-  (standalone.has(entityType)||entityType==='workItem'&&values.parentId===null);
-// Can `later` be applied after `earlier`, although the fixed order mixes them?
-// Only when the result AND every verdict are provably the same: no shared
-// record, no structural change in `later`, and no lifecycle change that a new
-// record in `later` could have met halfway.
-export function ordersAlike(earlier,later){
-  const touched=new Set(later.flatMap(e=>e.effects.map(x=>x.entityId)));let creates=false;
-  for(const {effects} of later)for(const x of effects){
-    if(isLocalPatch(x)||x.action==='create'&&registrations.has(x.entityType))continue;
-    if(!isStandaloneCreate(x))return false;
-    creates=true;
-  }
-  return earlier.every(({effects})=>effects.every(x=>!touched.has(x.entityId)&&!(creates&&['archive','restore'].includes(x.action))));
-}
 function transition(state,effects,validatedPrivateState=false){
   requireThat(state instanceof Map&&Array.isArray(effects)&&effects.length>0,'INVALID_COMMAND','Ongeldig commando.');
   const next=new Map(state),seen=new Set();

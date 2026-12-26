@@ -2,7 +2,7 @@
 // Resolution and localized conflict projection will extend this contract.
 import {HistoryError,equal,requireThat} from '../data/schema.js';
 import {indexEvents} from './causality.js';
-import {createReplay,ordersAlike} from '../domain/state.js';
+import {createReplay} from '../domain/state.js';
 export const MAX_REPLAY_WORK=2_000_000;
 const sortedUnique=values=>[...new Set(values)].sort();
 function conflict(type,events,entities,reason){
@@ -66,29 +66,54 @@ function causalShape(index){
   for(let i=order.length-1;i>=0;i--){lowest=Math.min(lowest,firstUnseen[i]);cut[i]=lowest>=i;}
   return {concurrent,cut,position};
 }
+// Replays of observed histories, always in the one fixed order. Two merges of
+// growing branches share almost all of that order, so a replay resumes from the
+// last kept state before the first difference. Everything after it is replayed
+// exactly as a full replay would do: same order, same state, same refusals.
+const LANES=6;
+function createLanes(tick){
+  let lanes=[];
+  // Keep states close to the end, and exponentially fewer further back.
+  function thin(marks,length){
+    const kept=new Map();
+    for(const mark of marks)kept.set(Math.floor(Math.log2(length-mark.at+1)),mark);
+    return [...kept.values()].sort((a,b)=>a.at-b.at);
+  }
+  return {
+    clear(){lanes=[];},
+    replay(base,region){
+      let best=null;
+      for(const lane of lanes){
+        let same=0;const max=Math.min(lane.events.length,region.length);
+        while(same<max&&lane.events[same]===region[same])same++;
+        const mark=lane.marks.findLast(m=>m.at<=same);
+        if(mark&&(!best||mark.at>best.mark.at))best={lane,mark,same};
+      }
+      const from=best?best.mark.at:0,state=(best?best.mark.state:base).fork();
+      const marks=best?best.lane.marks.filter(m=>m.at<=from):[];
+      for(let i=from;i<region.length;i++){
+        const left=region.length-i;
+        if(i>from&&left>=8&&(left&(left-1))===0)marks.push({at:i,state:state.fork()});
+        tick();state.apply(region[i].effects);
+      }
+      if(from<region.length)marks.push({at:region.length,state:state.fork()});
+      // A lane that is fully contained in this one has no further use.
+      lanes=lanes.filter(lane=>!(lane===best?.lane&&best.same===lane.events.length));
+      lanes.push({events:region,marks:thin(marks,region.length)});
+      if(lanes.length>LANES)lanes.shift();
+      return state;
+    }
+  };
+}
 // Each earlier event has already been checked on its own observed history.
 // Start from the last state that every remaining event observes, and keep the
 // state of a branch tip for as long as a later event or probe still needs it.
 function createBranches(index,shape,start,tick,probes=[]){
   let base=start,baseAt=0;
-  const branches=new Map(),uses=new Map();
+  const branches=new Map(),uses=new Map(),lanes=createLanes(tick);
   const use=(ids,n)=>{for(const id of ids){const left=(uses.get(id)||0)+n;uses.set(id,left);if(left<=0)branches.delete(id);}};
   index.order.forEach((e,i)=>{if(shape.concurrent[i])use(e.parentEventIds,1);});
   for(const {frontier} of probes)if(frontier.length>1)use(frontier,1);
-  // A merge of branches: take one kept branch and add only what it did not see.
-  function joined(ids,region){
-    let best=null;
-    for(const id of ids){
-      const kept=branches.get(id);if(!kept)continue;
-      const sees=(ids,e)=>ids.some(x=>x===e.eventId||index.happensBefore(e.eventId,x)),others=ids.filter(x=>x!==id);
-      const missing=region.filter(e=>!sees([id],e)),own=region.filter(e=>!sees(others,e));
-      if((!best||missing.length<best.missing.length)&&ordersAlike(own,missing))best={kept,missing};
-    }
-    if(!best)return null;
-    const branch=best.kept.fork();
-    try{for(const e of best.missing){tick();branch.apply(e.effects);}return branch;}
-    catch(error){if(error instanceof HistoryError&&error.code!=='REPLAY_LIMIT')return null;throw error;}
-  }
   function observed(ids){
     const kept=ids.length===1&&branches.get(ids[0]);
     if(kept){
@@ -96,15 +121,14 @@ function createBranches(index,shape,start,tick,probes=[]){
       return last?kept:kept.fork();
     }
     const region=index.closure(ids).filter(e=>shape.position.get(e.eventId)>=baseAt);
-    let branch=joined(ids,region);
-    if(!branch){branch=base.fork();for(const e of region){tick();branch.apply(e.effects);}}
+    const branch=lanes.replay(base,region);
     use(ids,-1);return branch;
   }
   return {
     observed,
     enter(i,replay){
       if(!shape.cut[i])return;
-      branches.clear();
+      branches.clear();lanes.clear();
       if(shape.cut[i+1]===false){base=replay.fork();baseAt=i;}
     },
     // The replay itself keeps moving; a branch belongs to this event alone.

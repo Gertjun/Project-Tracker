@@ -40,24 +40,41 @@ export function assertIndependentEffects(prior,effects){
     'UNSAFE_CONFLICT_WRITE','Alleen niet-getroffen projecten en niet-relationele velden zijn toegestaan.');
   return applyEffects(prior.safeState,effects);
 }
-// Only the exhaustive inspection of a contested history has this budget. A
-// history without open conflict has the same budget as any other projection,
-// so an earlier merge or decision can never lock a vault that is still valid.
-const CONTESTED_WORK=200_000;
+// Only for a history that the single walk could NOT verify: the exhaustive walk
+// then merely looks for the exact reason to refuse it. Whatever is verified has
+// the same budget as any other projection, also while a conflict is open.
+const REFUSAL_WORK=200_000;
+// Commands that carry, or observe, an independent write during an open conflict.
+// All others form a causally closed history that is verified in a single walk.
+function independentPart(order){
+  const marked=new Set();
+  for(const e of order)if(e.independent===true||e.parentEventIds.some(id=>marked.has(id)))marked.add(e.eventId);
+  return marked;
+}
+// The safe read state that each independent write leaves behind. The next write
+// on the same device observes exactly that, so it needs no new inspection.
+function independentStates(){
+  const after=new Map();
+  return {
+    prior:event=>event.parentEventIds.length===1?after.get(event.parentEventIds[0]):undefined,
+    accept(event,prior){after.set(event.eventId,{status:'conflict',safeState:assertIndependentEffects(prior,event.effects)});}
+  };
+}
 const knownProjection=(state,frontier)=>({status:'known',state,frontier,conflicts:[],blockedEventIds:[],unknownEntityIds:[],safeState:state});
 export function inspectConflicts(events,{workLimit=MAX_REPLAY_WORK}={}){
   requireThat(Number.isSafeInteger(workLimit)&&workLimit>0,'REPLAY_LIMIT','Ongeldige replaylimiet.');
   const index=indexEvents(events);
   requireThat(index.order.every(e=>e.type==='command'),'UNSUPPORTED_CONFLICT_INSPECTION','Meerdere resoluties vereisen nog een uitgebreid replaycontract.');
-  let work=0;
-  const charge=(n=1)=>requireThat((work+=n)<=Math.min(workLimit,CONTESTED_WORK),'REPLAY_LIMIT','Conflictinspectie overschrijdt de veilige werklimiet.');
-  const verified=new Set();
-  const observed=verifyObserved(index,emptyState(),{workLimit});
-  if(observed?.status==='known'){assertHistoricalRecords(events);return knownProjection(observed.state,index.frontier);}
-  let linear=true,previous=null,linearReplay=createReplay();
+  const verified=new Set(),marked=independentPart(index.order),independents=independentStates();
+  const observed=verifyObserved({...index,order:index.order.filter(e=>!marked.has(e.eventId))},emptyState(),{workLimit});
+  let work=0;const limit=observed?workLimit:Math.min(workLimit,REFUSAL_WORK);
+  const charge=(n=1)=>requireThat((work+=n)<=limit,'REPLAY_LIMIT','Conflictinspectie overschrijdt de veilige werklimiet.');
+  if(observed?.status==='known'&&!marked.size){assertHistoricalRecords(events);return knownProjection(observed.state,index.frontier);}
+  let linear=!observed,previous=null,linearReplay=createReplay();
   // Validate in topological order. Only already verified independent events
   // may bypass causal blocking in a smaller observed prefix.
-  if(!observed)for(const event of index.order){
+  for(const event of index.order){
+    if(observed&&!marked.has(event.eventId))continue;
     if(linear&&(!previous||index.happensBefore(previous,event.eventId))){
       charge();
       requireThat(event.independent!==true,'INVALID_INDEPENDENT_CONTEXT','Onafhankelijke wijziging vereist een geobserveerd conflict.');
@@ -65,13 +82,15 @@ export function inspectConflicts(events,{workLimit=MAX_REPLAY_WORK}={}){
       continue;
     }
     linear=false;
+    const known=event.independent===true&&independents.prior(event);
+    if(known){charge();independents.accept(event,known);verified.add(event.eventId);continue;}
     charge(Math.max(1,events.length));
     const past=index.closure(event.parentEventIds);
     const prior=event.independent===true||past.some(e=>e.independent===true)
       ? inspectProjection(indexEvents(past),charge,verified)
       : projectUncontested(past);
     if(event.independent===true){
-      assertIndependentEffects(prior,event.effects);
+      independents.accept(event,prior);
       verified.add(event.eventId);
     }else{
       requireThat(prior.status==='known','UNSUPPORTED_CONFLICT_DESCENDANT','Commando observeert een nog onopgelost conflict.');
@@ -215,13 +234,14 @@ export function inspectEpoch(index,anchor,baseState,order,{workLimit=MAX_REPLAY_
   requireThat(Number.isSafeInteger(workLimit)&&workLimit>0,'REPLAY_LIMIT','Ongeldige replaylimiet.');
   const prefix=index.closure([anchor]),prefixIds=new Set(prefix.map(e=>e.eventId));
   const segmentIds=new Set(order.map(e=>e.eventId)),reserved=new Set(prefix.flatMap(e=>e.effects.filter(x=>x.action==='create').map(x=>x.entityId)));
-  let work=0;
-  const charge=(n=1)=>requireThat((work+=n)<=Math.min(workLimit,CONTESTED_WORK),'REPLAY_LIMIT','Resolutie-epoch overschrijdt de veilige werklimiet.');
-  const verified=new Set();
-  const observed=verifyEpoch(index,anchor,baseState,order,prefix,reserved,workLimit);
-  if(observed?.status==='known')return knownProjection(observed.state,segmentView(index,order,anchor).frontier);
-  let linear=true,previous=anchor,linearReplay=createReplay(baseState);
-  if(!observed)for(const e of order){
+  const verified=new Set(),marked=independentPart(order),independents=independentStates();
+  const observed=verifyEpoch(index,anchor,baseState,order.filter(e=>!marked.has(e.eventId)),prefix,reserved,workLimit);
+  let work=0;const limit=observed?workLimit:Math.min(workLimit,REFUSAL_WORK);
+  const charge=(n=1)=>requireThat((work+=n)<=limit,'REPLAY_LIMIT','Resolutie-epoch overschrijdt de veilige werklimiet.');
+  if(observed?.status==='known'&&!marked.size)return knownProjection(observed.state,segmentView(index,order,anchor).frontier);
+  let linear=!observed,previous=anchor,linearReplay=createReplay(baseState);
+  for(const e of order){
+    if(observed&&!marked.has(e.eventId))continue;
     charge();
     requireThat(e.type==='command'&&e.parentEventIds.every(id=>prefixIds.has(id)||segmentIds.has(id)),
       'UNSUPPORTED_RESOLUTION_CONTINUATION','Nieuwe commando’s moeten binnen de gecontroleerde historie vallen.');
@@ -270,10 +290,12 @@ export function inspectEpoch(index,anchor,baseState,order,{workLimit=MAX_REPLAY_
       continue;
     }
     linear=false;
+    const known=e.independent===true&&independents.prior(e);
+    if(known){charge();independents.accept(e,known);verified.add(e.eventId);continue;}
     charge(Math.max(1,baseState.size+order.length));
     const past=index.closure(e.parentEventIds).filter(x=>segmentIds.has(x.eventId));
     const prior=inspectProjection(segmentView(index,past,anchor),charge,verified,baseState,[...prefix,...past]);
-    if(e.independent===true){assertIndependentEffects(prior,e.effects);verified.add(e.eventId);}
+    if(e.independent===true){independents.accept(e,prior);verified.add(e.eventId);}
     else{requireThat(prior.status==='known','UNSUPPORTED_CONFLICT_DESCENDANT','Commando observeert een nog onopgelost conflict.');applyEffects(prior.state,e.effects);}
   }
   return inspectProjection(segmentView(index,order,anchor),charge,verified,baseState,[...prefix,...order]);
