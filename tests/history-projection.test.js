@@ -138,17 +138,17 @@ test('WP2.4 checkpoint frontiers reject conflicts, redundant ancestors and missi
  assert.throws(()=>observationAt(events,[{...leftCp,frontier:[id(2),id(3)]}],1600),e=>e.code==='UNKNOWN_CHECKPOINT');
 });
 
-test('WP2.4 collection replay budget counts each verified observation even with shared frontier',()=>{
- // 1000 events x 2000 observations = exact existing 2,000,000 work limit.
- // All observations share one replay, but must be individually validated
- // and charged. No change to production budget or fixture stress limits.
+test('valid observations never use up the replay budget; a wrong one is still refused',()=>{
+ // Decision of 26 December 2026 (PT-D18): 1000 events x 2001 observations was
+ // refused before (CHECKPOINT_REPLAY_LIMIT) and then locked the vault.
  const events=[base.events[0]];
  for(let n=2;n<=1000;n++)events.push({eventId:id(n),actorId:actorA,actorSeq:n,parentEventIds:[id(n-1)],eventVersion:1,recordedAt:n,type:'command',effects:[patch('project',p,{description:'Revision '+n})]});
  const cp=createCheckpoint(events,{id:id(10000),actorId:actorA,observedAt:2000});
- const checkpoints=Array.from({length:2000},(_,i)=>({...cp,id:id(10000+i),observedAt:2000+i}));
+ const checkpoints=Array.from({length:2001},(_,i)=>({...cp,id:id(10000+i),observedAt:2000+i}));
  assertCheckpoints(events,checkpoints);
- const excess={...cp,id:id(12000),observedAt:4000};
- assert.throws(()=>observationAt(events,[...checkpoints,excess],4000),e=>e.code==='CHECKPOINT_REPLAY_LIMIT');
- assert.equal(observationAt(events,checkpoints,3999).snapshot.find(x=>x.id===p).fields.description,'Revision 1000');
- assert.equal(checkpoints.length,2000);
+ assert.equal(observationAt(events,checkpoints,4000).snapshot.find(x=>x.id===p).fields.description,'Revision 1000');
+ const forged=structuredClone(cp);forged.id=id(13000);forged.snapshot[0].fields.title='Forged';
+ for(const list of [[forged,...checkpoints],[...checkpoints,forged]])assert.throws(()=>assertCheckpoints(events,list),e=>e.code==='CHECKPOINT_MISMATCH');
+ const redundant={...cp,id:id(13001),frontier:[id(999),id(1000)]};
+ assert.throws(()=>assertCheckpoints(events,[...checkpoints,redundant]),e=>e.code==='INVALID_FRONTIER');
 });

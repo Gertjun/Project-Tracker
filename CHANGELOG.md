@@ -4,7 +4,7 @@
 - De versleutelde kluis staat in IndexedDB. Een bestaande kluis van 0.1.2 gaat pas over na een bewuste keuze met wachtwoord. Terug naar een oudere versie kan alleen via een back-up of GitHub.
 - Het open scherm blijft staan bij een ander venster; start- en herstelschermen staan in het midden.
 - Schema 1 blijft actief. Er is nog geen projectregistratie.
-- Geïsoleerde schema-2-kandidaat: formele registraties en een eerdere conflictkeuze zetten een kluis niet meer vast; geen wijziging aan de actieve app.
+- Geïsoleerde schema-2-kandidaat: formele registraties, een eerdere conflictkeuze, veel observatiepunten of een lang offline apparaat zetten een kluis niet meer vast; geen wijziging aan de actieve app.
 
 ## 0.1.2 — officiële Core v1.11.0 (ontwikkelkandidaat)
 - Geïsoleerde fase-2-kandidaat: besluitvervangingslinks mogen geen cyclus vormen, ook niet via archivering; geen actieve schema- of UI-wijziging.

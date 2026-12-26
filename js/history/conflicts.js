@@ -176,12 +176,20 @@ function segmentView(index,order,anchor){
 const lateTextPatch=x=>['project','workItem'].includes(x.entityType)&&x.action==='patch'&&Object.keys(x.values).every(k=>k==='title'||k==='description');
 // Same rules as the exhaustive walk in inspectEpoch, without a replay per event.
 // Returns null whenever a rule is not provably met; never a rejection.
-function verifyEpoch(index,anchor,baseState,order,prefix,reserved,workLimit){
+function verifyEpoch(index,anchor,baseState,order,prefix,reserved,workLimit,probes){
   const segment=segmentView(index,order,anchor);
   if(order.some(e=>e.type!=='command'||e.independent===true||e.effects.some(x=>x.action==='create'&&reserved.has(x.entityId))))return null;
   const late=order.filter(e=>!index.happensBefore(anchor,e.eventId));
   if(late.length&&!verifyLate(index,baseState,prefix,late,workLimit))return null;
-  return verifyObserved(segment,baseState,{workLimit});
+  return verifyObserved(segment,baseState,{workLimit,probes,anchor});
+}
+// Answer probes at frontiers whose latest decision is `anchor` (or that observe
+// no decision at all). Unanswered means: use the exhaustive projection.
+export function probeObserved(index,anchor,baseState,order,probes){
+  if(!anchor)return verifyObserved({...index,order},emptyState(),{probes});
+  const prefix=index.closure([anchor]);
+  const reserved=new Set(prefix.flatMap(e=>e.effects.filter(x=>x.action==='create').map(x=>x.entityId)));
+  return verifyEpoch(index,anchor,baseState,order,prefix,reserved,MAX_REPLAY_WORK,probes);
 }
 function verifyLate(index,baseState,prefix,late,workLimit){
   if(!late.every(e=>e.effects.every(lateTextPatch)))return false;

@@ -118,3 +118,8 @@ De beperkte allowlist uit M2.6h is uitgebreid met velden die in geen enkele rela
 
 ## M2.7g – controle na een conflictkeuze (voorstel PT-D18)
 `verifyObserved` controleert in één doorgang elke wijziging op precies wat zij zag, ook in het deel na een keuze. Late tekstwijzigingen houden dezelfde grens: het hele record moet gelijk zijn en een niet-geziene wijziging aan hetzelfde record blijft een blokkade. Kan deze controle iets niet bewijzen, dan volgt de bestaande uitgebreide controle met de bestaande foutcodes; de snelle controle weigert zelf nooit.
+
+## M2.7h – observatiepunten en lange gelijktijdigheid (voorstel PT-D18)
+Observatiepunten worden in één doorgang per conflictkeuze met de herberekende stand vergeleken, record voor record. Die doorgang bevestigt alleen; elke weigering en foutcode komt nog steeds uit de volledige herberekening per punt.
+
+Komen takken samen, dan start de berekening vanaf een bewaarde tak en voegt alleen toe wat die tak niet zag. Dat mag alleen als de volgorde aantoonbaar niet uitmaakt (`ordersAlike` in `state.js`): geen gedeeld record, geen structurele wijziging in het toegevoegde deel en geen archivering naast een nieuw record. Anders volgt de bestaande volledige berekening. Beoordeel `ordersAlike` opnieuw bij een nieuwe globale invariant.

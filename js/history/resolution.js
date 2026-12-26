@@ -7,7 +7,8 @@ import {applyEffects} from '../domain/state.js';
 import {projectSelection,selectionPlan,selectionFromInspection} from './selection.js';
 import {inspectConflicts,inspectEpoch} from './conflicts.js';
 const ids=items=>items.map(x=>x.eventId).sort();
-export function projectHistory(events){
+// `decisions` optionally receives the verified state right after each decision.
+export function projectHistory(events,{decisions}={}){
   const index=indexEvents(events), resolutions=index.order.filter(e=>e.type==='resolution');
   if(!resolutions.length){
     if(!events.some(e=>e.independent===true))return projectUncontested(events);
@@ -58,6 +59,7 @@ export function projectHistory(events){
         branches.set(r.eventId,branch);
       }
     }
+    if(decisions)for(const [id,branch] of branches)decisions.set(id,branch.state);
     if(group.length===1){
       anchor=first;result=branches.get(first.eventId);competition=null;
     }else{

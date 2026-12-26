@@ -2,7 +2,7 @@
 // Resolution and localized conflict projection will extend this contract.
 import {HistoryError,equal,requireThat} from '../data/schema.js';
 import {indexEvents} from './causality.js';
-import {createReplay} from '../domain/state.js';
+import {createReplay,ordersAlike} from '../domain/state.js';
 export const MAX_REPLAY_WORK=2_000_000;
 const sortedUnique=values=>[...new Set(values)].sort();
 function conflict(type,events,entities,reason){
@@ -68,16 +68,37 @@ function causalShape(index){
 }
 // Each earlier event has already been checked on its own observed history.
 // Start from the last state that every remaining event observes, and keep the
-// state of each branch tip so a branch is not rebuilt for its next event.
-function createBranches(index,shape,start,tick){
+// state of a branch tip for as long as a later event or probe still needs it.
+function createBranches(index,shape,start,tick,probes=[]){
   let base=start,baseAt=0;
-  const branches=new Map();
+  const branches=new Map(),uses=new Map();
+  const use=(ids,n)=>{for(const id of ids){const left=(uses.get(id)||0)+n;uses.set(id,left);if(left<=0)branches.delete(id);}};
+  index.order.forEach((e,i)=>{if(shape.concurrent[i])use(e.parentEventIds,1);});
+  for(const {frontier} of probes)if(frontier.length>1)use(frontier,1);
+  // A merge of branches: take one kept branch and add only what it did not see.
+  function joined(ids,region){
+    let best=null;
+    for(const id of ids){
+      const kept=branches.get(id);if(!kept)continue;
+      const sees=(ids,e)=>ids.some(x=>x===e.eventId||index.happensBefore(e.eventId,x)),others=ids.filter(x=>x!==id);
+      const missing=region.filter(e=>!sees([id],e)),own=region.filter(e=>!sees(others,e));
+      if((!best||missing.length<best.missing.length)&&ordersAlike(own,missing))best={kept,missing};
+    }
+    if(!best)return null;
+    const branch=best.kept.fork();
+    try{for(const e of best.missing){tick();branch.apply(e.effects);}return branch;}
+    catch(error){if(error instanceof HistoryError&&error.code!=='REPLAY_LIMIT')return null;throw error;}
+  }
   function observed(ids){
-    const key=ids.join(),kept=branches.get(key);
-    if(kept){branches.delete(key);return kept;}
-    const branch=base.fork();
-    for(const e of index.closure(ids))if(shape.position.get(e.eventId)>=baseAt){tick();branch.apply(e.effects);}
-    return branch;
+    const kept=ids.length===1&&branches.get(ids[0]);
+    if(kept){
+      const last=uses.get(ids[0])===1;use(ids,-1);
+      return last?kept:kept.fork();
+    }
+    const region=index.closure(ids).filter(e=>shape.position.get(e.eventId)>=baseAt);
+    let branch=joined(ids,region);
+    if(!branch){branch=base.fork();for(const e of region){tick();branch.apply(e.effects);}}
+    use(ids,-1);return branch;
   }
   return {
     observed,
@@ -86,7 +107,8 @@ function createBranches(index,shape,start,tick){
       branches.clear();
       if(shape.cut[i+1]===false){base=replay.fork();baseAt=i;}
     },
-    keep(eventId,branch){branches.set(eventId,branch);}
+    // The replay itself keeps moving; a branch belongs to this event alone.
+    keep(i,eventId,branch,replay){if(uses.get(eventId)>0)branches.set(eventId,shape.concurrent[i]?branch:replay.fork());}
   };
 }
 // Check every event of a history, or of a segment after a decision, on exactly
@@ -94,12 +116,19 @@ function createBranches(index,shape,start,tick){
 // Returns the shared state, 'conflict' when only the combination is contested,
 // or null when an event is not provably valid. Null is never a verdict: the
 // caller must then use the exhaustive inspection and its own error codes.
-export function verifyObserved(index,baseState,{workLimit=MAX_REPLAY_WORK,onEvent}={}){
+// A probe asks for the state at a frontier, exactly as an event with those
+// parents would observe it; the caller supplies maximal frontiers. It is only answered when that state is certain.
+export function verifyObserved(index,baseState,{workLimit=MAX_REPLAY_WORK,onEvent,probes=[],anchor}={}){
   let work=0;
   const tick=()=>requireThat(++work<=workLimit,'REPLAY_LIMIT','Conflictinspectie overschrijdt de veilige werklimiet.');
   try{
-    const shape=causalShape(index),replay=createReplay(baseState),branches=createBranches(index,shape,createReplay(baseState),tick);
-    const writes=createWriteIndex(index,tick),pairs=[];let contested=false;
+    const shape=causalShape(index),replay=createReplay(baseState),branches=createBranches(index,shape,createReplay(baseState),tick,probes);
+    const writes=createWriteIndex(index,tick),pairs=[],tips=new Set(anchor?[anchor]:[]),due=new Map();let contested=false;
+    for(const probe of probes){
+      const at=Math.max(...probe.frontier.map(id=>shape.position.get(id)??-1));
+      if(!due.has(at))due.set(at,[]);due.get(at).push(probe);
+    }
+    for(const probe of due.get(-1)||[])probe.answer(replay.records());
     for(const [i,event] of index.order.entries()){
       tick();
       if(event.type!=='command'||event.independent===true)return null;
@@ -111,7 +140,7 @@ export function verifyObserved(index,baseState,{workLimit=MAX_REPLAY_WORK,onEven
       const branch=concurrent?branches.observed(event.parentEventIds):replay;
       if(onEvent&&onEvent(event,branch)===false)return null;
       if(concurrent){
-        branch.apply(event.effects);branches.keep(event.eventId,branch);
+        branch.apply(event.effects);
         // Per actor the first incompatible write suffices: whoever observes a
         // later one also observes the first.
         const first=new Map();
@@ -123,7 +152,21 @@ export function verifyObserved(index,baseState,{workLimit=MAX_REPLAY_WORK,onEven
         if(!contested)try{replay.apply(event.effects);}
         catch(error){if(!(error instanceof HistoryError))throw error;contested=true;}
       }else replay.apply(event.effects);
+      branches.keep(i,event.eventId,branch,replay);
       for(const effect of event.effects)writes.remember(event,effect);
+      for(const id of event.parentEventIds)tips.delete(id);
+      tips.add(event.eventId);
+      for(const {frontier,answer} of due.get(i)||[]){
+        const sees=id=>frontier.some(x=>x===id||index.happensBefore(id,x));
+        if(pairs.some(([a,b])=>sees(a)&&sees(b)))continue;
+        if(!contested&&frontier.length===tips.size&&frontier.every(id=>tips.has(id)))answer(replay.records());
+        else if(frontier.length===1)answer(branch.records());
+        else{
+          let state=null;
+          try{state=branches.observed(frontier);}catch(error){if(!(error instanceof HistoryError)||error.code==='REPLAY_LIMIT')throw error;}
+          if(state)answer(state.records());
+        }
+      }
     }
     return contested?{status:'conflict'}:{status:'known',state:replay.snapshot()};
   }catch(error){if(error instanceof HistoryError)return null;throw error;}
@@ -139,12 +182,12 @@ export function projectUncontested(events,{workLimit=MAX_REPLAY_WORK}={}){
     tick();
     branches.enter(i,replay);
     requireThat(event.type==='command','UNSUPPORTED_RESOLUTION','Expliciete conflictresolutie nog niet geïmplementeerd.');
-    const concurrent=shape.concurrent[i];
+    const concurrent=shape.concurrent[i];let branch=replay;
     // A non-causal reference must not become valid merely because another
     // branch happens to be replayed first.
     if(concurrent){
-      const branch=branches.observed(event.parentEventIds);
-      branch.apply(event.effects);branches.keep(event.eventId,branch);
+      branch=branches.observed(event.parentEventIds);
+      branch.apply(event.effects);
     }
     // If the event observes all processed tips, it observes the entire
     // processed prefix. No previous write can be concurrent.
@@ -162,6 +205,7 @@ export function projectUncontested(events,{workLimit=MAX_REPLAY_WORK}={}){
       const group=processed.filter(e=>!index.happensBefore(e.eventId,event.eventId)).concat(event);
       return conflict('structural',group.map(e=>e.eventId),group.flatMap(e=>e.effects.map(x=>x.entityId)),error.code);
     }
+    branches.keep(i,event.eventId,branch,replay);
     for(const effect of event.effects)writes.remember(event,effect);
     processed.push(event);
   }

@@ -1,5 +1,6 @@
-// WP2.1 repair: one earlier conflict choice never locks a vault. Within the
-// reference volume ordinary edits and merges stay possible after a decision.
+// WP2.1 repair: no limit locks a valid vault. Within the reference volume
+// ordinary edits and merges stay possible after a decision, with many
+// observations, and after a device was offline for a long time.
 // Synthetic data only. No timing threshold; durations are diagnostics.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,6 +10,9 @@ import {validateWorkspace,mergeWorkspace,inspectWorkspace} from '../js/data/work
 import {appendCommand,appendSelection} from '../js/domain/commands.js';
 import {indexEvents} from '../js/history/causality.js';
 import {inspectConflicts} from '../js/history/conflicts.js';
+import {projectHistory} from '../js/history/resolution.js';
+import {assertCheckpoints,createCheckpoint} from '../js/history/checkpoints.js';
+import {createReplay} from '../js/domain/state.js';
 const id=(n,p='a')=>p+'0000000-0000-4000-8000-'+n.toString(16).padStart(12,'0');
 const A=id(1,'b'),B=id(2,'b'),C=id(3,'b');
 const project={title:'Project',description:'',status:'active',priority:3,archived:false};
@@ -75,4 +79,43 @@ test('descendants of an open conflict are still refused, also after an earlier m
  const contested=titleConflict(l),ids=inspectConflicts(contested.events).conflicts[0].eventIds;assert.equal(ids.length,2);
  contested.add(C,[patch(6,{title:'Ignores the conflict'})]);
  assert.throws(()=>inspectConflicts(contested.events),e=>e.code==='UNSUPPORTED_CONFLICT_DESCENDANT');
+});
+test('reference volume with 260 observations at 174 moments stays editable and mergeable',t=>{
+ // Snapshots come from a plain linear replay, not from the code under test.
+ const l=start(10,1000),replay=createReplay(),checkpoints=[];let at=0;
+ while(l.events.length<10000)l.add(A,[patch(l.events.length%1000,{title:'Revision '+l.events.length})]);
+ for(const e of l.events){replay.apply(e.effects);if(++at>1050&&(at%100===0||at%50===0&&at>1600))
+  checkpoints.push({id:id(checkpoints.length,'9'),actorId:A,observedAt:at,frontier:[e.eventId],projectionVersion:1,snapshot:[...replay.snapshot().values()].sort((a,b)=>a.id<b.id?-1:1)});}
+ for(let i=0;checkpoints.length<260;i++)checkpoints.push({...checkpoints[i],id:id(checkpoints.length,'9')});
+ const data={...l.data,checkpoints},ms={};let s=performance.now();
+ const edited=appendCommand(data,{eventId:id(++next),actorId:A,recordedAt:2000,effects:[patch(5,{title:'Next edit'})]}).data;ms.edit=Math.round(performance.now()-s);
+ const other={...l.data,events:log(l.events).add(B,[patch(6,{title:'B'})]).events};s=performance.now();
+ const merged=mergeWorkspace(edited,other);ms.merge=Math.round(performance.now()-s);assert.equal(merged.checkpoints.length,260);
+ const forged=[...checkpoints];forged[120]=structuredClone(forged[120]);forged[120].snapshot[7].fields.title='Forged';
+ assert.throws(()=>assertCheckpoints(l.events,forged),e=>['CHECKPOINT_MISMATCH','CHECKPOINT_REPLAY_LIMIT'].includes(e.code));
+ t.diagnostic('PERF_OBSERVATIONS '+JSON.stringify(ms));
+});
+test('observations around a choice: valid ones hold, a redundant older ancestor is refused',()=>{
+ const before=start(1,5),contested=titleConflict(before),l=choose(contested);
+ const decision=l.tip[0],cp=createCheckpoint(l.events,{id:id(1,'9'),actorId:A,observedAt:1}),old=createCheckpoint(before.events,{id:id(2,'9'),actorId:A,observedAt:0});
+ const branch=contested.events.find(e=>e.actorId===B),own=createCheckpoint(contested.events,{id:id(3,'9'),actorId:B,observedAt:1,frontier:[branch.eventId]});
+ l.add(A,[patch(2,{title:'Later'})]);assertCheckpoints(l.events,[cp,old,own]);
+ const redundant={...cp,frontier:[branch.eventId,decision].sort()};
+ assert.throws(()=>assertCheckpoints(l.events,[redundant]),e=>e.code==='INVALID_FRONTIER');
+ assert.throws(()=>assertCheckpoints(l.events,[{...cp,frontier:contested.tip}]),e=>e.code==='UNKNOWN_CHECKPOINT');
+});
+test('a device that was offline during hundreds of rounds can still merge at reference volume',()=>{
+ for(const structural of [false,true]){
+  const l=start(1,500);const offline=log(l.events).add(C,[patch(499,{title:'Offline'})]);let round=0;
+  // Two others keep merging: every round has two branches and one join.
+  const seq={[A]:l.events.length,[B]:0},events=[...l.events];let tip=l.tip;
+  const add=(actorId,parents,effects)=>{const eventId=id(++next);events.push({eventId,actorId,actorSeq:++seq[actorId],parentEventIds:[...parents].sort(),eventVersion:1,recordedAt:1000,type:'command',effects});return [eventId];};
+  const total=structural?3000:10000;
+  while(events.length<total){let a=tip,b=tip;for(let i=0;i<5;i++){const n=(round*5+i)%240;
+    a=add(A,a,[structural&&!i?create('workItem',id(1000+round,'d'),work(id(0,'c'))):patch(n,{title:'A'+round})]);
+    b=add(B,b,[structural&&!i?create('workItem',id(5000+round,'d'),work(id(0,'c'))):patch(240+n,{title:'B'+round})]);}
+   tip=[...a,...b];round++;}
+  const joined=[...events,offline.events.at(-1)],view=projectHistory(joined);
+  assert.equal(view.status,'known');assert.equal(view.state.get(id(499,'d')).fields.title,'Offline');assert.equal(view.state.get(id(1,'d')).fields.title.startsWith('A'),true);
+ }
 });

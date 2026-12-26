@@ -223,7 +223,20 @@ Bewijs met verzonnen gegevens: `tests/history-decision-volume.test.js`, klein en
 Lokaal gemeten op 10.000 wijzigingen (Node 22, geen platformbewijs): wijzigen 5,5 s, samenvoegen 9 s, een nieuw conflict samenvoegen 10 s, kiezen 14 s. De eerder genoemde grens van 9 wijzigingen per apparaat bij een echt conflict (M2.7f) geldt hier niet meer.
 
 Nog open:
-- `CHECKPOINT_REPLAY_LIMIT` (WP2.4): observatiepunten × wijzigingen boven 2.000.000 weigert elke volgende wijziging, bijvoorbeeld 200 punten bij 10.000 wijzigingen. Bestond al; hier niet gewijzigd omdat WP2.4 is geaccepteerd. Vraagt een besluit van Geert vóór schema 2.
+- `CHECKPOINT_REPLAY_LIMIT` (WP2.4): opgelost in M2.7h na akkoord van Geert.
 - Een conflict waarna een apparaat op dezelfde tak heeft doorgewerkt, kan nog niet worden gekozen (`UNSUPPORTED_SELECTION_DESCENDANTS`, WP2.3). Bestond al.
+
+WP2.1 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 22%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7h — observatiepunten en een lang offline apparaat (26 december 2026)
+Geert gaf akkoord om de limiet op observatiepunten uit WP2.4 aan te passen. Voorheen weigerde de kluis bij 200 punten en 10.000 wijzigingen elke volgende wijziging. De oude grenstest is daarom vervangen.
+
+Daarbij gevonden en hersteld: had één apparaat een wijziging gemaakt en was het daarna lang offline, terwijl twee andere bleven samenvoegen, dan werd samenvoegen geweigerd (`REPLAY_LIMIT`, 10.000 wijzigingen in 500 rondes).
+
+Bewijs met verzonnen gegevens: vijf nieuwe of vervangen tests. Vergeleken met `ca53c61`, met echte en vervalste punten en structurele wijzigingen op vier apparaten. De eerste versie accepteerde een punt met een overbodige voorganger; dat is hersteld en heeft een eigen test. Daarna nul verschillen in circa 190.000 vergelijkingen. Twee voorzorgen in `ordersAlike` maakten in deze proef nergens verschil; zij zijn dus beredeneerd, niet door een falende proef aangetoond. De vergelijking staat niet in de repo.
+
+Lokaal gemeten (Node 22, geen platformbewijs), 10.000 wijzigingen en 260 punten: wijzigen 6 s, samenvoegen 10 s.
+
+Bekende grens: voegen twee apparaten elke ronde allebei een structurele wijziging toe die niet los te zien is, zoals een subtaak, terwijl een derde lang offline is, dan geldt nog de volledige berekening met de limiet van 2.000.000.
 
 WP2.1 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 22%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
