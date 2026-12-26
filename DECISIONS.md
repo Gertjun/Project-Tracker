@@ -107,3 +107,12 @@ Aanleiding: [NO-GO voor WP2.1](https://github.com/Gertjun/Project-Tracker/pull/1
 - **Leegmaken:** optionele getallen, kleur en projectkalender mogen weer leeg (`null`).
 
 Schema 2 blijft niet actief. Er zijn geen bestaande gegevens in dit model, dus er is geen migratie nodig.
+
+### PT-D19 — Samenvoegen na een gemiste of dubbele conflictkeuze (voorstel 26 december 2026, nog niet geaccepteerd)
+Aanleiding: de WP2.3-punten uit de [beoordeling van PR #3](https://github.com/Gertjun/Project-Tracker/pull/3#issuecomment-8092183291). Geert gaf op 26 december opdracht om alle bevindingen te herstellen. De keuzes hieronder zijn een voorstel tot de beoordeling klaar is.
+- **Keuze gemist, ander werk:** alles wat een apparaat intussen deed telt mee, ook status, voortgang, nieuwe taken en archiveren. Voorwaarde blijft dat niemand anders ongezien aan hetzelfde record schreef.
+- **Keuze gemist, zelfde record:** samenvoegen wordt niet meer geweigerd. Er verschijnt een conflict (`late-change`) tussen de eerdere keuze en de late wijzigingen. De gebruiker houdt de keuze, of past een of meer late wijzigingen alsnog toe.
+- **Twee apparaten kozen allebei:** beide mogen al hebben doorgewerkt. De gebruiker kiest één van de twee keuzes; het latere werk van beide blijft behouden. Wat niet op die keuze past, komt terug als `late-change`.
+- **Geen automatische winnaar.** Tot er gekozen is, is de hele leesstand onbekend en kan er niets bij. Alle wijzigingen blijven in de historie.
+
+Dit verruimt M2.6k en M2.6l uit het fase-2-contract. Het opslagformaat verandert niet; een keuze mag voortaan ook een eerdere keuze samen met late wijzigingen noemen.
