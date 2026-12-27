@@ -71,7 +71,7 @@ export function observationAt(events,checkpoints,observedAt){
 // the history for each of them. This only establishes that a checkpoint is
 // right. Whatever is not established here is judged by the exhaustive replay
 // below, which alone decides on a refusal and its error code.
-function establishedCheckpoints(index,events,checkpoints,decisions){
+function establishedCheckpoints(index,events,checkpoints,decided){
   const established=new Set(),byFrontier=new Map(),groups=new Map();
   for(const cp of checkpoints){
     try{checkpointMetadata(cp);}catch{continue;}
@@ -83,9 +83,9 @@ function establishedCheckpoints(index,events,checkpoints,decisions){
     byFrontier.get(key).rows.push(cp);
   }
   const resolutions=index.order.filter(e=>e.type==='resolution');
-  if(resolutions.length&&byFrontier.size&&!decisions){
-    decisions=new Map();
-    try{projectHistory(events,{decisions});}catch(error){if(!(error instanceof HistoryError))throw error;}
+  if(resolutions.length&&byFrontier.size&&!decided){
+    decided=new Map();
+    try{projectHistory(events,{decided});}catch(error){if(!(error instanceof HistoryError))throw error;}
   }
   const texts=new WeakMap();
   const textOf=record=>{let text=texts.get(record);if(text===undefined)texts.set(record,text=canonicalString(record));return text;};
@@ -93,7 +93,7 @@ function establishedCheckpoints(index,events,checkpoints,decisions){
   for(const {frontier,rows} of byFrontier.values()){
     const observed=resolutions.filter(e=>sees(frontier,e.eventId)),anchor=observed.at(-1)?.eventId??null;
     // Rival decisions without a review have no certain state.
-    if(anchor&&(!decisions.has(anchor)||!observed.every(e=>e.eventId===anchor||index.happensBefore(e.eventId,anchor))))continue;
+    if(anchor&&(!decided.has(anchor)||!observed.every(e=>e.eventId===anchor||index.happensBefore(e.eventId,anchor))))continue;
     if(!groups.has(anchor))groups.set(anchor,[]);
     groups.get(anchor).push({frontier,answer(records){
       const expected=records.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
@@ -114,8 +114,8 @@ function establishedCheckpoints(index,events,checkpoints,decisions){
       reach.set(actor,furthest);
     }
     const order=index.order.filter(e=>e.actorSeq<=reach.get(e.actorId)&&
-      !(anchor&&(e.eventId===anchor||index.happensBefore(e.eventId,anchor))));
-    probeObserved(index,anchor,anchor?decisions.get(anchor):null,order,probes);
+      !(anchor&&decided.get(anchor).covered.has(e.eventId)));
+    probeObserved(index,anchor,decided,order,probes);
   }
   return established;
 }
@@ -124,10 +124,10 @@ function establishedCheckpoints(index,events,checkpoints,decisions){
 // Established checkpoints cost no replay, so a valid collection cannot use up
 // the budget and lock the vault.
 export const MAX_CHECKPOINT_REPLAY_EVENTS=2_000_000;
-function assertCheckpointsUsing(events,checkpoints,fullProjection,decisions){
+function assertCheckpointsUsing(events,checkpoints,fullProjection,decided){
   requireThat(Array.isArray(checkpoints)&&checkpoints.length<=LIMITS.checkpoints,'CHECKPOINT_LIMIT','Te veel observatiepunten.');
   const index=indexEvents(events),seen=new Set();let work=0;
-  const getSnapshot=reuseCheckpointSnapshot(index,fullProjection),established=establishedCheckpoints(index,events,checkpoints,decisions);
+  const getSnapshot=reuseCheckpointSnapshot(index,fullProjection),established=establishedCheckpoints(index,events,checkpoints,decided);
   for(const cp of checkpoints){
     requireThat(cp&&uuid(cp.id)&&!seen.has(cp.id)&&!index.byId.has(cp.id),'CHECKPOINT_ID_COLLISION','Dubbele of ongeldige checkpointidentiteit.');
     seen.add(cp.id);
@@ -145,8 +145,8 @@ export function assertCheckpoints(events,checkpoints){
 // Keep the trusted full replay private to this synchronous call; callers
 // cannot supply a projection or a cached state as validation evidence.
 export function projectAndAssertCheckpoints(events,checkpoints){
-  const decisions=new Map(),projection=projectHistory(events,{decisions});
-  assertCheckpointsUsing(events,checkpoints,projection,decisions);
+  const decided=new Map(),projection=projectHistory(events,{decided});
+  assertCheckpointsUsing(events,checkpoints,projection,decided);
   return projection;
 }
 export function unionCheckpoints(events,a,b){

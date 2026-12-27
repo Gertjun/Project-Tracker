@@ -8,6 +8,21 @@ import {inspectConflicts} from './conflicts.js';
 import {emptyState,applyEffects,createReplay} from '../domain/state.js';
 const sorted=x=>[...new Set(x)].sort();
 const effectOrder=(a,b)=>a.entityId<b.entityId?-1:a.entityId>b.entityId?1:0;
+// The joint effect of selected commands, one per record. Later edits may build
+// on earlier ones; edits that did not see each other must not contradict, since
+// neither the fixed order nor a clock may pick the winner.
+export function combineEffects(index,selected){
+  const combined=new Map();
+  for(const event of index.order)if(selected.includes(event.eventId))for(const effect of event.effects){
+    const old=combined.get(effect.entityId);
+    if(!old){combined.set(effect.entityId,{effect,sources:[{event,effect}]});continue;}
+    const compatible=effect.action==='patch'&&['create','patch'].includes(old.effect.action)&&old.sources.every(x=>index.happensBefore(x.event.eventId,event.eventId)||
+      x.effect.action==='patch'&&Object.keys(effect.values).every(k=>!Object.hasOwn(x.effect.values,k)||equal(x.effect.values[k],effect.values[k])));
+    requireThat(compatible,'OVERLAPPING_SELECTION','Geselecteerde commando’s overlappen; kies er minder.');
+    old.effect={...old.effect,values:{...old.effect.values,...effect.values}};old.sources.push({event,effect});
+  }
+  return [...combined.values()].map(x=>x.effect).sort(effectOrder).map(canonical);
+}
 export function selectionPlan(events,selectedEventIds){
   const index=indexEvents(events);
   requireThat(index.order.every(e=>e.type==='command'),'UNSUPPORTED_SELECTION_HISTORY','Selectie na eerdere resoluties nog niet ondersteund.');

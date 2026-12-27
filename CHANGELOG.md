@@ -5,6 +5,7 @@
 - Het open scherm blijft staan bij een ander venster; start- en herstelschermen staan in het midden.
 - Schema 1 blijft actief. Er is nog geen projectregistratie.
 - Geïsoleerde schema-2-kandidaat: formele registraties, een eerdere conflictkeuze, veel observatiepunten, een lang offline apparaat of losse wijzigingen bij een open conflict zetten een kluis niet meer vast; geen wijziging aan de actieve app.
+- Geïsoleerde schema-2-kandidaat: een gemiste of dubbele conflictkeuze blokkeert samenvoegen niet meer; geen wijziging aan de actieve app.
 
 ## 0.1.2 — officiële Core v1.11.0 (ontwikkelkandidaat)
 - Geïsoleerde fase-2-kandidaat: besluitvervangingslinks mogen geen cyclus vormen, ook niet via archivering; geen actieve schema- of UI-wijziging.

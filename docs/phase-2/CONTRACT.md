@@ -126,3 +126,14 @@ Observatiepunten worden in één doorgang per conflictkeuze met de herberekende 
 Vervangt `ordersAlike` uit M2.7h. Komen takken samen, dan wordt de geziene historie nog steeds in de ene vaste volgorde nagerekend. Twee opeenvolgende samenvoegingen delen bijna die hele volgorde. `createLanes` in `projection.js` vergelijkt daarom de reeks met eerdere reeksen en hervat bij de laatst bewaarde stand vóór het eerste verschil. Alles daarna wordt gewoon nagerekend: zelfde volgorde, zelfde stand, zelfde weigering. Er is geen lijst meer van wijzigingen die onderling verwisselbaar zijn, dus een nieuwe globale invariant vraagt hier geen herbeoordeling. Er blijven hoogstens zes reeksen bewaard, met steeds minder tussenstanden naar achteren.
 
 Bij een open conflict worden alle wijzigingen zonder onafhankelijke wijziging in hun verleden in één doorgang gecontroleerd. Alleen de onafhankelijke wijzigingen krijgen de uitgebreide inspectie; volgt er een op de vorige van hetzelfde apparaat, dan volstaat de stand die de vorige achterliet.
+
+## M2.7j – laat werk en dubbele keuzes (voorstel PT-D19)
+Vervangt de weigeringen uit M2.6k en M2.6l en de weigering van ongereviewde afstammelingen uit M2.6e en M2.6i. `projectHistory` houdt per keuze bij waar zij voor staat (`decisionEntry`): de stand, welke wijzigingen daarin zijn afgehandeld en welke daarvan geen effect hebben.
+
+Laat werk is werk dat de laatste keuze niet zag. `observedTargets` controleert elke wijziging eerst op precies haar eigen verleden, ook als dat eerdere keuzes bevat. `notCarried` bepaalt daarna wat op de gekozen stand niet houdbaar is: het hele record moet gelijk zijn aan wat de wijziging zag, niemand anders mag er ongezien aan hebben geschreven, en het resultaat moet geldig zijn. Twee keuzes met exact dezelfde inhoud gelden daarbij als dezelfde keuze.
+
+- Alles houdbaar: het werk hoort gewoon bij het segment na de keuze.
+- Iets niet houdbaar: conflict `late-change`, met de keuze en de betrokken commando's in `eventIds`. De resolutie noemt ze allemaal in `resolves`. `selectedEventIds` is óf alleen de keuze, óf een of meer late commando's; meerdere wijzigingen van één record worden dan samengenomen. Per resolutie hoogstens 255 late commando's, de rest volgt in een volgende keuze. Een niet-houdbare historische registratie kan niet alsnog worden toegepast; zij blijft in de historie.
+- Een beoordeling van rivaliserende keuzes noemt nog steeds exact alle rivalen, maar mag ook later werk hebben gezien. Botst dat werk onderling, dan is de beoordeling geldig en volgt een gewoon conflict.
+
+Een commando dat een open `late-change` of open rivalen zag zonder keuze blijft ongeldig. Onafhankelijke wijzigingen naast niet-houdbaar laat werk blijven geweigerd. Verschillende conflictbases (`UNSUPPORTED_RESOLUTION_CHAIN`), een volgende conflictkeuze bovenop een onbeoordeelde rivaal en doorwerken na een botsende wijziging (`UNSUPPORTED_SELECTION_DESCENDANTS`) zijn niet gewijzigd.

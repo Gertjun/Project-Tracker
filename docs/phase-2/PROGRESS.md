@@ -251,3 +251,17 @@ Lokaal gemeten (Node 22, geen platformbewijs): 10.000 wijzigingen met in elke ro
 Bekende grens: nieuwe taken en andere structurele wijzigingen controleren nog steeds de hele stand. Werken vijf apparaten duizenden wijzigingen lang door zonder ooit een gezamenlijk moment, dan duurt dat minuten.
 
 De bouwer is de sessie die `a72e29b` beoordeelde. WP2.1 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 22%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7j — gemiste en dubbele conflictkeuzes, WP2.3 (26 december 2026)
+Herstelt de WP2.3-punten uit de [beoordeling van `a72e29b`](https://github.com/Gertjun/Project-Tracker/pull/3#issuecomment-8092183291), volgens voorstel PT-D19. Aparte branch bovenop PR #3.
+
+Bewijs met verzonnen gegevens: zeven nieuwe tests in `tests/history-late-choices.test.js`. In negen bestaande tests is een verwachte weigering vervangen door het nieuwe gedrag; dat is een bewuste contractwijziging. Daarnaast ruim 130.000 willekeurige samenvoegingen. Waar `a72e29b` een kluis aanvaardde, is de uitkomst gelijk. De volgorde van samenvoegen maakt niet uit, elke aanvaarde wijziging geldt op precies wat zij zag, en elk `late-change`-conflict en elke dubbele keuze was af te handelen. Die proef staat niet in de repo.
+
+Lokaal gemeten (Node 22, geen platformbewijs), circa 10.000 wijzigingen: 300 late wijzigingen samenvoegen 1 s, met 280 botsingen 4 s.
+
+Nog open in WP2.3, bestond al:
+- Werkt een apparaat na een botsende wijziging door, dan is het conflict nog niet te kiezen (`UNSUPPORTED_SELECTION_DESCENDANTS`). In de willekeurige proef was dit veruit de meest voorkomende blokkade.
+- Kiezen twee apparaten voor hetzelfde conflict terwijl één van beide al een extra wijziging had ontvangen, dan wordt samenvoegen geweigerd (`UNSUPPORTED_RESOLUTION_CHAIN`).
+- Twee keuzes, waarna één apparaat al een volgend conflict koos: samenvoegen wordt geweigerd (`INVALID_RESOLUTION_REVIEW`).
+
+WP2.3 blijft open. Formeel 22%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
