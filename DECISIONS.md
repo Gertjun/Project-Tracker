@@ -138,3 +138,13 @@ Geert accepteert op 27 december 2026 de voorstellen PT-D18, PT-D19 en PT-D20 hie
 - PT-D20 wijzigt een grens uit WP2.1: één keuze mag 10.000 wijzigingen noemen. Geert accepteert dat mee.
 - WP2.3 blijft open. PT-D21 (PR #6) is niet geaccepteerd; die PR kreeg een [NO-GO](https://github.com/Gertjun/Project-Tracker/pull/6#issuecomment-8115705577).
 - Schema 2 blijft uit, in elk geval tot PR #6 is hersteld en opnieuw beoordeeld. Fase 3, release en publicatie vragen apart akkoord.
+
+### PT-D21 — Keuzes op verschillende basis (voorstel 27 december 2026, nog niet geaccepteerd)
+Laatste drie bekende blokkades van WP2.3 uit PR #5. De keuzes hieronder zijn een voorstel tot de beoordeling klaar is.
+- **Twee apparaten losten verschillende conflicten op, of hetzelfde conflict met andere informatie:** samenvoegen lukt. De gebruiker kiest welke keuze de basis is.
+- **De andere keuze blijft gelden waar de basis niets over zegt.** Twee keuzes over verschillende taken blijven dus allebei behouden. Spreken meerdere niet-gekozen keuzes elkaar tegen, dan is dat conflict weer open.
+- **Losse projectwijziging tijdens een open conflict:** blokkeert geen keuze en geen samenvoeging meer, ook niet als dat apparaat de keuze miste. Wijzigde iemand anders hetzelfde project, dan volgt een vraag.
+- **Een keuze die ook met ander werk botst** kan nu altijd gemaakt worden; over dat andere werk volgt een aparte vraag.
+- **Verduidelijking (herstel na NO-GO):** werk dat de gekozen keuze wél zag en liet meetellen, blijft meetellen. Had zij die vraag nog niet beantwoord, dan komt de vraag terug. De andere keuze kan dat werk niet weglaten.
+- **Verduidelijking (herstel na de tweede NO-GO):** liet één niet-gekozen keuze werk meetellen en liet een andere het weg, dan blijft het meetellen of komt het terug als vraag.
+- **Verduidelijking (herstel na de tweede NO-GO):** gaat een conflict over iets dat na een ander conflict is gemaakt of gewijzigd, dan zijn beide in één keer te kiezen. Bestaat het onderwerp door de gekozen kant niet meer, of was het daar anders, dan volgt over dat tweede conflict een aparte vraag.
