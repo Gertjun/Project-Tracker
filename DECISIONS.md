@@ -125,3 +125,16 @@ Geert gaf op 26 december akkoord om dit op te lossen. De keuzes hieronder zijn e
 - **Tegenstrijdige wijzigingen van twee apparaten** kunnen niet samen worden gekozen. De volgorde beslist nooit.
 - **Voortbouwen op de gekozen versie zonder de keuze te hebben gezien** telt gewoon mee. In PT-D19 was dat nog een aparte vraag.
 - **Grens:** één keuze mag tot 10.000 wijzigingen noemen en toepassen, was 256. Een gewone wijziging houdt de grens van 256. Dit wijzigt een grens uit WP2.1.
+
+### Acceptatie van PT-D18, PT-D19 en PT-D20, en van WP2.1 (27 december 2026)
+Geert accepteert op 27 december 2026 de voorstellen PT-D18, PT-D19 en PT-D20 hierboven, en werkpakket WP2.1 (schema en controle). Hij gaf ook akkoord voor de merge naar `feature/phase-0-design`.
+
+| Besluit | Beoordeelde commit | Onafhankelijke beoordeling | Merge |
+|---|---|---|---|
+| PT-D18 en WP2.1 | `69b9400e8d31d88a3c228b0dd45128dda3f288ba` | [GO, PR #3](https://github.com/Gertjun/Project-Tracker/pull/3#issuecomment-8115704678) | `2556bf3b481b7884f954f6f19fe38395b58ba471` |
+| PT-D19 | `ab4635fae088329a9c9c1980cb3a26a5dcc37d1e` | [GO, PR #4](https://github.com/Gertjun/Project-Tracker/pull/4#issuecomment-8115704990) | `58b1e15706dbea89d45e03679378b08d3c514bc5` |
+| PT-D20 | `e8e09b071c1c815929626f51a8c0b1c0a24b6eff` | [GO, PR #5](https://github.com/Gertjun/Project-Tracker/pull/5#issuecomment-8115705276) | `546d2ee1d320d25da5c7262388a9d7efe2b64f3b` |
+
+- PT-D20 wijzigt een grens uit WP2.1: één keuze mag 10.000 wijzigingen noemen. Geert accepteert dat mee.
+- WP2.3 blijft open. PT-D21 (PR #6) is niet geaccepteerd; die PR kreeg een [NO-GO](https://github.com/Gertjun/Project-Tracker/pull/6#issuecomment-8115705577).
+- Schema 2 blijft uit, in elk geval tot PR #6 is hersteld en opnieuw beoordeeld. Fase 3, release en publicatie vragen apart akkoord.

@@ -1,5 +1,7 @@
 # Fase 2 – voortgang
-**Actuele stand 8 december 2026:** 22% formeel (14/54 WP), WP2.4 geaccepteerd. Zie formeel besluit onderaan. Onderstaande chronologie bevat historische standen.
+**Actuele stand 27 december 2026:** 25% formeel (15/54 WP), WP2.1 en WP2.4 geaccepteerd. Zie de laatste sectie.
+
+**Stand 8 december 2026:** 22% formeel (14/54 WP), WP2.4 geaccepteerd. Zie formeel besluit onderaan. Onderstaande chronologie bevat historische standen.
 Fase 1 formeel geaccepteerd op 5f326a7df7e446832d5fac38d65c2e40b26b32fd. Technisch en formeel 19% bij start. Ontwikkelbranch blijft feature/phase-0-design, PR #1. Geen merge, publicatie of SyncData.
 | WP | Status bij start |
 |---|---|
@@ -279,3 +281,15 @@ Nog open in WP2.3, bestond al:
 - Een onafhankelijke wijziging die later binnen het conflict valt, kan de keuze nog blokkeren.
 
 WP2.3 blijft open. Formeel 22%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## Acceptatie WP2.1 en merge van PR #3, #4 en #5 (27 december 2026)
+Geert accepteert WP2.1, PT-D18, PT-D19 en PT-D20; zie [DECISIONS](../../DECISIONS.md). Formele voortgang: **25%** (15/54 WP; fase 2: 2/6). WP2.2, 2.3, 2.5 en 2.6 blijven open.
+
+Bewijs met verzonnen gegevens: Node lokaal 167/167, 175/175 en 179/179 op de drie beoordeelde commits, en groene CI na elke merge. Niet getest: iPhone, iPad, Safari en Windows.
+
+Open vóór schema 2:
+- PR #6 (PT-D21): NO-GO, omdat later werk van de gekozen kant kon verdwijnen.
+- Snelheid bij circa 10.000 wijzigingen (Node): een gewone wijziging duurde 25 s bij 300 conflictkeuzes, en 80 tot 150 s in een zware proef met een lang offline apparaat.
+- Een keuzescherm moet bij een structureel conflict tonen welke wijzigingen vervallen.
+
+Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
