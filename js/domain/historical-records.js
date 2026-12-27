@@ -37,8 +37,12 @@ function predecessorFields(previous,supersedes,supersedesAll,reason,code){
   requireThat((previous[0]?.id||null)===supersedes,'INVALID_SUPERSEDES','Verwijs naar de actuele geobserveerde registratie.');
   return {supersedes};
 }
-export function attemptFields(events,{eventId,targetId,recordedAt,result,evidenceIds=[],reviewerLabel=null,candidateRef=null,supersedes=null,supersedesAll,reason=''},type='acceptanceAttempt'){
-  const index=indexEvents(events),frontier=index.frontier,{history,state}=observed(events,frontier);
+export function attemptFields(events,input,type='acceptanceAttempt'){
+  const {frontier}=indexEvents(events),{history,state}=observed(events,frontier);
+  return expectedAttempt({frontier,state,revisions:ids=>revisionRefs(history,ids)},input,type);
+}
+// One rule for creating and for checking. The caller supplies what was observed.
+function expectedAttempt({frontier,state,revisions},{eventId,targetId,recordedAt,result,evidenceIds=[],reviewerLabel=null,candidateRef=null,supersedes=null,supersedesAll,reason=''},type){
   const scope=leafScope(state,targetId);
   requireThat(type==='testRecord'||scope.content.acceptanceRequired===true,'NOT_APPLICABLE','Geen formele acceptatiescope.');
   const criterionIds=scope.criteria.map(r=>r.id),ev=[...evidenceIds].sort();
@@ -48,12 +52,16 @@ export function attemptFields(events,{eventId,targetId,recordedAt,result,evidenc
   const predecessors=predecessorFields(previous,supersedes,supersedesAll,reason,'AMBIGUOUS_ATTEMPTS');
   if(result==='reopened')requireThat(previous.length===1&&previous[0].fields.result==='accepted','INVALID_REOPEN','Alleen een geaccepteerde poging kan worden heropend.');
   if(type==='acceptanceAttempt'&&result==='accepted')requireThat(ev.length>0||reason.trim().length>0,'MISSING_ACCEPTANCE_BASIS','Leg bewijs of expliciete motivering vast.');
-  return {targetId,criterionIds,scopeRevision:eventId,criterionRevisionRefs:revisionRefs(history,criterionIds),
-    evidenceIds:ev,evidenceRevisionRefs:revisionRefs(history,ev),observedFrontier:frontier,recordedAt,result,reviewerLabel,candidateRef,...predecessors,reason};
+  return {targetId,criterionIds,scopeRevision:eventId,criterionRevisionRefs:revisions(criterionIds),
+    evidenceIds:ev,evidenceRevisionRefs:revisions(ev),observedFrontier:frontier,recordedAt,result,reviewerLabel,candidateRef,...predecessors,reason};
+}
+function baselineProject(state,projectId){
+  const project=state.get(projectId);
+  requireThat(project?.type==='project'&&live(project),'INVALID_BASELINE_SCOPE','Actief project vereist.');
+  return project;
 }
 export function baselineSnapshot(events,projectId,frontier=indexEvents(events).frontier){
-  const {state}=observed(events,frontier),project=state.get(projectId);
-  requireThat(project?.type==='project'&&live(project),'INVALID_BASELINE_SCOPE','Actief project vereist.');
+  const {state}=observed(events,frontier),project=baselineProject(state,projectId);
   const calendar=project.fields.calendar||{timeZone:'Europe/Amsterdam',mode:'weekdays',holidays:[]};
   const items=sortIds([...state.values()].filter(r=>r.type==='workItem'&&r.fields.projectId===projectId&&activeScope(state,r.id)).map(r=>({
     id:r.id,parentId:r.fields.parentId,kind:r.fields.kind,title:r.fields.title,weight:r.fields.weight,
@@ -65,28 +73,100 @@ export function baselineSnapshot(events,projectId,frontier=indexEvents(events).f
     (itemIds.has(r.fields.predecessorId)||itemIds.has(r.fields.successorId))).map(r=>({id:r.id,...r.fields})));
   return canonical({projectId,frontier:[...frontier],calendar,scopeUnitLabel:project.fields.scopeUnitLabel??null,items,dependencies});
 }
-export function baselineFields(events,{projectId,title,reason,recordedAt,supersedes=null,supersedesAll}){
-  const frontier=indexEvents(events).frontier,{state}=observed(events,frontier);
-  baselineSnapshot(events,projectId,frontier);
+export function baselineFields(events,input){
+  const {frontier}=indexEvents(events),{state}=observed(events,frontier);
+  return expectedBaseline({frontier,state},input);
+}
+function expectedBaseline({frontier,state},{projectId,title,reason,recordedAt,supersedes=null,supersedesAll}){
+  baselineProject(state,projectId);
   const predecessors=predecessorFields(tips(state,'baseline',projectId),supersedes,supersedesAll,reason,'AMBIGUOUS_BASELINES');
   return {projectId,title,reason,recordedAt,observedFrontier:frontier,...predecessors};
 }
 const historical=new Set(['acceptanceAttempt','testRecord','baseline']);
+// What a registration may depend on, read from the writes it observed instead of
+// replaying the whole history for each one. Every record is folded from its own
+// writes in topological order. This is only a VIEW: whether the observed history
+// is conflict-free is decided by projectHistory/inspectConflicts, which every
+// admission path also runs on all events.
+function createObservedView(index){
+  const writes=new Map(),children=new Map(),criteria=new Map(),records=new Map(),resolutions=[],suppressedFor=new Map();
+  const add=(map,key,id)=>{if(key==null)return;if(!map.has(key))map.set(key,new Set());map.get(key).add(id);};
+  for(const event of index.order){
+    if(event.type==='resolution')resolutions.push(event);
+    for(const effect of event.effects){
+      const {entityId:id,entityType:type,values}=effect;
+      if(!writes.has(id))writes.set(id,[]);
+      writes.get(id).push({event,effect});
+      if(type==='workItem')add(children,values?.parentId,id);
+      if(type==='criterion')add(criteria,values?.targetId,id);
+      if(historical.has(type))add(records,type+':'+(values.targetId??values.projectId),id);
+    }
+  }
+  // Commands that an observed decision did not select. A review can itself
+  // reject an earlier decision; then that decision no longer rejects anything.
+  function suppressedBy(eventId){
+    const seen=resolutions.filter(e=>index.happensBefore(e.eventId,eventId)),key=seen.map(e=>e.eventId).join();
+    if(!suppressedFor.has(key)){
+      const suppressed=new Set();
+      for(const e of seen.reverse())if(e.selectedEventIds&&!suppressed.has(e.eventId))
+        for(const id of e.resolves)if(!e.selectedEventIds.includes(id))suppressed.add(id);
+      suppressedFor.set(key,suppressed);
+    }
+    return suppressedFor.get(key);
+  }
+  return function observedBy(event){
+    const suppressed=suppressedBy(event.eventId),cache=new Map();
+    const seen=id=>(writes.get(id)||[]).filter(w=>index.happensBefore(w.event.eventId,event.eventId));
+    function record(id){
+      if(cache.has(id))return cache.get(id);
+      let out;
+      for(const {event:source,effect} of seen(id)){
+        // A selection repeats the commands it keeps; those already count themselves.
+        if(suppressed.has(source.eventId)||source.selectedEventIds)continue;
+        const {action,entityType:type,values}=effect;
+        if(action==='create')out={id,type,fields:{...values}};
+        else if(out)out={...out,fields:action==='patch'?{...out.fields,...values}:{...out.fields,archived:action==='archive'}};
+      }
+      cache.set(id,out);return out;
+    }
+    // Only the records the rules below look at; candidates are filtered there
+    // on their observed fields, so an extra candidate is harmless.
+    function state(type,fields){
+      const key=fields.targetId??fields.projectId,rows=new Map();
+      const include=id=>{const r=id==null?undefined:record(id);if(r)rows.set(id,r);return r;};
+      let item=include(key);
+      if(item?.type==='workItem'){
+        include(item.fields.projectId);
+        while(item?.fields.parentId&&!rows.has(item.fields.parentId))item=include(item.fields.parentId);
+        for(const id of children.get(key)||[])include(id);
+        for(const id of criteria.get(key)||[])include(id);
+      }
+      for(const id of fields.evidenceIds||[])include(id);
+      include(fields.reviewerLabel);
+      for(const id of records.get(type+':'+key)||[])include(id);
+      return rows;
+    }
+    const revisions=ids=>ids.map(id=>({id,eventIds:seen(id).map(w=>w.event.eventId).sort()}));
+    return {state,revisions};
+  };
+}
 export function assertHistoricalRecords(events){
-  const index=indexEvents(events);let work=0;
+  const index=indexEvents(events);let view=null;
   for(const event of index.order){
     const records=event.effects.filter(e=>historical.has(e.entityType));
     if(!records.length)continue;
-    work+=Math.max(1,events.length)*records.length;
-    requireThat(work<=200000,'RECORD_REPLAY_LIMIT','Historische registratiecontrole overschrijdt de werklimiet.');
     requireThat(event.type==='command'&&records.length===event.effects.length,'MIXED_RECORD_COMMAND','Beoordeling/baseline moet afzonderlijk van inhoudswijzigingen worden vastgelegd.');
-    const past=index.closure(event.parentEventIds),targets=new Set();
+    const frontier=event.parentEventIds,targets=new Set();
+    requireThat(frontier.every(a=>frontier.every(b=>!index.happensBefore(a,b))),'UNKNOWN_RECORD_SCOPE','Geen verifieerbare waarneming.');
+    view??=createObservedView(index);
+    const observedView=view(event);
     for(const effect of records){
       const f=effect.values,type=effect.entityType,key=type+':'+(f.targetId||f.projectId);
-      requireThat(effect.action==='create'&&!targets.has(key)&&f.recordedAt===event.recordedAt&&equal(f.observedFrontier,event.parentEventIds),
+      requireThat(effect.action==='create'&&!targets.has(key)&&f.recordedAt===event.recordedAt&&equal(f.observedFrontier,frontier),
         'INVALID_RECORD_OBSERVATION','Historische registratie wijkt af van commandogrens.');
       targets.add(key);
-      const expected=type==='baseline'?baselineFields(past,f):attemptFields(past,{...f,eventId:event.eventId},type);
+      const source={frontier,state:observedView.state(type,f),revisions:observedView.revisions};
+      const expected=type==='baseline'?expectedBaseline(source,f):expectedAttempt(source,{...f,eventId:event.eventId},type);
       requireThat(equal(expected,f),'INVALID_RECORD_REVISIONS','Registratie verwijst niet naar exacte geobserveerde revisies.');
     }
   }

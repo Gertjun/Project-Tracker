@@ -3,7 +3,7 @@
 // No domain writes or sync installation are authorized by this inspection.
 import {HistoryError,equal,requireThat} from '../data/schema.js';
 import {indexEvents} from './causality.js';
-import {projectUncontested,createWriteIndex} from './projection.js';
+import {projectUncontested,createWriteIndex,verifyObserved,MAX_REPLAY_WORK} from './projection.js';
 import {emptyState,applyEffects,assertState,createReplay} from '../domain/state.js';
 import {assertHistoricalRecords} from '../domain/historical-records.js';
 const sorted=x=>[...new Set(x)].sort();
@@ -40,17 +40,41 @@ export function assertIndependentEffects(prior,effects){
     'UNSAFE_CONFLICT_WRITE','Alleen niet-getroffen projecten en niet-relationele velden zijn toegestaan.');
   return applyEffects(prior.safeState,effects);
 }
-export function inspectConflicts(events,{workLimit=200000}={}){
+// Only for a history that the single walk could NOT verify: the exhaustive walk
+// then merely looks for the exact reason to refuse it. Whatever is verified has
+// the same budget as any other projection, also while a conflict is open.
+const REFUSAL_WORK=200_000;
+// Commands that carry, or observe, an independent write during an open conflict.
+// All others form a causally closed history that is verified in a single walk.
+function independentPart(order){
+  const marked=new Set();
+  for(const e of order)if(e.independent===true||e.parentEventIds.some(id=>marked.has(id)))marked.add(e.eventId);
+  return marked;
+}
+// The safe read state that each independent write leaves behind. The next write
+// on the same device observes exactly that, so it needs no new inspection.
+function independentStates(){
+  const after=new Map();
+  return {
+    prior:event=>event.parentEventIds.length===1?after.get(event.parentEventIds[0]):undefined,
+    accept(event,prior){after.set(event.eventId,{status:'conflict',safeState:assertIndependentEffects(prior,event.effects)});}
+  };
+}
+const knownProjection=(state,frontier)=>({status:'known',state,frontier,conflicts:[],blockedEventIds:[],unknownEntityIds:[],safeState:state});
+export function inspectConflicts(events,{workLimit=MAX_REPLAY_WORK}={}){
   requireThat(Number.isSafeInteger(workLimit)&&workLimit>0,'REPLAY_LIMIT','Ongeldige replaylimiet.');
   const index=indexEvents(events);
   requireThat(index.order.every(e=>e.type==='command'),'UNSUPPORTED_CONFLICT_INSPECTION','Meerdere resoluties vereisen nog een uitgebreid replaycontract.');
-  let work=0;
-  const charge=(n=1)=>requireThat((work+=n)<=workLimit,'REPLAY_LIMIT','Conflictinspectie overschrijdt de veilige werklimiet.');
-  const verified=new Set();
-  let linear=true,previous=null,linearReplay=createReplay();
+  const verified=new Set(),marked=independentPart(index.order),independents=independentStates();
+  const observed=verifyObserved({...index,order:index.order.filter(e=>!marked.has(e.eventId))},emptyState(),{workLimit});
+  let work=0;const limit=observed?workLimit:Math.min(workLimit,REFUSAL_WORK);
+  const charge=(n=1)=>requireThat((work+=n)<=limit,'REPLAY_LIMIT','Conflictinspectie overschrijdt de veilige werklimiet.');
+  if(observed?.status==='known'&&!marked.size){assertHistoricalRecords(events);return knownProjection(observed.state,index.frontier);}
+  let linear=!observed,previous=null,linearReplay=createReplay();
   // Validate in topological order. Only already verified independent events
   // may bypass causal blocking in a smaller observed prefix.
   for(const event of index.order){
+    if(observed&&!marked.has(event.eventId))continue;
     if(linear&&(!previous||index.happensBefore(previous,event.eventId))){
       charge();
       requireThat(event.independent!==true,'INVALID_INDEPENDENT_CONTEXT','Onafhankelijke wijziging vereist een geobserveerd conflict.');
@@ -58,13 +82,15 @@ export function inspectConflicts(events,{workLimit=200000}={}){
       continue;
     }
     linear=false;
+    const known=event.independent===true&&independents.prior(event);
+    if(known){charge();independents.accept(event,known);verified.add(event.eventId);continue;}
     charge(Math.max(1,events.length));
     const past=index.closure(event.parentEventIds);
     const prior=event.independent===true||past.some(e=>e.independent===true)
       ? inspectProjection(indexEvents(past),charge,verified)
       : projectUncontested(past);
     if(event.independent===true){
-      assertIndependentEffects(prior,event.effects);
+      independents.accept(event,prior);
       verified.add(event.eventId);
     }else{
       requireThat(prior.status==='known','UNSUPPORTED_CONFLICT_DESCENDANT','Commando observeert een nog onopgelost conflict.');
@@ -167,15 +193,55 @@ function segmentView(index,order,anchor){
 // The same non-relational fields are validated by the private replay path.
 // No structural, progress, lifecycle, or acceptance changes are rebased.
 const lateTextPatch=x=>['project','workItem'].includes(x.entityType)&&x.action==='patch'&&Object.keys(x.values).every(k=>k==='title'||k==='description');
-export function inspectEpoch(index,anchor,baseState,order,{workLimit=200000}={}){
+// Same rules as the exhaustive walk in inspectEpoch, without a replay per event.
+// Returns null whenever a rule is not provably met; never a rejection.
+function verifyEpoch(index,anchor,baseState,order,prefix,reserved,workLimit,probes){
+  const segment=segmentView(index,order,anchor);
+  if(order.some(e=>e.type!=='command'||e.independent===true||e.effects.some(x=>x.action==='create'&&reserved.has(x.entityId))))return null;
+  const late=order.filter(e=>!index.happensBefore(anchor,e.eventId));
+  if(late.length&&!verifyLate(index,baseState,prefix,late,workLimit))return null;
+  return verifyObserved(segment,baseState,{workLimit,probes,anchor});
+}
+// Answer probes at frontiers whose latest decision is `anchor` (or that observe
+// no decision at all). Unanswered means: use the exhaustive projection.
+export function probeObserved(index,anchor,baseState,order,probes){
+  if(!anchor)return verifyObserved({...index,order},emptyState(),{probes});
+  const prefix=index.closure([anchor]);
+  const reserved=new Set(prefix.flatMap(e=>e.effects.filter(x=>x.action==='create').map(x=>x.entityId)));
+  return verifyEpoch(index,anchor,baseState,order,prefix,reserved,MAX_REPLAY_WORK,probes);
+}
+function verifyLate(index,baseState,prefix,late,workLimit){
+  if(!late.every(e=>e.effects.every(lateTextPatch)))return false;
+  // What the late branches observed themselves: commands only, no decision.
+  const tips=late.filter(e=>!late.some(x=>index.happensBefore(e.eventId,x.eventId)));
+  const past=index.order.filter(e=>tips.some(t=>t===e||index.happensBefore(e.eventId,t.eventId)));
+  if(past.some(e=>e.type!=='command'||e.independent===true))return false;
+  const prefixWrites=new Map(),lateWrites=new Map(),lateIds=new Set(late.map(e=>e.eventId));
+  const add=(map,event,effect)=>{if(!map.has(effect.entityId))map.set(effect.entityId,[]);map.get(effect.entityId).push({event,effect});};
+  for(const e of prefix)for(const effect of e.effects)add(prefixWrites,e,effect);
+  for(const e of late)for(const effect of e.effects)add(lateWrites,e,effect);
+  // Compare whole records, not just the edited field. Even if a value was
+  // reverted, an unobserved prefix write to a target remains a barrier.
+  const untouched=(event,prior)=>!lateIds.has(event.eventId)||event.effects.every(({entityId:id})=>{
+    const seen=x=>index.happensBefore(x.event.eventId,event.eventId),record=prior.read(id),base=baseState.get(id);
+    if(!record||!base||!(prefixWrites.get(id)||[]).every(seen))return false;
+    const fields=Object.assign({},base.fields,...lateWrites.get(id).filter(seen).map(x=>x.effect.values));
+    return equal(record,{...base,fields});
+  });
+  return verifyObserved({...index,order:past},emptyState(),{workLimit,onEvent:untouched})!==null;
+}
+export function inspectEpoch(index,anchor,baseState,order,{workLimit=MAX_REPLAY_WORK}={}){
   requireThat(Number.isSafeInteger(workLimit)&&workLimit>0,'REPLAY_LIMIT','Ongeldige replaylimiet.');
   const prefix=index.closure([anchor]),prefixIds=new Set(prefix.map(e=>e.eventId));
   const segmentIds=new Set(order.map(e=>e.eventId)),reserved=new Set(prefix.flatMap(e=>e.effects.filter(x=>x.action==='create').map(x=>x.entityId)));
-  let work=0;
-  const charge=(n=1)=>requireThat((work+=n)<=workLimit,'REPLAY_LIMIT','Resolutie-epoch overschrijdt de veilige werklimiet.');
-  const verified=new Set();
-  let linear=true,previous=anchor,linearReplay=createReplay(baseState);
+  const verified=new Set(),marked=independentPart(order),independents=independentStates();
+  const observed=verifyEpoch(index,anchor,baseState,order.filter(e=>!marked.has(e.eventId)),prefix,reserved,workLimit);
+  let work=0;const limit=observed?workLimit:Math.min(workLimit,REFUSAL_WORK);
+  const charge=(n=1)=>requireThat((work+=n)<=limit,'REPLAY_LIMIT','Resolutie-epoch overschrijdt de veilige werklimiet.');
+  if(observed?.status==='known'&&!marked.size)return knownProjection(observed.state,segmentView(index,order,anchor).frontier);
+  let linear=!observed,previous=anchor,linearReplay=createReplay(baseState);
   for(const e of order){
+    if(observed&&!marked.has(e.eventId))continue;
     charge();
     requireThat(e.type==='command'&&e.parentEventIds.every(id=>prefixIds.has(id)||segmentIds.has(id)),
       'UNSUPPORTED_RESOLUTION_CONTINUATION','Nieuwe commando’s moeten binnen de gecontroleerde historie vallen.');
@@ -224,10 +290,12 @@ export function inspectEpoch(index,anchor,baseState,order,{workLimit=200000}={})
       continue;
     }
     linear=false;
+    const known=e.independent===true&&independents.prior(e);
+    if(known){charge();independents.accept(e,known);verified.add(e.eventId);continue;}
     charge(Math.max(1,baseState.size+order.length));
     const past=index.closure(e.parentEventIds).filter(x=>segmentIds.has(x.eventId));
     const prior=inspectProjection(segmentView(index,past,anchor),charge,verified,baseState,[...prefix,...past]);
-    if(e.independent===true){assertIndependentEffects(prior,e.effects);verified.add(e.eventId);}
+    if(e.independent===true){independents.accept(e,prior);verified.add(e.eventId);}
     else{requireThat(prior.status==='known','UNSUPPORTED_CONFLICT_DESCENDANT','Commando observeert een nog onopgelost conflict.');applyEffects(prior.state,e.effects);}
   }
   return inspectProjection(segmentView(index,order,anchor),charge,verified,baseState,[...prefix,...order]);

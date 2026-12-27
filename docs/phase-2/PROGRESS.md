@@ -205,3 +205,49 @@ WP2.1/2.2 bronreview op geaccepteerde fase-0 ARCHITECTURE (blob 0687a3e574adea2e
 M2.7d exact `1a96ad817da8dbca88f2183a9c9f5a72ac4c4342` / tree `8f558d85651e9bb67d5bb63ec19ff1e6c41b2881`, [CI 48321945116](https://github.com/Gertjun/Project-Tracker/actions/runs/48321945116), job 148366564748 success: 140/140 Node, 0 fail/skip, distributie/pin/precache, foundation en volledige R09-vergelijkingscyclus groen. Subtests 129/130 acyclische besluitvervanging en concurrente union behouden alle events. Mediane hele procespiek RSS KiB referentie/kandidaat 585564/553336 (1 actor), 601768/606620 (2), 173172/163680 (branched). Geen native bewijs, geen R08/R09-sluiting.
 
 M2.7e test-only: vier aanvullende regressies voor exacte UUID/versie/collectiegrenzen, getypeerde registers en projectreferenties, veilige URL/target, en volledige payloadadmissie/migratie van malformed/incompatible envelopes. De twee grens-/registertestbodies uitgevoerd met exacte opgehaalde modulebodies, JSON-cloneshim: 69/69 asserties groen (33 wire, 36 register); URL en volledige candidate admission niet lokaal uitgevoerd (native URL/volledige ESM afhankelijkheden ontbreken), syntaxcontrole groen. Eerste preflightfixture genereerde negatieve recordedAt; vóór branchwrite gecorrigeerd. Onafhankelijke exacte CI vereist. Bovengrens envelope shape is geen claim dat een collectie van nulls of maximale runtimebelasting valide is. Geen runtime-, model-, schema-, appversie- of pinwijziging.
+
+## M2.7f — herstel na NO-GO WP2.1 (26 december 2026)
+Herstelt het blokkerende punt en de vier kleinere punten uit de [beoordeling](https://github.com/Gertjun/Project-Tracker/pull/1#issuecomment-8087156365). Keuzes staan als voorstel in PT-D18. Dit wijzigt ook `js/history/projection.js` uit het geaccepteerde WP2.4: alleen de rekenwijze, niet de uitkomst.
+
+Lokaal gemeten (Node 22, geen platformbewijs), 10.000 wijzigingen: registratiecontrole van 25–32 s met 20 acceptaties naar circa 0,2 s met 1.000 acceptaties. Een titel wijzigen duurt circa 3–4 s, samenvoegen circa 4–5 s.
+
+Open voor WP2.3: `inspectConflicts` weigert een samenvoeging met een echt conflict op 10.000 wijzigingen al bij 9 wijzigingen per apparaat (`REPLAY_LIMIT`). Bestond al en is hier niet gewijzigd. `compareLeafRevision` meldt bij veel latere wijzigingen nog `unknown`.
+
+WP2.1 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 22%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7g — herstel na tweede NO-GO WP2.1 (26 december 2026)
+Herstelt het blokkerende punt uit de [beoordeling van PR #3](https://github.com/Gertjun/Project-Tracker/pull/3#issuecomment-8088135087): na één conflictkeuze en één gewone samenvoeging liep de kluis vast op `REPLAY_LIMIT`. Raakt `projection.js`, `conflicts.js`, `selection.js` en `state.js`; alleen de rekenwijze, niet de uitkomst.
+
+Bewijs met verzonnen gegevens: `tests/history-decision-volume.test.js`, klein en op 10.000 wijzigingen met 2.100 registraties. Drie van de vier tests falen op `556e2ca`. Oud en nieuw gaven in circa 350.000 vergelijkingen, op willekeurige en deels ongeldige histories, geen verschil in uitkomst, stand of foutcode; drie bewust ingebouwde fouten werden wel gevonden. Die vergelijking staat niet in de repo.
+
+Lokaal gemeten op 10.000 wijzigingen (Node 22, geen platformbewijs): wijzigen 5,5 s, samenvoegen 9 s, een nieuw conflict samenvoegen 10 s, kiezen 14 s. De eerder genoemde grens van 9 wijzigingen per apparaat bij een echt conflict (M2.7f) geldt hier niet meer.
+
+Nog open:
+- `CHECKPOINT_REPLAY_LIMIT` (WP2.4): opgelost in M2.7h na akkoord van Geert.
+- Een conflict waarna een apparaat op dezelfde tak heeft doorgewerkt, kan nog niet worden gekozen (`UNSUPPORTED_SELECTION_DESCENDANTS`, WP2.3). Bestond al.
+
+WP2.1 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 22%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7h — observatiepunten en een lang offline apparaat (26 december 2026)
+Geert gaf akkoord om de limiet op observatiepunten uit WP2.4 aan te passen. Voorheen weigerde de kluis bij 200 punten en 10.000 wijzigingen elke volgende wijziging. De oude grenstest is daarom vervangen.
+
+Daarbij gevonden en hersteld: had één apparaat een wijziging gemaakt en was het daarna lang offline, terwijl twee andere bleven samenvoegen, dan werd samenvoegen geweigerd (`REPLAY_LIMIT`, 10.000 wijzigingen in 500 rondes).
+
+Bewijs met verzonnen gegevens: vijf nieuwe of vervangen tests. Vergeleken met `ca53c61`, met echte en vervalste punten en structurele wijzigingen op vier apparaten. De eerste versie accepteerde een punt met een overbodige voorganger; dat is hersteld en heeft een eigen test. Daarna nul verschillen in circa 190.000 vergelijkingen. Twee voorzorgen in `ordersAlike` maakten in deze proef nergens verschil; zij zijn dus beredeneerd, niet door een falende proef aangetoond. De vergelijking staat niet in de repo.
+
+Lokaal gemeten (Node 22, geen platformbewijs), 10.000 wijzigingen en 260 punten: wijzigen 6 s, samenvoegen 10 s.
+
+Bekende grens: voegen twee apparaten elke ronde allebei een structurele wijziging toe die niet los te zien is, zoals een subtaak, terwijl een derde lang offline is, dan geldt nog de volledige berekening met de limiet van 2.000.000.
+
+WP2.1 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 22%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7i — herstel na derde NO-GO WP2.1 (26 december 2026)
+Herstelt het blokkerende punt uit de [beoordeling van `a72e29b`](https://github.com/Gertjun/Project-Tracker/pull/3#issuecomment-8092183291): een lang offline apparaat werd geweigerd als de andere twee in circa 200 rondes dezelfde taak hadden gewijzigd. De bekende grens voor structurele wijzigingen uit M2.7h is hiermee ook weg. `ordersAlike` is vervallen. Ook hersteld: bij 10.000 wijzigingen en een open conflict werd een losse projecttitel na nul of één keer geweigerd.
+
+Bewijs met verzonnen gegevens: negen nieuwe tests, voor en na een conflictkeuze. Circa 210.000 vergelijkingen met `556e2ca`: geen verschil in uitkomst, stand of foutcode. Een bewust ingebouwde fout in het hervatten werd direct gevonden. De vergelijking staat niet in de repo.
+
+Lokaal gemeten (Node 22, geen platformbewijs): 10.000 wijzigingen met in elke ronde dezelfde taak 2 s; 2.000 wijzigingen met in elke ronde twee subtaken 4 s, was 158 s.
+
+Bekende grens: nieuwe taken en andere structurele wijzigingen controleren nog steeds de hele stand. Werken vijf apparaten duizenden wijzigingen lang door zonder ooit een gezamenlijk moment, dan duurt dat minuten.
+
+De bouwer is de sessie die `a72e29b` beoordeelde. WP2.1 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 22%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.

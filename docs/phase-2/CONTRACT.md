@@ -108,3 +108,21 @@ Vertakte referentiefixture gebruikt dezelfde 1000 werkitems als eerdere lineaire
 
 ## M2.7a — causale correctiereferentie
 TimeEntry/CostEntry zijn immutable. Een correctionOf verwijst uitsluitend naar een registratie van hetzelfde type in de vóór het command geobserveerde state, niet naar een sibling-effect of naar een niet-geobserveerde concurrente registratie. Bestaande project-/valutagrenzen blijven. Verkeerde correctie faalt atomair vóór wijziging. Geen wijziging van latere uren-/budgetberekening of geaccepteerd wire-schema. Exacte CI vereist.
+
+## M2.7f – registraties en werkgrenzen (voorstel PT-D18)
+Registratiecontrole leest per acceptatie, test of baseline alleen de geobserveerde writes van de betrokken records. Bouwen en controleren gebruiken dezelfde regel (`expectedAttempt`/`expectedBaseline`). Dit is een leesbeeld: of de geobserveerde historie conflictvrij is, blijft een oordeel van `projectHistory`/`inspectConflicts`, die elk toelatingspad ook uitvoert. `RECORD_REPLAY_LIMIT` vervalt.
+
+Projectie: concurrerende takken starten vanaf de laatste gezamenlijke stand en houden hun eigen stand bij. Elke tak wordt nog steeds op het eigen verleden gevalideerd. Werklimiet en conflictregels zijn gelijk gebleven.
+
+De beperkte allowlist uit M2.6h is uitgebreid met velden die in geen enkele relationele invariant voorkomen, en met nieuwe registraties. Bij een nieuwe globale invariant moet `localFields` in `state.js` opnieuw worden beoordeeld.
+
+## M2.7g – controle na een conflictkeuze (voorstel PT-D18)
+`verifyObserved` controleert in één doorgang elke wijziging op precies wat zij zag, ook in het deel na een keuze. Late tekstwijzigingen houden dezelfde grens: het hele record moet gelijk zijn en een niet-geziene wijziging aan hetzelfde record blijft een blokkade. Kan deze controle iets niet bewijzen, dan volgt de bestaande uitgebreide controle met de bestaande foutcodes; de snelle controle weigert zelf nooit.
+
+## M2.7h – observatiepunten en lange gelijktijdigheid (voorstel PT-D18)
+Observatiepunten worden in één doorgang per conflictkeuze met de herberekende stand vergeleken, record voor record. Die doorgang bevestigt alleen; elke weigering en foutcode komt nog steeds uit de volledige herberekening per punt.
+
+## M2.7i – hervatten van een eerdere berekening (voorstel PT-D18)
+Vervangt `ordersAlike` uit M2.7h. Komen takken samen, dan wordt de geziene historie nog steeds in de ene vaste volgorde nagerekend. Twee opeenvolgende samenvoegingen delen bijna die hele volgorde. `createLanes` in `projection.js` vergelijkt daarom de reeks met eerdere reeksen en hervat bij de laatst bewaarde stand vóór het eerste verschil. Alles daarna wordt gewoon nagerekend: zelfde volgorde, zelfde stand, zelfde weigering. Er is geen lijst meer van wijzigingen die onderling verwisselbaar zijn, dus een nieuwe globale invariant vraagt hier geen herbeoordeling. Er blijven hoogstens zes reeksen bewaard, met steeds minder tussenstanden naar achteren.
+
+Bij een open conflict worden alle wijzigingen zonder onafhankelijke wijziging in hun verleden in één doorgang gecontroleerd. Alleen de onafhankelijke wijzigingen krijgen de uitgebreide inspectie; volgt er een op de vorige van hetzelfde apparaat, dan volstaat de stand die de vorige achterliet.

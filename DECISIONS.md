@@ -94,3 +94,16 @@ Opdrachtgever accepteert de voorkeursrichting uit [PR #1, ontwerpvoorstel](https
 Uitvoering van het besluit van Geert van 25 december 2026 ([Core D34 en D35](https://github.com/Gertjun/PWA-Core/blob/v1.12.1/DECISIONS.md)): eerst Films, daarna Project Tracker. Op 26 december gaf hij opdracht om met de volgende app verder te gaan. Project Tracker gaat naar officiële Core v1.12.1 met `vaultStorageBackend: 'indexedDB'`, op een aparte branch vanaf `02d89d0fcd937d9da49bf6ab1b1f5d70eb163181`. De bevroren WP2.1-kandidaat zelf wijzigt niet. De keuze gaat niet terug naar localStorage zodra de app in gebruik is. Schema 1 blijft actief; geen project-UI, fase-3-start of acceptatie van WP2.1, R08 of R09. Merge en gebruik vragen elk apart akkoord van Geert.
 
 Voor schema 2 nog te regelen: Core vergelijkt lijsten op volgorde. Lijsten moeten dan bij elke wijziging in dezelfde volgorde staan als na `merge()`, anders kan een synchronisatie zonder nieuws ongeslagen invoer kosten (zie Films D20).
+
+### PT-D18 — Omvang van registraties en grenzen (voorstel 26 december 2026, nog niet geaccepteerd)
+Aanleiding: [NO-GO voor WP2.1](https://github.com/Gertjun/Project-Tracker/pull/1#issuecomment-8087156365). Geert gaf op 26 december opdracht voor het herstel. De keuzes hieronder zijn een voorstel tot de beoordeling klaar is.
+- **Omvang:** bij de referentie (10 projecten, 1.000 items, 10.000 wijzigingen) horen 1.000 acceptaties, 1.000 tests en 100 baselines. Die tellen mee in de 10.000.
+- **Geen aparte limiet op registraties.** De harde grens blijft 100.000 wijzigingen per kluis. Daarboven weigert de app nog steeds; dat is tien keer de referentie.
+- **Na een conflictkeuze:** een kluis zonder open conflict heeft dezelfde werklimiet als elke andere kluis (2.000.000 stappen). Dat geldt ook zolang er een conflict open staat. De lagere limiet van 200.000 geldt alleen nog voor het zoeken naar de precieze reden van een weigering.
+- **Observatiepunten:** juiste punten tellen niet meer mee voor een werklimiet; het maximum van 10.000 punten blijft. De limiet van 2.000.000 geldt alleen nog voor punten die niet in één doorgang te bevestigen zijn. Dit wijzigt een grens uit het geaccepteerde WP2.4; Geert gaf daar op 26 december 2026 akkoord op.
+- **Lang offline:** hoe lang een apparaat weg was en wat de andere intussen wijzigden, maakt voor de werklimiet vrijwel niet meer uit. Ook subtaken en wijzigingen aan dezelfde taak tellen niet meer steeds opnieuw mee.
+- **Installaties:** maximaal 256 in plaats van 64. Elke nieuwe installatie telt mee, ook na opnieuw installeren.
+- **Tijdzone:** de kluis bewaart alleen een naam, geen `+01:00`. Of een apparaat de naam kent, wordt alleen bij een nieuwe wijziging gecontroleerd. Zo is een kluis op elk apparaat even geldig.
+- **Leegmaken:** optionele getallen, kleur en projectkalender mogen weer leeg (`null`).
+
+Schema 2 blijft niet actief. Er zijn geen bestaande gegevens in dit model, dus er is geen migratie nodig.
