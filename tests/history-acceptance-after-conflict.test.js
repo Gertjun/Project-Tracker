@@ -17,7 +17,7 @@ const patch=(n,values)=>({entityType:'workItem',entityId:id(n,'d'),action:'patch
 const input=(actorId,extra)=>({eventId:id(++next),actorId,recordedAt:1000,...extra});
 const add=(d,actorId,...effects)=>appendCommand(d,input(actorId,{effects})).data;
 const choose=(d,actorId,...ids)=>appendSelection(d,input(actorId,{reason:'Synthetic choice',selectedEventIds:[...ids].sort()})).data;
-const last=d=>d.events.at(-1).eventId,merge=(...all)=>all.reduce(mergeWorkspace),types=d=>inspectWorkspace(d).conflicts.map(c=>c.type);
+const last=d=>d.events.at(-1).eventId,merge=(...all)=>all.reduce(mergeWorkspace),types=d=>(inspectWorkspace(d).conflicts||[]).map(c=>c.type);
 const accept=(d,actorId,n=1,more={})=>{
  const eventId=id(++next),values=attemptFields(d.events,{eventId,targetId:id(n,'d'),recordedAt:1000,result:'accepted',reason:'Synthetic',...more});
  return appendCommand(d,{eventId,actorId,recordedAt:1000,effects:[{entityType:'acceptanceAttempt',entityId:id(next,'9'),action:'create',values}]}).data;
@@ -122,4 +122,45 @@ test('decisions about late work that leave the accepted content alone keep the a
  const other=add(base,C,patch(2,{title:'2 C'})),x=add(accepted,A,patch(2,{title:'2 A'})),y=add(accepted,B,patch(2,{title:'2 B'}));
  const open=merge(choose(merge(x,y),A,last(x)),other);assert.deepEqual(types(open),['late-change']);
  assert.equal(status(choose(open,B,last(other))),'accepted');
+});
+// NO-GO on bd297aa: the decision that settled the last question was skipped.
+test('a decision about other work does not hide that the accepted title was replaced',()=>{
+ const titled=add(base,A,patch(1,{title:'Accepted title'}));
+ const a=add(titled,A,patch(2,{title:'2 A'})),b=add(titled,B,patch(2,{title:'2 B'})),first=choose(merge(a,b),A,last(a));
+ const accepted=accept(add(add(first,A,criterionText('New')),A,patch(3,{title:'3 A'})),A);
+ const late=add(base,C,patch(1,{title:'Work',weight:5}));
+ // B misses the criterion and the acceptance, and chooses the late title.
+ const other=add(first,B,patch(3,{title:'3 B'})),taken=choose(merge(other,late),B,last(late));
+ const kept=choose(merge(accepted,late),D,last(first)),both=merge(accepted,taken);
+ const settled=choose(both,A,inspectWorkspace(both).conflicts[0].eventIds.find(e=>both.events.find(x=>x.eventId===e).actorId===A));
+ const titleOf=d=>inspectWorkspace(d).state.get(id(1,'d')).fields.title;
+ assert.equal(titleOf(settled),'Work');assert.equal(status(settled),'notAccepted:SCOPE_CHANGED');
+ let restored=choose(merge(settled,kept),D,last(kept));
+ const again=inspectWorkspace(restored).conflicts||[];
+ if(again.length)restored=choose(restored,D,again[0].eventIds.find(e=>restored.events.find(x=>x.eventId===e).actorId===A));
+ assert.equal(titleOf(restored),'Accepted title');assert.equal(status(restored),'notAccepted:SCOPE_CHANGED');
+});
+// The same for a phase that a decision cancelled before it met the acceptance.
+test('a decision about other work also answers for a cancelled phase',()=>{
+ const phase={entityType:'workItem',entityId:id(9,'d'),action:'create',values:{...task(9).values,kind:'phase',progressMode:'derived',progress:null}};
+ const below={...task(8),values:{...task(8).values,parentId:id(9,'d')}},start=add(base,A,phase,below);
+ const accepted=accept(add(add(start,A,patch(2,{title:'2 A'})),A,patch(1,{parentId:id(9,'d')})),A);
+ // C never saw the item below this phase, nor the work on item 2.
+ const c=add(add(start,C,patch(2,{title:'2 C'})),C,patch(9,{status:'cancelled',title:'Closed'})),d=add(start,D,patch(9,{title:'Open'}));
+ const closed=choose(merge(c,d),C,last(c)),kept=choose(merge(c,d),D,last(d)),both=merge(accepted,closed);
+ assert.equal(status(both),'unknown:CONFLICT');
+ const settled=choose(both,B,last(closed));assert.equal(status(settled),'notApplicable');
+ const review=merge(settled,kept),restored=choose(review,A,last(kept));
+ let known=restored;for(let n=0;n<4&&types(known).length;n++)known=choose(known,A,inspectWorkspace(known).conflicts[0].eventIds.find(e=>known.events.find(x=>x.eventId===e).type==='resolution'));
+ assert.equal(inspectWorkspace(known).state.get(id(9,'d')).fields.status,'todo');
+ assert.equal(status(known),'notAccepted:SCOPE_CHANGED');
+});
+// A device that missed the title saves the old one unchanged. Decision of
+// 27 December 2026: when that is not chosen, the acceptance stays.
+test('an old title that was saved again unchanged and not chosen keeps the acceptance, chosen it ends it',()=>{
+ const accepted=accept(add(base,A,patch(1,{title:'Accepted title'})),A),again=add(base,B,patch(1,{title:'Work',weight:5})),both=merge(accepted,again);
+ const own=accepted.events.find(e=>e.effects[0].values.title==='Accepted title'&&e.effects[0].action==='patch').eventId;
+ const kept=choose(both,C,own);assert.equal(status(kept),'accepted');assert.equal(title(kept),'Accepted title');
+ assert.equal(status(add(kept,A,patch(2,{title:'More work'}))),'accepted');
+ assert.equal(status(choose(both,D,last(again))),'notAccepted:SCOPE_CHANGED');
 });

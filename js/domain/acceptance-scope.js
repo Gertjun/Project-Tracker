@@ -111,11 +111,22 @@ function revisingDecisions(index,{events,known,touching,decisions,later,view,rev
   };
   const own=decisions.filter(e=>known.has(e.eventId)),last=index.order.findLast(e=>e.type==='resolution'&&known.has(e.eventId));
   const accepted=last?view(last,{after:true}).suppressed:new Set(),counted=basis.filter(revises).map(e=>e.eventId);
-  return later.filter(decision=>{
-    const {suppressed}=view(decision,{after:true}),sawAll=own.every(e=>index.happensBefore(e.eventId,decision.eventId));
-    if(counted.some(id=>index.happensBefore(id,decision.eventId)&&(accepted.has(id)?sawAll&&!suppressed.has(id):suppressed.has(id))))return true;
-    const state=leaves(decision);return !!state&&differs(state);
-  }).map(e=>e.eventId);
+  // A decision about this scope can leave a question together with the accepted
+  // work, also about other work. Then the decision that answers it is judged on
+  // what it leaves, whatever it names itself; any further one is not.
+  const about=new Set(later),waiting=[],changed=[],before=(a,b)=>index.happensBefore(a.eventId,b.eventId);
+  for(const decision of index.order)if(decision.type==='resolution'&&!known.has(decision.eventId)){
+    const asked=waiting.filter(w=>before(w.decision,decision)&&!w.answers.some(e=>before(e,decision)));
+    if(!about.has(decision)&&!asked.length)continue;
+    if(about.has(decision)){
+      const {suppressed}=view(decision,{after:true}),sawAll=own.every(e=>before(e,decision));
+      if(counted.some(id=>index.happensBefore(id,decision.eventId)&&(accepted.has(id)?sawAll&&!suppressed.has(id):suppressed.has(id)))){changed.push(decision.eventId);continue;}
+    }
+    const state=leaves(decision);
+    if(state){for(const w of asked)w.answers.push(decision);if(differs(state))changed.push(decision.eventId);}
+    else if(about.has(decision))waiting.push({decision,answers:[]});
+  }
+  return changed;
 }
 // Every record that was ever part of the scope: the item, its project, its
 // criteria, its children and its ancestors.

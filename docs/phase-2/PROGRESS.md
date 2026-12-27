@@ -354,3 +354,19 @@ Bekende grenzen:
 - Annuleert een apparaat een fase zonder te weten dat de taak eronder hangt, dan kan de acceptatie terugkomen nadat dit is teruggedraaid of niet gekozen. Zonder conflict was dat op `3a871ff` al zo; daarom niet gewijzigd. Dit vraagt een besluit van Geert.
 
 WP2.3 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 25%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7q — herstel na NO-GO op M2.7p, WP2.3 (27 december 2026)
+Herstelt het blokkerende punt uit de [NO-GO op `bd297aa`](https://github.com/Gertjun/Project-Tracker/pull/7#issuecomment-8130624353). Een keuze kan de geaccepteerde inhoud vervangen en samen met de acceptatie nog een vraag over ander werk openlaten. De keuze die deze vraag beantwoordt werd overgeslagen, waardoor een zichtbaar vervallen acceptatie later kon terugkomen. Die keuze telt nu mee. `observed-view.js` en de controle op registraties zijn niet gewijzigd. Zie M2.7o in het [contract](CONTRACT.md).
+
+Besluiten van Geert (27 december 2026):
+- Een botsende wijziging van de geaccepteerde inhoud beëindigt de acceptatie, ook als zij niet wordt gekozen.
+- Annuleert een apparaat een fase zonder te weten dat de taak eronder hangt, en wordt dat teruggedraaid of niet gekozen, dan mag de acceptatie terugkomen.
+- Slaat een achterblijvend apparaat de oude inhoud ongewijzigd opnieuw op, en wordt dat niet gekozen, dan [blijft de acceptatie staan](https://github.com/Gertjun/Project-Tracker/pull/7#issuecomment-8130726235).
+
+Bewijs met verzonnen gegevens: drie nieuwe tests, waarvan twee falen op `bd297aa`; de derde legt het laatste besluit vast. Node lokaal 207/207. Een gerichte willekeurige proef vindt in 1.200 kluizen de fout in 41 kluizen op `4b92eb4` en in 6 op `bd297aa`. Na het herstel komt in 5.000 kluizen geen acceptatie terug, behalve in 4 kluizen die onder het tweede besluit vallen. Alle 44.360 uitkomsten die op `3a871ff` zeker waren, zijn gelijk. In de 1.200 kluizen die op beide commits zijn bekeken, vervallen niet meer acceptaties zonder zichtbare afwijking dan op `bd297aa`. De proef staat niet in de repo.
+
+Snelheid per status bij circa 10.000 wijzigingen is vrijwel gelijk aan `bd297aa` (Node, geen platformbewijs): ander werk 0,4 s, met 300 keuzes 3,5 s; vrijwel alles op de fase erboven circa 30 s.
+
+Aanvulling op de bekende grenzen van M2.7p: hing de taak vroeger onder een fase en is zij vóór de acceptatie verplaatst, dan kan een keuze over die oude fase de acceptatie toch beëindigen. Dat is de veilige kant.
+
+De bouwer van dit herstel is de sessie die `bd297aa` beoordeelde. WP2.3 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 25%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
