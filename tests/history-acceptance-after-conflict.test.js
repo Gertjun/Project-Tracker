@@ -68,3 +68,58 @@ test('reference volume: an early acceptance stays certain after 10000 later even
  t.diagnostic('PERF_ACCEPTANCE '+JSON.stringify({events:done.events.length,ms:Math.round(performance.now()-start)}));
  const changed=add(done,A,criterionText('Changed'));assert.equal(acceptanceStatus(changed.events,id(1,'d')).reason,'SCOPE_CHANGED');
 });
+// NO-GO on 4b92eb4: an acceptance that visibly ended came back by itself.
+const lateTitle=()=>{
+ const titled=add(base,A,patch(1,{title:'Accepted title'})),accepted=accept(titled,A);
+ const a=add(accepted,A,patch(2,{title:'2 A'})),b=add(accepted,B,patch(2,{title:'2 B'})),first=choose(merge(a,b),A,last(a));
+ // This device missed the title, the acceptance and the decision.
+ const late=add(base,C,patch(1,{title:'Work',weight:5})),both=merge(first,late);
+ assert.deepEqual(types(both),['late-change']);
+ return {titled,first,late,both};
+};
+const title=d=>inspectWorkspace(d).state.get(id(1,'d')).fields.title;
+test('a late change that was chosen ends the acceptance, also after a review restores the content',()=>{
+ const {first,late,both}=lateTitle(),taken=choose(both,A,last(late)),kept=choose(both,B,last(first));
+ assert.equal(status(taken),'notAccepted:SCOPE_CHANGED');assert.equal(status(kept),'accepted');
+ const restored=choose(merge(taken,kept),D,last(kept));
+ assert.equal(title(restored),'Accepted title');assert.equal(status(restored),'notAccepted:SCOPE_CHANGED');
+ const old=restored.events.find(e=>e.effects[0].entityType==='acceptanceAttempt').effects[0].entityId;
+ assert.equal(status(accept(restored,D,1,{supersedes:old})),'accepted');
+});
+test('a second late change that puts the content back does not bring the acceptance back',()=>{
+ const {titled,late,both}=lateTitle(),taken=choose(both,A,last(late));
+ assert.equal(status(taken),'notAccepted:SCOPE_CHANGED');
+ // Nothing changed for the device that wrote this: it already had that title.
+ const back=add(titled,D,patch(1,{title:'Accepted title',weight:7})),again=merge(taken,back);
+ assert.deepEqual(types(again),['late-change']);
+ const restored=choose(again,B,last(back));
+ assert.equal(title(restored),'Accepted title');assert.equal(status(restored),'notAccepted:SCOPE_CHANGED');
+});
+test('a decision that cancels the phase above ends the acceptance, also after a review reverses it',()=>{
+ const phase={entityType:'workItem',entityId:id(9,'d'),action:'create',values:{...task(9).values,kind:'phase',status:'cancelled'}};
+ const start=add(base,A,phase);
+ // One device moves the item below a cancelled phase; another, unaware of
+ // that, reopens the phase. Only together they make the item active.
+ const moved=add(start,A,patch(9,{progressMode:'derived',progress:null}),patch(1,{parentId:id(9,'d')})),reopened=add(start,B,patch(9,{status:'todo'})),accepted=accept(merge(moved,reopened),A);
+ assert.equal(status(accepted),'accepted');
+ const closed=add(start,C,patch(9,{status:'cancelled',title:'Closed phase'})),both=merge(accepted,closed);
+ const cancelled=choose(both,A,last(closed)),kept=choose(both,B,last(reopened));
+ assert.equal(status(cancelled),'notApplicable');assert.equal(status(kept),'accepted');
+ const restored=choose(merge(cancelled,kept),D,last(kept));
+ assert.equal(inspectWorkspace(restored).state.get(id(9,'d')).fields.status,'todo');
+ assert.equal(status(restored),'notAccepted:SCOPE_CHANGED');
+});
+test('decisions about late work that leave the accepted content alone keep the acceptance',()=>{
+ const accepted=accept(add(base,A,patch(1,{title:'Accepted title'})),A);
+ const a=add(accepted,A,patch(1,{weight:2})),b=add(accepted,B,patch(1,{weight:3})),first=choose(merge(a,b),A,last(a));
+ const late=add(base,C,patch(1,{weight:4})),both=merge(first,late);assert.deepEqual(types(both),['late-change']);
+ const taken=choose(both,A,last(late)),kept=choose(both,B,last(first));
+ for(const d of [taken,kept])assert.equal(status(d),'accepted');
+ for(const pick of [taken,kept]){
+  const reviewed=choose(merge(taken,kept),D,last(pick));assert.equal(status(reviewed),'accepted');assert.equal(title(reviewed),'Accepted title');
+ }
+ // The same for late work on another item, next to the accepted one.
+ const other=add(base,C,patch(2,{title:'2 C'})),x=add(accepted,A,patch(2,{title:'2 A'})),y=add(accepted,B,patch(2,{title:'2 B'}));
+ const open=merge(choose(merge(x,y),A,last(x)),other);assert.deepEqual(types(open),['late-change']);
+ assert.equal(status(choose(open,B,last(other))),'accepted');
+});

@@ -58,37 +58,64 @@ export function compareLeafScope(events,observation){
 // check, not an acceptance decision. Only events that can touch this scope are
 // examined, so other work and conflicts elsewhere never make it unknown.
 const scopeKeys=new Set([...scopeFields,'status','targetId','text']);
-const touchesScope=x=>x.action!=='patch'||Object.keys(x.values).some(k=>scopeKeys.has(k));
+// Of a project only being active counts, so its title is no scope change.
+const touchesScope=x=>x.action!=='patch'||Object.keys(x.values).some(k=>x.entityType==='project'?k==='status':scopeKeys.has(k));
 export function compareLeafRevision(events,observation){
   const comparison=compareLeafScope(events,observation);
   if(comparison.status!=='unchanged')return comparison;
   const index=indexEvents(events),{frontier,scope:{targetId}}=observation,view=createObservedView(index);
   const known=new Set(index.closure(frontier).map(e=>e.eventId)),related=relatedRecords(index,targetId);
   const touching=index.order.filter(e=>e.type==='command'&&e.independent!==true&&e.effects.some(x=>related.has(x.entityId)&&touchesScope(x)));
-  // The scope as a command saw it, and as it left it behind itself.
-  const scopeAt=(event,after)=>{
-    const {record}=view(event,{after}),state=new Map();
-    for(const id of related){const r=record(id);if(r)state.set(id,r);}
+  const scopeOf=state=>{
     if(!activeScope(state,targetId))return {status:'inactive'};
     if([...state.values()].some(r=>r.type==='workItem'&&r.fields.parentId===targetId&&live(r)))return {status:'expanded'};
     return {status:'leaf',scope:leafScope(state,targetId)};
   };
+  // The scope as a command saw it, and as it left it behind itself.
+  const scopeAt=(event,after)=>{
+    const {record}=view(event,{after});
+    return scopeOf(new Map([...related].map(id=>[id,record(id)]).filter(([,r])=>r)));
+  };
   const revises=e=>!equal(scopeAt(e,false),scopeAt(e,true));
   const changed=touching.filter(e=>!known.has(e.eventId)&&revises(e)).map(e=>e.eventId);
-  // A later decision can also drop, or bring back, a scope change that the
-  // acceptance was based on. That is a revision too, even when a next decision
-  // reverses it.
-  const later=index.order.filter(e=>e.type==='resolution'&&!known.has(e.eventId));
-  const basis=later.length?touching.filter(e=>known.has(e.eventId)&&revises(e)).map(e=>e.eventId):[];
-  if(basis.length){
-    const own=index.order.filter(e=>e.type==='resolution'&&known.has(e.eventId)),last=own.at(-1);
-    const accepted=last?view(last,{after:true}).suppressed:new Set();
-    for(const decision of later){
-      const {suppressed}=view(decision,{after:true}),sawAll=own.every(e=>index.happensBefore(e.eventId,decision.eventId));
-      if(basis.some(id=>index.happensBefore(id,decision.eventId)&&(accepted.has(id)?sawAll&&!suppressed.has(id):suppressed.has(id))))changed.push(decision.eventId);
-    }
-  }
+  const decisions=decisionsAbout(index,new Set(touching.map(e=>e.eventId))),later=decisions.filter(e=>!known.has(e.eventId));
+  if(later.length)changed.push(...revisingDecisions(index,{events,known,touching,decisions,later,view,revises,
+    differs:state=>!equal(scopeOf(state),{status:'leaf',scope:observation.scope})}));
   return changed.length?{status:'changed',reason:'INTERVENING_SCOPE_REVISION',eventIds:changed.sort()}:{status:'unchanged'};
+}
+// The decisions that can alter this scope: those that settle a command which
+// touches it, and the reviews that keep or reject such a decision.
+function decisionsAbout(index,touching){
+  const found=[],upTo=(a,b)=>a===b||index.happensBefore(a,b);
+  for(const e of index.order)if(e.type==='resolution'){
+    const review=e.resolves.every(id=>index.byId.get(id).type==='resolution');
+    if(review?found.some(d=>e.resolves.some(id=>upTo(d.eventId,id))&&!e.resolves.every(id=>upTo(d.eventId,id))):e.resolves.some(id=>touching.has(id)))found.push(e);
+  }
+  return found;
+}
+// A later decision is a revision when what it stands for differs from the
+// accepted scope, or when it drops or brings back a change that the acceptance
+// was based on. A next decision that reverses it does not undo that.
+function revisingDecisions(index,{events,known,touching,decisions,later,view,revises,differs}){
+  const decided=new Map(),basis=touching.filter(e=>known.has(e.eventId));projectHistory(events,{decided});
+  const leaves=decision=>{
+    const {covered,state}=decided.get(decision.eventId),sees=id=>id===decision.eventId||index.happensBefore(id,decision.eventId);
+    const sawBasis=basis.every(e=>sees(e.eventId)),open=touching.filter(e=>sees(e.eventId)&&!covered.has(e.eventId));
+    if(sawBasis&&!open.length)return state;
+    // Work it missed or left open still counts. Use the certain state of both
+    // together; while that is a question, only what the decision settled itself.
+    const both=new Set([...known,...index.closure([decision.eventId]).map(e=>e.eventId)]);
+    const together=projectHistory(index.order.filter(e=>both.has(e.eventId)));
+    if(together.status==='known')return together.state;
+    return sawBasis&&!open.some(e=>known.has(e.eventId))?state:null;
+  };
+  const own=decisions.filter(e=>known.has(e.eventId)),last=index.order.findLast(e=>e.type==='resolution'&&known.has(e.eventId));
+  const accepted=last?view(last,{after:true}).suppressed:new Set(),counted=basis.filter(revises).map(e=>e.eventId);
+  return later.filter(decision=>{
+    const {suppressed}=view(decision,{after:true}),sawAll=own.every(e=>index.happensBefore(e.eventId,decision.eventId));
+    if(counted.some(id=>index.happensBefore(id,decision.eventId)&&(accepted.has(id)?sawAll&&!suppressed.has(id):suppressed.has(id))))return true;
+    const state=leaves(decision);return !!state&&differs(state);
+  }).map(e=>e.eventId);
 }
 // Every record that was ever part of the scope: the item, its project, its
 // criteria, its children and its ancestors.

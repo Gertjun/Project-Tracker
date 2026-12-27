@@ -340,3 +340,17 @@ Herstelt het punt dat bij de controle van WP2.3 op `3a871ff` bleek: na een opgel
 Bewijs met verzonnen gegevens: vier nieuwe tests in `tests/history-acceptance-after-conflict.test.js`; alle vier falen op `3a871ff`. In 1.700 willekeurige kluizen zijn 8.527 acceptaties gecontroleerd. Waar `3a871ff` een zekere uitkomst gaf (7.787), is die gelijk. Voor de 3.517 acceptaties waarvan de inhoud nu gelijk is, gaf een volledige herberekening per latere wijziging dezelfde lijst wijzigingen. Node lokaal 200/200. De proef staat niet in de repo. Status opvragen bij circa 10.000 wijzigingen: 0,8 s (Node, geen platformbewijs).
 
 WP2.3 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 25%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7p — herstel na NO-GO op M2.7o, WP2.3 (27 december 2026)
+Herstelt het blokkerende punt uit de [NO-GO op `4b92eb4`](https://github.com/Gertjun/Project-Tracker/pull/7#issuecomment-8123586881): een vervallen acceptatie werd weer `accepted` als een volgende keuze de inhoud terugbracht. De drie gevallen zijn eerst zelf nagespeeld. Een latere keuze wordt nu ook beoordeeld op de stand waar zij voor staat. Alleen keuzes die de scope kunnen raken worden bekeken. `observed-view.js` en de controle op registraties zijn niet gewijzigd. Zie M2.7o in het [contract](CONTRACT.md).
+
+Bewijs met verzonnen gegevens: vier nieuwe tests. De drie voor de gevallen falen op `4b92eb4`; de vierde bewaakt dat een acceptatie blijft bij keuzes over late wijzigingen die de inhoud niet raken. Node lokaal 204/204. Willekeurige proef met late apparaten, dubbele keuzes en beoordelingen, getoetst met een volledige herberekening zonder `observed-view.js`: op `4b92eb4` in 900 kluizen 7 onterecht teruggekomen acceptaties, na het herstel in 2.000 kluizen geen. Alle 33.724 uitkomsten die op `3a871ff` zeker waren, zijn gelijk. De proef staat niet in de repo.
+
+Gemeten per status bij circa 10.000 wijzigingen (Node, geen platformbewijs; zelfde proef op `4b92eb4` tussen haakjes): ander werk zonder keuze 0,5 s (0,6), 300 keuzes over ander werk 8 tot 9 s (10), 300 keuzes over de fase erboven 12 tot 15 s (9).
+
+Bekende grenzen:
+- Raken vrijwel alle 10.000 wijzigingen de taak of een bovenliggend item, dan duurt één status circa 20 tot 40 s. Een projecttitel telt niet meer mee: 0,4 s in plaats van 41 s.
+- Een acceptatie kan in zeldzame gevallen vervallen terwijl de inhoud nooit zichtbaar afweek, als een keuze een oudere, al overschreven wijziging liet vervallen. Dat is de veilige kant.
+- Annuleert een apparaat een fase zonder te weten dat de taak eronder hangt, dan kan de acceptatie terugkomen nadat dit is teruggedraaid of niet gekozen. Zonder conflict was dat op `3a871ff` al zo; daarom niet gewijzigd. Dit vraagt een besluit van Geert.
+
+WP2.3 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 25%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
