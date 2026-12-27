@@ -63,3 +63,6 @@ Norm: geaccepteerd [DEVELOPMENT-PLAN](../phase-0/DEVELOPMENT-PLAN.md), WP2.1, en
 | Incompatibele payloads | candidate.js assertDraft/assertCandidate/validateCandidate/migrateCandidate, foundation | strict schema1->2 leeg en Core metadata, foreign/future/corrupt, conflict vs installability, encrypted regressies; M2.7e aanvullende malformed/ledger/unknown velden |
 
 M2.7d volledig groen. M2.7e nieuwe tests moeten op de eigen head volledig slagen vóór technisch acceptatievoorstel. Formele 22%; bij zelfstandige WP2.1-acceptatie volgens bestaand gewicht 25%. WP2.2 atomaire echte context/storage/replay/sync, WP2.3 volledige conflictreview, WP2.5/2.6 integrale restore/sync/upgrade, R08 en beide R09-poorten blijven afzonderlijk. Geen native bewijs, schema-activering, fase 3/7, merge/release/publicatie. Uitvoerende exitreview is geen afzonderlijke onafhankelijke auditorreview.
+
+## Formele acceptatie WP2.1 — 27 december 2026
+Geert accepteert WP2.1 op `69b9400e8d31d88a3c228b0dd45128dda3f288ba`, na een [onafhankelijke beoordeling](https://github.com/Gertjun/Project-Tracker/pull/3#issuecomment-8115704678) die alle vijf criteria uit de exitmatrix als voldaan aanmerkt. Formeel 25% (15/54 WP). Niet inbegrepen: schema-activering, prestaties, platformbewijs en de andere werkpakketten.
