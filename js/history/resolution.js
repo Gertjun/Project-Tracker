@@ -113,8 +113,11 @@ function reviewedEntry(index,competition,decided,chosenId,observed){
   const picked=new Set(others.flatMap(entry=>rejected.filter(id=>entry.covered.has(id)&&!entry.rejected.has(id)).flatMap(id=>index.byId.get(id).selectedEventIds||[])));
   // Work that it did see but left open (carried) is not for a rival to drop: it
   // still applies on top of the chosen decision, or comes back as a question.
+  // The same holds for work that yet another rival saw and did not leave out:
+  // then the rivals disagree about it, and no one of them may decide alone.
+  const kept=e=>competition.ids.some(id=>id!==chosenId&&index.happensBefore(e.eventId,id)&&!decided.get(id).voided.has(e.eventId));
   const leftOut=observed.filter(e=>e.type==='command'&&!chosen.covered.has(e.eventId)&&!index.happensBefore(e.eventId,chosenId)&&!picked.has(e.eventId)&&
-    others.some(entry=>entry.covered.has(e.eventId)&&entry.voided.has(e.eventId))).map(e=>e.eventId);
+    others.some(entry=>entry.covered.has(e.eventId)&&entry.voided.has(e.eventId))&&!kept(e)).map(e=>e.eventId);
   return decisionEntry(index,chosenId,chosen.state,{covered:new Set([...chosen.covered,...decisions,...leftOut]),
     voided:new Set([...chosen.voided,...rejected,...leftOut]),twins,rejected:new Set([...chosen.rejected,...rejected]),resolved:chosen.resolved});
 }

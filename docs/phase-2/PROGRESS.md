@@ -309,3 +309,15 @@ Herstelt het blokkerende punt uit de [beoordeling van `ad8e5e7`](https://github.
 Bewijs met verzonnen gegevens: twee nieuwe tests in `tests/history-different-bases.test.js`; beide falen op `ad8e5e7`. Node lokaal 189/189. In ruim 65.000 willekeurige samenvoegingen verdween geen werk meer dat de gekozen keuze had gezien, en werd geen samenvoeging geweigerd. Die proef staat niet in de repo.
 
 De bouwer van dit herstel is de sessie die `ad8e5e7` beoordeelde. WP2.3 en PT-D21 blijven open tot een andere sessie dit beoordeelt en Geert het accepteert. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7n — herstel na tweede NO-GO op PR #6 (27 december 2026)
+Herstelt beide blokkerende punten uit de [beoordeling van `e7c04b2`](https://github.com/Gertjun/Project-Tracker/pull/6#issuecomment-8117428545).
+
+- **Kluis zonder mogelijke keuze:** `selectionFromInspection` probeert een geweigerde keuze opnieuw en laat daarbij afhankelijke wijzigingen open. Wat al lukte, houdt dezelfde uitkomst.
+- **Verdwenen notitie bij een derde keuze:** `reviewedEntry` laat werk niet meer weg als een andere laatste keuze het zag en liet meetellen.
+
+Bewijs met verzonnen gegevens: zeven nieuwe tests in `tests/history-dependent-choices.test.js`; alle zeven falen op `e7c04b2`. Node lokaal 196/196. In ruim 8.000 willekeurige kluizen met twee tot vier apparaten werd geen samenvoeging geweigerd, had elk conflict een mogelijke keuze en verdween geen werk zonder keuze. Dezelfde proef vindt op `e7c04b2` beide fouten wel. Keuzes die `e7c04b2` toestond, gaven dezelfde uitkomst, behalve bij en na het beoordelen van rivaliserende keuzes; dat is punt 2. De proef staat niet in de repo.
+
+Bekende grens, bestond al: wijzigt een apparaat een taak en archiveert het die daarna, dan is die kant niet als geheel te kiezen (`OVERLAPPING_SELECTION`). Alleen de wijziging of de andere kant kiezen lukt wel. Niet opgelost.
+
+WP2.3 en PT-D21 blijven open tot een andere sessie dit beoordeelt en Geert het accepteert. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.

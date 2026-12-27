@@ -35,7 +35,6 @@ export function selectionFromInspection(index,inspected,selectedEventIds,baseSta
   // observations, not alternatives, so they are carried as well.
   const registers=id=>index.byId.get(id).effects.every(x=>isImmutable(x.entityType));
   const resolves=sorted(inspected.conflicts.flatMap(c=>c.eventIds)).filter(id=>!registers(id)),named=new Set(resolves);
-  let carried=inspected.blockedEventIds.filter(id=>!named.has(id));
   requireThat(resolves.length>=2,'IMMUTABLE_SELECTION','Historische registraties zijn geen kiesbare alternatieven.');
   const selected=sorted(selectedEventIds),chosen=new Set(selected);
   requireThat(selected.length>0&&equal(selected,selectedEventIds)&&selected.every(id=>named.has(id)),
@@ -43,6 +42,31 @@ export function selectionFromInspection(index,inspected,selectedEventIds,baseSta
   const originals=resolves.map(id=>index.byId.get(id));
   requireThat(originals.every(e=>e.effects.every(x=>!isImmutable(x.entityType))),
     'IMMUTABLE_SELECTION','Historische registraties mogen niet via commandoselectie worden onderdrukt.');
+  const context={index,inspected,baseState,resolves,originals,named,selected,chosen,carried:inspected.blockedEventIds.filter(id=>!named.has(id))};
+  // Whatever can be settled at once keeps exactly that outcome. Only a choice
+  // that would be refused is tried again with dependent commands left open.
+  try{return settleAtOnce(context);}
+  catch(error){
+    if(!(error instanceof HistoryError))throw error;
+    const plan=settleDependents(context);
+    if(!plan)throw error;
+    return plan;
+  }
+}
+// The state after applying the chosen effects, with `apart` left out of it.
+function settledState({index,baseState},apart,effects){
+  const replay=createReplay(baseState);
+  for(const e of index.order)if(!apart.has(e.eventId))replay.apply(e.effects);
+  if(effects.length)replay.apply(effects);
+  return replay.snapshot();
+}
+// Everything outside the conflict that none of the chosen commands builds on.
+const unseenByAny=({index,named,selected},carried)=>{
+  const open=new Set(carried);
+  return index.order.filter(e=>!named.has(e.eventId)&&(open.has(e.eventId)||!selected.some(id=>index.happensBefore(e.eventId,id)))).map(e=>e.eventId);
+};
+function settleAtOnce(context){
+  const {index,inspected,resolves,originals,selected,chosen}=context;let {carried}=context;
   // An edit that builds on an earlier edit of the same record needs that one too.
   const writes=(e,ids)=>e.effects.some(x=>ids.has(x.entityId));
   for(const id of selected){
@@ -53,12 +77,7 @@ export function selectionFromInspection(index,inspected,selectedEventIds,baseSta
   const effects=combineEffects(index,selected);
   // The inspection already checked each surviving event on its own observed
   // past. Independent patches can retain parent links to suppressed commands.
-  const settledWith=open=>{
-    const apart=new Set([...resolves,...open]),replay=createReplay(baseState);
-    for(const e of index.order)if(!apart.has(e.eventId))replay.apply(e.effects);
-    replay.apply(effects);
-    return replay.snapshot();
-  };
+  const settledWith=open=>settledState(context,new Set([...resolves,...open]),effects);
   let state;
   try{state=settledWith(carried);}
   catch(error){
@@ -66,7 +85,7 @@ export function selectionFromInspection(index,inspected,selectedEventIds,baseSta
     // well. Then settle only what that command builds on, and judge the rest on
     // top of it, like any other work that missed this choice.
     if(!(error instanceof HistoryError))throw error;
-    const open=index.order.filter(e=>!named.has(e.eventId)&&(carried.includes(e.eventId)||!selected.some(id=>index.happensBefore(e.eventId,id)))).map(e=>e.eventId);
+    const open=unseenByAny(context,carried);
     if(open.length===carried.length)throw error;
     try{state=settledWith(open);}catch{throw error;}
     carried=open.sort();
@@ -76,6 +95,64 @@ export function selectionFromInspection(index,inspected,selectedEventIds,baseSta
   requireThat(inspected.conflicts.every(c=>c.eventIds.some(id=>chosen.has(id))),
     'INCOMPLETE_SELECTION','Kies voor elke conflictgroep minimaal één volledig commando.');
   return {resolves,selectedEventIds:selected,effects,state,carried,frontier:index.frontier};
+}
+// A chosen command can build on work that stays open, such as a task that was
+// created after another conflicting command. It cannot be applied before that
+// work, so it stays open as well and is judged right after it. The choice itself
+// still counts: the alternatives to it are settled. Null: not possible either.
+function settleDependents(context){
+  const {index,inspected,originals,named,selected,chosen}=context;
+  const groupOf=new Map(inspected.conflicts.flatMap(c=>c.eventIds.map(id=>[id,c.id])));
+  // Per record and actor the first write suffices: one actor's events are a
+  // chain, so whoever saw a later write also saw the first.
+  const writers=()=>{
+    const first=new Map();
+    return {
+      add(e){for(const {entityId} of e.effects){if(!first.has(entityId))first.set(entityId,new Map());const row=first.get(entityId);if(!row.has(e.actorId)||row.get(e.actorId).actorSeq>e.actorSeq)row.set(e.actorId,e);}},
+      before:e=>e.effects.some(x=>[...first.get(x.entityId)?.values()||[]].some(w=>index.happensBefore(w.eventId,e.eventId)))
+    };
+  };
+  const skipped=writers(),skippedIn=new Map();
+  for(const e of originals)if(!chosen.has(e.eventId)){
+    skipped.add(e);const group=groupOf.get(e.eventId);
+    if(!skippedIn.has(group))skippedIn.set(group,writers());
+    skippedIn.get(group).add(e);
+  }
+  // Within one group an edit is never chosen without the edit it builds on.
+  if(selected.some(id=>skippedIn.get(groupOf.get(id))?.before(index.byId.get(id))))return null;
+  // Every group needs a choice, except one about records whose earlier change
+  // was not chosen: none of its commands can hold, so it comes back later.
+  const postponed=new Set();
+  for(const c of inspected.conflicts)if(!c.eventIds.some(id=>chosen.has(id))){
+    if(!c.eventIds.every(id=>skipped.before(index.byId.get(id))))return null;
+    for(const id of c.eventIds)postponed.add(id);
+  }
+  const resolves=context.resolves.filter(id=>!postponed.has(id)),carried=[...context.carried,...context.resolves.filter(id=>postponed.has(id))];
+  if(resolves.length<2)return null;
+  // Work that at least one chosen command missed. One actor's events are a chain
+  // here too: the first chosen one saw the least.
+  const least=new Map(),held=new Set(carried);
+  for(const id of selected){const e=index.byId.get(id),old=least.get(e.actorId);if(!old||e.actorSeq<old.actorSeq)least.set(e.actorId,e);}
+  const unseenBySome=()=>index.order.map(e=>e.eventId).filter(id=>held.has(id)||!named.has(id)&&![...least.values()].every(e=>index.happensBefore(id,e.eventId)));
+  const unseen=()=>sorted([...unseenByAny(context,context.carried),...carried]);
+  let effects;
+  try{effects=combineEffects(index,selected);}catch(error){if(!(error instanceof HistoryError))throw error;return null;}
+  let size=-1;
+  for(const attempt of [()=>carried,unseen,unseenBySome]){
+    const open=attempt();
+    if(open.length===size)continue;
+    size=open.length;
+    const later=writers(),apply=[],deferred=[];
+    for(const id of open)later.add(index.byId.get(id));
+    for(const e of index.order)if(chosen.has(e.eventId)){
+      if(later.before(e)||skipped.before(e)){deferred.push(e.eventId);later.add(e);}else apply.push(e.eventId);
+    }
+    try{
+      const state=settledState(context,new Set([...context.resolves,...open]),combineEffects(index,apply));
+      return {resolves,selectedEventIds:selected,effects,state,carried:sorted([...open,...deferred]),frontier:index.frontier};
+    }catch(error){if(!(error instanceof HistoryError))throw error;}
+  }
+  return null;
 }
 export function projectSelection(index,resolution){
   const observed=index.closure(resolution.parentEventIds);
