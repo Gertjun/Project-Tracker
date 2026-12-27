@@ -288,3 +288,10 @@ Bewijs met verzonnen gegevens: acht nieuwe tests in `tests/history-different-bas
 Lokaal gemeten (Node 22, geen platformbewijs), 9.617 wijzigingen: samenvoegen 2 s, kiezen 3 s.
 
 Bekende grenzen: structurele conflictgroepen blijven ruim, en een scherm voor deze keuzes bestaat nog niet. WP2.3 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 22%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7m — herstel na NO-GO op PR #6 (27 december 2026)
+Herstelt het blokkerende punt uit de [beoordeling van `ad8e5e7`](https://github.com/Gertjun/Project-Tracker/pull/6#issuecomment-8115705577). Na een beoordeling van twee keuzes kon later werk van de gekozen kant zonder vraag verdwijnen, ook een hele subtaak. `reviewedEntry` in `resolution.js` laat nu alleen nog weg wat de gekozen keuze niet zag.
+
+Bewijs met verzonnen gegevens: twee nieuwe tests in `tests/history-different-bases.test.js`; beide falen op `ad8e5e7`. Node lokaal 189/189. In ruim 65.000 willekeurige samenvoegingen verdween geen werk meer dat de gekozen keuze had gezien, en werd geen samenvoeging geweigerd. Die proef staat niet in de repo.
+
+De bouwer van dit herstel is de sessie die `ad8e5e7` beoordeelde. WP2.3 en PT-D21 blijven open tot een andere sessie dit beoordeelt en Geert het accepteert. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.

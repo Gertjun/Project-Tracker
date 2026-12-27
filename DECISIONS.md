@@ -132,3 +132,4 @@ Laatste drie bekende blokkades van WP2.3 uit PR #5. De keuzes hieronder zijn een
 - **De andere keuze blijft gelden waar de basis niets over zegt.** Twee keuzes over verschillende taken blijven dus allebei behouden. Spreken meerdere niet-gekozen keuzes elkaar tegen, dan is dat conflict weer open.
 - **Losse projectwijziging tijdens een open conflict:** blokkeert geen keuze en geen samenvoeging meer, ook niet als dat apparaat de keuze miste. Wijzigde iemand anders hetzelfde project, dan volgt een vraag.
 - **Een keuze die ook met ander werk botst** kan nu altijd gemaakt worden; over dat andere werk volgt een aparte vraag.
+- **Verduidelijking (herstel na NO-GO):** werk dat de gekozen keuze wél zag en liet meetellen, blijft meetellen. Had zij die vraag nog niet beantwoord, dan komt de vraag terug. De andere keuze kan dat werk niet weglaten.

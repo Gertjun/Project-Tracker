@@ -111,7 +111,9 @@ function reviewedEntry(index,competition,decided,chosenId,observed){
   // What they left out there stays left out, unless another of them chose it.
   const rejected=decisions.filter(id=>!chosen.covered.has(id)),others=competition.ids.filter(id=>id!==chosenId).map(id=>decided.get(id));
   const picked=new Set(others.flatMap(entry=>rejected.filter(id=>entry.covered.has(id)&&!entry.rejected.has(id)).flatMap(id=>index.byId.get(id).selectedEventIds||[])));
-  const leftOut=observed.filter(e=>e.type==='command'&&!chosen.covered.has(e.eventId)&&!picked.has(e.eventId)&&
+  // Work that it did see but left open (carried) is not for a rival to drop: it
+  // still applies on top of the chosen decision, or comes back as a question.
+  const leftOut=observed.filter(e=>e.type==='command'&&!chosen.covered.has(e.eventId)&&!index.happensBefore(e.eventId,chosenId)&&!picked.has(e.eventId)&&
     others.some(entry=>entry.covered.has(e.eventId)&&entry.voided.has(e.eventId))).map(e=>e.eventId);
   return decisionEntry(index,chosenId,chosen.state,{covered:new Set([...chosen.covered,...decisions,...leftOut]),
     voided:new Set([...chosen.voided,...rejected,...leftOut]),twins,rejected:new Set([...chosen.rejected,...rejected]),resolved:chosen.resolved});

@@ -74,6 +74,35 @@ test('a further choice on top of an unreviewed double choice stays in force',()=
   assert.equal(field(done,1,'title'),'X1');assert.equal(field(done,2,'title'),'Y2');assert.equal(field(done,2,'status'),'doing');assert.equal(field(done,6,'title'),'B6');
   add(done,A,patch(2,{title:'Continues'}));}
 });
+test('later work that the chosen decision had kept never disappears because a rival left it out',()=>{
+ const subtask=[patch(1,{progressMode:'derived',progress:null}),{...task(90),values:{...task(90).values,parentId:id(1,'d'),kind:'subtask'}}];
+ for(const extra of [[patch(1,{description:'Note'})],subtask])for(const continued of [false,true]){
+  const first=add(base,A,patch(1,{title:'X1'})),x=last(first),both=merge(add(first,A,...extra),add(base,B,patch(1,{title:'Y1'})));
+  const y=both.events.find(e=>e.actorId===B).eventId,kept=(d,yes)=>{const s=view(d).state;assert.equal(s.has(id(90,'d'))||s.get(id(1,'d')).fields.description==='Note',yes);};
+  let one=choose(both,A,[x]);const chosen=last(one);kept(one,true);
+  if(continued)one=add(one,A,patch(1,{weight:7}));
+  // The other device chose its own title, was asked about the rest and left it out.
+  let two=choose(both,B,[y]);assert.equal(type(two),'late-change');two=choose(two,B,[last(two)]);kept(two,false);
+  const merged=merge(one,two);assert.equal(type(merged),'concurrent-resolution');
+  const done=choose(merged,C,[chosen]);
+  assert.equal(field(done,1,'title'),'X1');assert.equal(field(done,1,'weight'),continued?7:1);kept(done,true);
+  // A registration reads the same state, and work can go on.
+  const eventId=id(++next),values=attemptFields(done.events,{eventId,targetId:id(extra===subtask?90:1,'d'),recordedAt:1000,result:'passed',reason:'Synthetic'},'testRecord');
+  const tested=appendCommand(done,{eventId,actorId:C,recordedAt:1000,effects:[{entityType:'testRecord',entityId:id(2,'2'),action:'create',values}]}).data;
+  assert.equal(validateWorkspace(tested),true);kept(add(tested,B,patch(1,{priority:2})),true);
+  // Choosing the other decision still leaves it out, or asks about what A did later.
+  const other=choose(merged,C,[last(two)]);if(continued)assert.equal(type(other),'late-change');else{assert.equal(field(other,1,'title'),'Y1');kept(other,false);}
+ }
+});
+test('a question that the chosen decision had not answered comes back instead of being answered by a rival',()=>{
+ // B's edit missed what A wrote to the same task, so both decisions left it open.
+ const a=add(base,A,patch(1,{title:'X1'}),patch(2,{title:'A2'})),b1=add(base,B,patch(1,{title:'Y1'})),both=merge(a,add(b1,B,patch(2,{status:'done'}))),x=last(a);
+ const one=choose(both,A,[x]);assert.equal(type(one),'late-change');
+ let two=choose(both,C,[x]);two=choose(two,C,[last(two)]);assert.equal(field(two,2,'status'),'todo');
+ const done=choose(merge(one,two),D,[last(one)]);assert.equal(type(done),'late-change');
+ const late=view(done).conflicts[0].eventIds.filter(e=>done.events.find(q=>q.eventId===e).type==='command');assert.equal(late.length,1);
+ assert.equal(field(choose(done,D,late),2,'status'),'done');
+});
 test('three devices decide on different work; contradictions come back as a question, nothing disappears silently',()=>{
  const c=clash(base,1),d=clash(base,2,C,D),both=merge(c.data,d.data);
  const x=choose(c.data,A,[c.x]),y=choose(both,B,[c.y,d.x]),z=choose(d.data,D,[d.y]),merged=merge(x,y,z);
