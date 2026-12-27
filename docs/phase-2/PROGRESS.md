@@ -1,5 +1,5 @@
 # Fase 2 – voortgang
-**Actuele stand 27 december 2026:** 25% formeel (15/54 WP), WP2.1 en WP2.4 geaccepteerd. Zie "Acceptatie WP2.1" onderaan.
+**Actuele stand 27 december 2026:** 25% formeel (15/54 WP), WP2.1 en WP2.4 geaccepteerd. PR #6 is gemerged. Zie de laatste sectie.
 
 **Stand 8 december 2026:** 22% formeel (14/54 WP), WP2.4 geaccepteerd. Zie formeel besluit onderaan. Onderstaande chronologie bevat historische standen.
 Fase 1 formeel geaccepteerd op 5f326a7df7e446832d5fac38d65c2e40b26b32fd. Technisch en formeel 19% bij start. Ontwikkelbranch blijft feature/phase-0-design, PR #1. Geen merge, publicatie of SyncData.
@@ -321,3 +321,15 @@ Bewijs met verzonnen gegevens: zeven nieuwe tests in `tests/history-dependent-ch
 Bekende grens, bestond al: wijzigt een apparaat een taak en archiveert het die daarna, dan is die kant niet als geheel te kiezen (`OVERLAPPING_SELECTION`). Alleen de wijziging of de andere kant kiezen lukt wel. Niet opgelost.
 
 WP2.3 en PT-D21 blijven open tot een andere sessie dit beoordeelt en Geert het accepteert. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## Acceptatie PT-D21 en merge van PR #6 (27 december 2026)
+Geert accepteert PT-D21; zie [DECISIONS](../../DECISIONS.md). De [onafhankelijke beoordeling](https://github.com/Gertjun/Project-Tracker/pull/6#issuecomment-8121760207) gaf GO op `e6d1494`. Formele voortgang blijft **25%** (15/54 WP; fase 2: 2/6). WP2.2, 2.3, 2.5 en 2.6 blijven open.
+
+Bewijs met verzonnen gegevens: Node lokaal 196/196 en groene CI op de beoordeelde commit. Niet getest: iPhone, iPad, Safari en Windows.
+
+Open vóór schema 2:
+- Snelheid (Node, circa 10.000 wijzigingen): werkten drie apparaten elk 3.000 wijzigingen los van elkaar door, dan duurt openen na de keuze 8 tot 10 s, elke keer opnieuw. Bestond al. Meten op een iPhone. De eerdere snelheidspunten uit de acceptatie van WP2.1 blijven ook open.
+- Een keuzescherm moet tonen welke wijzigingen vervallen, bij een structureel conflict en bij een vraag over late wijzigingen. Bij late wijzigingen is een latere wijziging ook zonder de eerdere te kiezen.
+- Wijzigt een apparaat een taak en archiveert het die daarna, dan is die kant niet als geheel te kiezen.
+
+Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.

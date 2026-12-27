@@ -149,7 +149,7 @@ Vervangt in M2.5c de eis dat alle kandidaten terminaal zijn. `resolves` bevat al
 
 Een onafhankelijke wijziging die binnen het conflict is geblokkeerd zonder zelf kandidaat te zijn, blijft geweigerd (`UNSUPPORTED_SELECTION_DESCENDANTS`). Structurele groepen blijven conservatief: alles wat gelijktijdig was staat erin, en wat niet wordt gekozen vervalt voor de huidige stand. Een scherm moet dat duidelijk tonen.
 
-## M2.7l – keuzes op verschillende basis en onafhankelijke wijzigingen (voorstel PT-D21)
+## M2.7l – keuzes op verschillende basis en onafhankelijke wijzigingen (PT-D21)
 Vervangt de laagsgewijze behandeling uit M2.6e en M2.6i, en de laatste alinea's van M2.7j en M2.7k over wat nog werd geweigerd. `UNSUPPORTED_RESOLUTION_CHAIN` blijft alleen over voor meer dan 64 gelijktijdige keuzes en voor een oude veldresolutie na een eerdere keuze.
 
 - **Eigen verleden:** `analyse` beoordeelt elke resolutie op precies wat zij zelf zag (`contextOf`): geen eerdere keuze, één laatste keuze, of meerdere laatste keuzes. In het laatste geval is een beoordeling nodig, ook als die keuzes op andere informatie of na een verdere keuze zijn gemaakt.

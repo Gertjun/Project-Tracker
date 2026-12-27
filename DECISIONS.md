@@ -148,3 +148,13 @@ Laatste drie bekende blokkades van WP2.3 uit PR #5. De keuzes hieronder zijn een
 - **Verduidelijking (herstel na NO-GO):** werk dat de gekozen keuze wél zag en liet meetellen, blijft meetellen. Had zij die vraag nog niet beantwoord, dan komt de vraag terug. De andere keuze kan dat werk niet weglaten.
 - **Verduidelijking (herstel na de tweede NO-GO):** liet één niet-gekozen keuze werk meetellen en liet een andere het weg, dan blijft het meetellen of komt het terug als vraag.
 - **Verduidelijking (herstel na de tweede NO-GO):** gaat een conflict over iets dat na een ander conflict is gemaakt of gewijzigd, dan zijn beide in één keer te kiezen. Bestaat het onderwerp door de gekozen kant niet meer, of was het daar anders, dan volgt over dat tweede conflict een aparte vraag.
+
+### Acceptatie van PT-D21 (27 december 2026)
+Geert accepteert op 27 december 2026 het voorstel PT-D21 hierboven, met de drie verduidelijkingen na de NO-GO's. Hij gaf ook akkoord voor de merge naar `feature/phase-0-design`. Dit vervangt de stand over PR #6 in de vorige acceptatie.
+
+| Besluit | Beoordeelde commit | Onafhankelijke beoordeling | Merge |
+|---|---|---|---|
+| PT-D21 | `e6d1494b9ef9d7071ce2c20409d5d4cace1aa6da` | [GO, PR #6](https://github.com/Gertjun/Project-Tracker/pull/6#issuecomment-8121760207) | `3362df604b2d4c3275f17cd59c983ffec53a2ca2` |
+
+- WP2.3 als werkpakket blijft open tot Geert het apart accepteert.
+- Schema 2 blijft uit. Activering, fase 3, release en publicatie vragen apart akkoord.
