@@ -89,6 +89,7 @@ const historical=new Set(['acceptanceAttempt','testRecord','baseline']);
 // is conflict-free is decided by projectHistory/inspectConflicts, which every
 // admission path also runs on all events.
 function createObservedView(index){
+  let leftOut=null;
   const writes=new Map(),children=new Map(),criteria=new Map(),records=new Map(),resolutions=[],suppressedFor=new Map();
   const add=(map,key,id)=>{if(key==null)return;if(!map.has(key))map.set(key,new Set());map.get(key).add(id);};
   for(const event of index.order){
@@ -120,7 +121,8 @@ function createObservedView(index){
     return suppressedFor.get(key);
   }
   return function observedBy(event){
-    const suppressed=suppressedBy(event.eventId),cache=new Map();
+    leftOut??=leftOutBy(index);
+    const suppressed=leftOut(event)||suppressedBy(event.eventId),cache=new Map();
     const seen=id=>(writes.get(id)||[]).filter(w=>index.happensBefore(w.event.eventId,event.eventId));
     function record(id){
       if(cache.has(id))return cache.get(id);
@@ -154,6 +156,22 @@ function createObservedView(index){
     }
     const revisions=ids=>ids.map(id=>({id,eventIds:seen(id).map(w=>w.event.eventId).sort()}));
     return {state,revisions};
+  };
+}
+// Rivals that observed different work can leave out commands that the chosen
+// one never saw. Only the full analysis knows which; everything else is read
+// from the decisions themselves.
+function leftOutBy(index){
+  const reviews=index.order.filter(e=>e.type==='resolution').filter(e=>{
+    const rivals=e.resolves.map(id=>index.byId.get(id));
+    return rivals.every(r=>r?.type==='resolution')&&rivals.some(r=>!equal(r.parentEventIds,rivals[0].parentEventIds));
+  });
+  if(!reviews.length)return ()=>null;
+  const decided=new Map();projectHistory(index.order,{decided});
+  return event=>{
+    if(!reviews.some(r=>index.happensBefore(r.eventId,event.eventId)))return null;
+    const own=index.order.findLast(r=>r.type==='resolution'&&index.happensBefore(r.eventId,event.eventId));
+    return new Set([...decided.get(own.eventId).voided].filter(id=>index.byId.get(id).type==='command'||decided.get(own.eventId).rejected.has(id)));
   };
 }
 export function assertHistoricalRecords(events){

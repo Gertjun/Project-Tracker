@@ -6,6 +6,7 @@ import {indexEvents} from './causality.js';
 import {projectUncontested,createWriteIndex,verifyObserved,MAX_REPLAY_WORK} from './projection.js';
 import {emptyState,applyEffects,assertState,createReplay} from '../domain/state.js';
 import {assertHistoricalRecords} from '../domain/historical-records.js';
+import {projectHistory} from './resolution.js';
 const sorted=x=>[...new Set(x)].sort();
 const relationKeys=['projectId','parentId','targetId','predecessorId','successorId','categoryId','ownerId','reviewerLabel','relatedId','decisionId','baselineId','actionId','supersedes','workItemId','correctionOf','templateId'];
 const relationLists=['criterionIds','evidenceIds','supersedesAll'];
@@ -213,23 +214,65 @@ function segmentView(index,order,anchor){
 // `state`, applied or explicitly not applied. `voided`: covered events without
 // any effect on it (rejected decisions and what a review could not carry over).
 // `twins`: rivals that made exactly the same choice as the chosen decision.
-export function decisionEntry(index,id,state,{covered,voided=new Set(),twins=new Map()}={}){
+// `rejected`: decisions that a later review did not choose.
+export function decisionEntry(index,id,state,{covered,voided=new Set(),twins=new Map(),rejected=new Set(),resolved=[]}={}){
   covered??=new Set(index.closure([id]).map(e=>e.eventId));
-  return {state,covered,voided,twins};
+  return {state,covered,voided,twins,rejected,resolved};
+}
+// An independent write was made during an open conflict, so its own past has no
+// single known state. It is valid if the whole history up to it is admissible.
+function ownPastValid(index,events,decided){
+  const tips=events.filter(e=>!events.some(x=>index.happensBefore(e.eventId,x.eventId)));
+  decided.valid??=new Map();
+  return tips.every(e=>{
+    if(!decided.valid.has(e.eventId)){
+      // An event cannot vouch for itself while its own history is judged.
+      decided.valid.set(e.eventId,false);
+      const nested=new Map();nested.valid=decided.valid;let valid=true;
+      try{projectHistory(index.closure([e.eventId]),{decided:nested});}
+      catch(error){if(!(error instanceof HistoryError)||error.code==='REPLAY_LIMIT')throw error;valid=false;}
+      decided.valid.set(e.eventId,valid);
+    }
+    return decided.valid.get(e.eventId);
+  });
+}
+const ownDecision=(index,event)=>index.order.findLast(r=>r.type==='resolution'&&index.happensBefore(r.eventId,event.eventId))?.eventId??null;
+// Independent writes that missed the decision. If the conflict they observed is
+// settled by now, they are ordinary commands on top of that decision. If they
+// still observe an open conflict, they stay independent (`open`).
+function settleIndependents(index,anchor,entry,order,decided){
+  const open=new Set(),settled=new Set(),late=order.filter(e=>e.independent===true&&!index.happensBefore(anchor,e.eventId));
+  if(!late.length)return {order,open};
+  const prefix=prefixOf(index,entry);let work=0;
+  const charge=(n=1)=>requireThat((work+=n)<=MAX_REPLAY_WORK,'REPLAY_LIMIT','Resolutie-epoch overschrijdt de veilige werklimiet.');
+  for(const e of late){
+    const [parent]=e.parentEventIds,single=e.parentEventIds.length===1;
+    let known=single&&settled.has(parent);
+    if(!known&&!(single&&open.has(parent))){
+      const past=order.filter(x=>index.happensBefore(x.eventId,e.eventId)).map(x=>settled.has(x.eventId)?{...x,independent:false}:x);
+      try{known=inspectProjection(segmentView(index,past,anchor),charge,open,entry.state,[...prefix,...past]).status==='known';}
+      catch(error){if(!(error instanceof HistoryError)||error.code==='REPLAY_LIMIT')throw error;}
+    }
+    (known?settled:open).add(e.eventId);
+  }
+  return {order:order.map(e=>settled.has(e.eventId)?{...e,independent:false}:e),open};
 }
 const prefixOf=(index,entry)=>index.order.filter(e=>entry.covered.has(e.eventId));
-const createdIn=prefix=>new Set(prefix.flatMap(e=>e.effects.filter(x=>x.action==='create').map(x=>x.entityId)));
+// A decision repeats creations of commands it applies; only those own the id.
+export const createdIn=prefix=>new Set(prefix.filter(e=>e.type==='command').flatMap(e=>e.effects.filter(x=>x.action==='create').map(x=>x.entityId)));
 // Same rules as the exhaustive walk in inspectEpoch, without a replay per event.
 // Returns null whenever a rule is not provably met; never a rejection.
 function verifyEpoch(index,anchor,entry,order,decided,{workLimit=MAX_REPLAY_WORK,probes,onEvent}={}){
   const reserved=createdIn(prefixOf(index,entry));
-  if(order.some(e=>e.type!=='command'||e.independent===true||e.effects.some(x=>x.action==='create'&&reserved.has(x.entityId))))return null;
+  if(order.some(e=>e.type!=='command'||e.effects.some(x=>x.action==='create'&&reserved.has(x.entityId))))return null;
   const late=order.filter(e=>!index.happensBefore(anchor,e.eventId));
+  const plain=late.some(e=>e.independent===true)?settleIndependents(index,anchor,entry,order,decided).order:order;
+  if(plain.some(e=>e.independent===true))return null;
   if(late.length){
     const priors=observedTargets(index,late,decided,workLimit);
-    if(!priors||notCarried(index,entry,late,priors,workLimit).length)return null;
+    if(!priors||notCarried(index,entry,late,priors,decided,workLimit).length)return null;
   }
-  return verifyObserved(segmentView(index,order,anchor),entry.state,{workLimit,probes,anchor,onEvent});
+  return verifyObserved(segmentView(index,plain,anchor),entry.state,{workLimit,probes,anchor,onEvent});
 }
 // Answer probes at frontiers whose latest decision is `anchor` (or that observe
 // no decision at all). Unanswered means: use the exhaustive projection.
@@ -241,7 +284,8 @@ export function probeObserved(index,anchor,decided,order,probes){
 // latest decision. Returns the records they wrote to as they saw them, or null.
 export function observedTargets(index,events,decided,workLimit=MAX_REPLAY_WORK){
   const targets=new Map(),groups=new Map(),decisions=index.order.filter(e=>e.type==='resolution');
-  for(const e of events){
+  if(!ownPastValid(index,events.filter(e=>e.independent===true),decided))return null;
+  for(const e of events)if(e.independent!==true){
     const own=decisions.findLast(r=>index.happensBefore(r.eventId,e.eventId))?.eventId??null;
     if(!groups.has(own))groups.set(own,[]);
     groups.get(own).push(e);
@@ -265,32 +309,53 @@ export function observedTargets(index,events,decided,workLimit=MAX_REPLAY_WORK){
 // Events that did not observe a decision keep their exact meaning on top of it
 // only if every record they write to is the same as they saw it, and nobody
 // else wrote to it unseen. All other rules are validated on the decided state.
-// Returns the events for which this does not hold, in the fixed order.
-export function notCarried(index,entry,events,priors,workLimit=MAX_REPLAY_WORK){
-  const writes=new Map(),refused=new Set();
-  for(const e of prefixOf(index,entry))if(!entry.voided.has(e.eventId))for(const x of e.effects){
+// Returns the events for which this does not hold, in the fixed order. `open`
+// are independent writes that still observe an open conflict in this segment.
+export function notCarried(index,entry,events,priors,decided,workLimit=MAX_REPLAY_WORK,open=new Set()){
+  const writes=new Map(),refused=new Set(),here=new Set(events.map(e=>e.eventId)),ids=new Set(events.flatMap(e=>e.effects.map(x=>x.entityId)));
+  const collect=e=>{for(const x of e.effects)if(ids.has(x.entityId)){
     if(!writes.has(x.entityId))writes.set(x.entityId,new Set());
     writes.get(x.entityId).add(e.eventId);
-  }
+  }};
+  for(const e of prefixOf(index,entry))if(!entry.voided.has(e.eventId))collect(e);
   const sees=(id,event)=>index.happensBefore(id,event.eventId)||(entry.twins.get(id)||[]).some(twin=>index.happensBefore(twin,event.eventId));
-  const holds=(event,state)=>event.effects.every((x,i)=>[...writes.get(x.entityId)||[]].every(id=>sees(id,event))&&equal(priors.get(event.eventId)[i],state.read(x.entityId)));
+  const unseen=event=>event.effects.some(x=>[...writes.get(x.entityId)||[]].some(id=>!sees(id,event)));
+  // Its past has no single state to compare, but equal writes give an equal
+  // record: everything that counted for it must count here as well.
+  function sameWrites(event){
+    const own=ownDecision(index,event),before=own===null?null:decided.get(own)?.voided;
+    return event.effects.every(x=>index.order.every(w=>!index.happensBefore(w.eventId,event.eventId)||!w.effects.some(y=>y.entityId===x.entityId)||
+      before?.has(w.eventId)||writes.get(x.entityId)?.has(w.eventId)||here.has(w.eventId)&&!refused.has(w.eventId)));
+  }
+  const holds=(event,state)=>!unseen(event)&&(event.independent===true?sameWrites(event):
+    event.effects.every((x,i)=>equal(priors.get(event.eventId)[i],state.read(x.entityId))));
+  const originals=new Map(events.map(e=>[e.eventId,e])),plain=e=>e.independent===true?{...e,independent:false}:e;
   while(true){
     let current=null,failure=null;const before=refused.size;
-    const verified=verifyObserved({...index,order:events.filter(e=>!refused.has(e.eventId))},entry.state,{workLimit,
-      onVisit:e=>{current=e;},onEvent:(e,state)=>{if(!holds(e,state))refused.add(e.eventId);},onError:e=>{failure=e;}});
+    const verified=verifyObserved({...index,order:events.filter(e=>!refused.has(e.eventId)&&!open.has(e.eventId)).map(plain)},entry.state,{workLimit,
+      onVisit:e=>{current=e;},onEvent:(e,state)=>{if(!holds(originals.get(e.eventId),state))refused.add(e.eventId);},onError:e=>{failure=e;}});
     // A limit says nothing about the event; it must never leave work out.
     if(failure?.code==='REPLAY_LIMIT'||!verified&&!current)throw failure||new HistoryError('INVALID_REPLAY','Late wijzigingen konden niet worden gecontroleerd.');
     if(!verified&&refused.size===before)refused.add(current.eventId);
+    for(const e of events)if(open.has(e.eventId)&&!refused.has(e.eventId)&&(unseen(e)||!sameWrites(e)))refused.add(e.eventId);
     // Work built on something that does not hold may itself no longer hold.
     if(refused.size===before)return events.filter(e=>refused.has(e.eventId)).map(e=>e.eventId);
   }
 }
-export function inspectEpoch(index,anchor,entry,order,decided,projectPast,{workLimit=MAX_REPLAY_WORK}={}){
+// The late work in a segment that cannot be carried over, or null when that
+// cannot be established because the late work itself is not valid.
+export function lateRefusals(index,anchor,entry,order,decided){
+  const late=order.filter(e=>!index.happensBefore(anchor,e.eventId)),priors=observedTargets(index,late,decided);
+  if(!priors)return null;
+  return notCarried(index,entry,late,priors,decided,MAX_REPLAY_WORK,settleIndependents(index,anchor,entry,order,decided).open);
+}
+export function inspectEpoch(index,anchor,entry,original,decided,{workLimit=MAX_REPLAY_WORK}={}){
   requireThat(Number.isSafeInteger(workLimit)&&workLimit>0,'REPLAY_LIMIT','Ongeldige replaylimiet.');
   const baseState=entry.state,prefix=prefixOf(index,entry),prefixIds=entry.covered;
+  const {order,open}=settleIndependents(index,anchor,entry,original,decided);
   const segmentIds=new Set(order.map(e=>e.eventId)),reserved=createdIn(prefix);
   const verified=new Set(),marked=independentPart(order),independents=independentStates();
-  const observed=verifyEpoch(index,anchor,entry,order.filter(e=>!marked.has(e.eventId)),decided,{workLimit});
+  const observed=verifyEpoch(index,anchor,entry,original.filter(e=>!marked.has(e.eventId)),decided,{workLimit});
   let work=0;const limit=observed?workLimit:Math.min(workLimit,REFUSAL_WORK);
   const charge=(n=1)=>requireThat((work+=n)<=limit,'REPLAY_LIMIT','Resolutie-epoch overschrijdt de veilige werklimiet.');
   if(observed?.status==='known'&&!marked.size)return knownProjection(observed.state,segmentView(index,order,anchor).frontier);
@@ -301,19 +366,23 @@ export function inspectEpoch(index,anchor,entry,order,decided,projectPast,{workL
     requireThat(e.type==='command'&&e.parentEventIds.every(id=>prefixIds.has(id)||segmentIds.has(id)),
       'UNSUPPORTED_RESOLUTION_CONTINUATION','Nieuwe commando’s moeten binnen de gecontroleerde historie vallen.');
     requireThat(!e.effects.some(x=>x.action==='create'&&reserved.has(x.entityId)),'ENTITY_ID_COLLISION','Historische identiteit blijft gereserveerd.');
-    if(!index.happensBefore(anchor,e.eventId)){
+    if(open.has(e.eventId)){
+      charge(Math.max(1,prefix.length+order.length));
+      const own=original.filter(x=>x.eventId===e.eventId||!index.happensBefore(anchor,x.eventId)&&index.happensBefore(x.eventId,e.eventId));
+      requireThat(lateRefusals(index,anchor,entry,own,decided)?.length===0,'UNSUPPORTED_RESOLUTION_CONTINUATION','Late wijziging raakt een gewijzigde of onzekere entiteit.');
+    }else if(!index.happensBefore(anchor,e.eventId)){
       // A late branch has not observed the resolved state. Validate it on
       // its actual past, never on a fabricated parent frontier.
       linear=false;
       charge(Math.max(1,prefix.length+order.length));
-      requireThat(e.independent!==true,'UNSUPPORTED_RESOLUTION_CONTINUATION','Een onafhankelijke wijziging kan niet na een niet-geziene keuze worden toegepast.');
-      const past=index.closure(e.parentEventIds),prior=projectPast(past);
-      requireThat(prior.status==='known','UNSUPPORTED_RESOLUTION_CONTINUATION','Late tak moet zelfstandig conflictvrij zijn.');
-      applyEffects(prior.state,e.effects);
-      const own=order.filter(x=>x===e||!index.happensBefore(anchor,x.eventId)&&index.happensBefore(x.eventId,e.eventId));
+      const own=original.filter(x=>x.eventId===e.eventId||!index.happensBefore(anchor,x.eventId)&&index.happensBefore(x.eventId,e.eventId));
+      if(!own.some(x=>x.independent===true)){
+        const prior=projectHistory(index.closure(e.parentEventIds));
+        requireThat(prior.status==='known','UNSUPPORTED_RESOLUTION_CONTINUATION','Late tak moet zelfstandig conflictvrij zijn.');
+        applyEffects(prior.state,e.effects);
+      }
       charge(Math.max(1,baseState.size));
-      const priors=observedTargets(index,own,decided,workLimit);
-      requireThat(priors&&!notCarried(index,entry,own,priors,workLimit).length,
+      requireThat(lateRefusals(index,anchor,entry,own,decided)?.length===0,
         'UNSUPPORTED_RESOLUTION_CONTINUATION','Late wijziging raakt een gewijzigde of onzekere entiteit.');
       continue;
     }

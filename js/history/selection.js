@@ -1,10 +1,10 @@
 // Explicit selection of whole commands, not a timestamp winner. All originals
 // remain in the history. Work that continued on a conflicting command is not
 // part of the choice: it is `carried`, and judged on top of the chosen state.
-import {canonical,equal,requireThat} from '../data/schema.js';
+import {HistoryError,canonical,equal,requireThat} from '../data/schema.js';
 import {isImmutable} from '../domain/entities.js';
 import {indexEvents} from './causality.js';
-import {inspectConflicts,independentPart} from './conflicts.js';
+import {inspectConflicts} from './conflicts.js';
 import {emptyState,applyEffects,createReplay} from '../domain/state.js';
 const sorted=x=>[...new Set(x)].sort();
 const effectOrder=(a,b)=>a.entityId<b.entityId?-1:a.entityId>b.entityId?1:0;
@@ -35,9 +35,8 @@ export function selectionFromInspection(index,inspected,selectedEventIds,baseSta
   // observations, not alternatives, so they are carried as well.
   const registers=id=>index.byId.get(id).effects.every(x=>isImmutable(x.entityType));
   const resolves=sorted(inspected.conflicts.flatMap(c=>c.eventIds)).filter(id=>!registers(id)),named=new Set(resolves);
-  const carried=inspected.blockedEventIds.filter(id=>!named.has(id)),marked=independentPart(index.order);
-  requireThat(resolves.length>=2&&!carried.some(id=>marked.has(id)),
-    'UNSUPPORTED_SELECTION_DESCENDANTS','Een onafhankelijke wijziging binnen dit conflict vereist afzonderlijke afhandeling.');
+  let carried=inspected.blockedEventIds.filter(id=>!named.has(id));
+  requireThat(resolves.length>=2,'IMMUTABLE_SELECTION','Historische registraties zijn geen kiesbare alternatieven.');
   const selected=sorted(selectedEventIds),chosen=new Set(selected);
   requireThat(selected.length>0&&equal(selected,selectedEventIds)&&selected.every(id=>named.has(id)),
     'INVALID_SELECTION','Selecteer expliciet volledige conflictkandidaten.');
@@ -52,13 +51,26 @@ export function selectionFromInspection(index,inspected,selectedEventIds,baseSta
       'INCOMPLETE_SELECTION','Kies ook de eerdere wijziging waarop deze voortbouwt.');
   }
   const effects=combineEffects(index,selected);
-  const apart=new Set([...resolves,...carried]);
   // The inspection already checked each surviving event on its own observed
   // past. Independent patches can retain parent links to suppressed commands.
-  const replay=createReplay(baseState);
-  for(const e of index.order)if(!apart.has(e.eventId))replay.apply(e.effects);
-  replay.apply(effects);
-  const state=replay.snapshot();
+  const settledWith=open=>{
+    const apart=new Set([...resolves,...open]),replay=createReplay(baseState);
+    for(const e of index.order)if(!apart.has(e.eventId))replay.apply(e.effects);
+    replay.apply(effects);
+    return replay.snapshot();
+  };
+  let state;
+  try{state=settledWith(carried);}
+  catch(error){
+    // Concurrent work outside the conflict can clash with the chosen command as
+    // well. Then settle only what that command builds on, and judge the rest on
+    // top of it, like any other work that missed this choice.
+    if(!(error instanceof HistoryError))throw error;
+    const open=index.order.filter(e=>!named.has(e.eventId)&&(carried.includes(e.eventId)||!selected.some(id=>index.happensBefore(e.eventId,id)))).map(e=>e.eventId);
+    if(open.length===carried.length)throw error;
+    try{state=settledWith(open);}catch{throw error;}
+    carried=open.sort();
+  }
   // A chosen subset cannot leave another conflicting group implicit:
   // every group must have at least one explicitly selected command.
   requireThat(inspected.conflicts.every(c=>c.eventIds.some(id=>chosen.has(id))),

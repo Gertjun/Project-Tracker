@@ -105,12 +105,14 @@ test('late concurrent change to previously safe project in later epoch blocks it
  assert.deepEqual(unionCandidate(late,independent),merged);
 });
 
-test('different observed frontiers fail closed; concurrent reviews require a further review',()=>{
+test('rivals with different observed frontiers need a review; concurrent reviews require a further review',()=>{
  const common=unionCandidate(left,right).data;
  const rival=choose(common,11,D,[id(3)]);
  const third=add(base,12,E,[patch(q,{description:'Other observation'})]);
  const different=choose(unionCandidate(common,third).data,13,E,[id(3)]);
- assert.throws(()=>unionCandidate(first,different),e=>e.code==='UNSUPPORTED_RESOLUTION_CHAIN');
+ const bases=unionCandidate(first,different);assert.deepEqual(bases.projection.conflict.eventIds,[id(4),id(13)]);assert.equal(bases.projection.safeState.size,0);
+ const reviewed=projectHistory(choose(bases.data,17,id(105),[id(4)]).events);
+ assert.equal(reviewed.status,'known');assert.equal(reviewed.state.get(q).fields.description,'Other observation');
  const draft=unionCandidate(first,rival).data;
  const one=choose(draft,14,id(105),[id(4)]),two=choose(draft,15,id(106),[id(11)]);
  const nested=unionCandidate(one,two);

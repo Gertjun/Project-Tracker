@@ -7,6 +7,7 @@
 - Geïsoleerde schema-2-kandidaat: formele registraties, een eerdere conflictkeuze, veel observatiepunten, een lang offline apparaat of losse wijzigingen bij een open conflict zetten een kluis niet meer vast; geen wijziging aan de actieve app.
 - Geïsoleerde schema-2-kandidaat: een gemiste of dubbele conflictkeuze blokkeert samenvoegen niet meer; geen wijziging aan de actieve app.
 - Geïsoleerde schema-2-kandidaat: een conflict is ook te kiezen nadat een apparaat verder heeft gewerkt; geen wijziging aan de actieve app.
+- Geïsoleerde schema-2-kandidaat: keuzes van apparaten met verschillende informatie zijn samen te voegen; geen wijziging aan de actieve app.
 
 ## 0.1.2 — officiële Core v1.11.0 (ontwikkelkandidaat)
 - Geïsoleerde fase-2-kandidaat: besluitvervangingslinks mogen geen cyclus vormen, ook niet via archivering; geen actieve schema- of UI-wijziging.

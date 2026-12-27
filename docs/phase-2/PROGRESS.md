@@ -279,3 +279,12 @@ Nog open in WP2.3, bestond al:
 - Een onafhankelijke wijziging die later binnen het conflict valt, kan de keuze nog blokkeren.
 
 WP2.3 blijft open. Formeel 22%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7l — keuzes op verschillende basis, WP2.3 (27 december 2026)
+Lost de drie open punten uit M2.7k op, volgens voorstel PT-D21. Aparte branch bovenop PR #5.
+
+Bewijs met verzonnen gegevens: acht nieuwe tests in `tests/history-different-bases.test.js`; in één bestaande test is een verwachte weigering vervangen. Daarnaast ruim 85.000 willekeurige samenvoegingen met twee tot vier apparaten, inclusief onafhankelijke wijzigingen: geen enkele samenvoeging geweigerd en elk conflict was af te handelen. Waar PR #5 een kluis aanvaardde, is de uitkomst gelijk. De proef vond onderweg een zeldzaam geval zonder mogelijke keuze; dat is hersteld en heeft een test. De proef staat niet in de repo.
+
+Lokaal gemeten (Node 22, geen platformbewijs), 9.617 wijzigingen: samenvoegen 2 s, kiezen 3 s.
+
+Bekende grenzen: structurele conflictgroepen blijven ruim, en een scherm voor deze keuzes bestaat nog niet. WP2.3 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 22%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.

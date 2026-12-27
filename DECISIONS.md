@@ -125,3 +125,10 @@ Geert gaf op 26 december akkoord om dit op te lossen. De keuzes hieronder zijn e
 - **Tegenstrijdige wijzigingen van twee apparaten** kunnen niet samen worden gekozen. De volgorde beslist nooit.
 - **Voortbouwen op de gekozen versie zonder de keuze te hebben gezien** telt gewoon mee. In PT-D19 was dat nog een aparte vraag.
 - **Grens:** één keuze mag tot 10.000 wijzigingen noemen en toepassen, was 256. Een gewone wijziging houdt de grens van 256. Dit wijzigt een grens uit WP2.1.
+
+### PT-D21 — Keuzes op verschillende basis (voorstel 27 december 2026, nog niet geaccepteerd)
+Laatste drie bekende blokkades van WP2.3 uit PR #5. De keuzes hieronder zijn een voorstel tot de beoordeling klaar is.
+- **Twee apparaten losten verschillende conflicten op, of hetzelfde conflict met andere informatie:** samenvoegen lukt. De gebruiker kiest welke keuze de basis is.
+- **De andere keuze blijft gelden waar de basis niets over zegt.** Twee keuzes over verschillende taken blijven dus allebei behouden. Spreken meerdere niet-gekozen keuzes elkaar tegen, dan is dat conflict weer open.
+- **Losse projectwijziging tijdens een open conflict:** blokkeert geen keuze en geen samenvoeging meer, ook niet als dat apparaat de keuze miste. Wijzigde iemand anders hetzelfde project, dan volgt een vraag.
+- **Een keuze die ook met ander werk botst** kan nu altijd gemaakt worden; over dat andere werk volgt een aparte vraag.
