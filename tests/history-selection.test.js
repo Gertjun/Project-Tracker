@@ -62,7 +62,7 @@ test('all independent groups must be explicitly handled; selecting incompatible 
 test('late descendants, concurrent resolutions, and forged selection do not get a winner',()=>{
  const a=add(base,2,actorA,[edit(p,{title:'A'})]),b=add(base,3,actorB,[edit(p,{title:'B'})]),d=draft(a,b);
  const later=add(a,4,actorA,[edit(q,{title:'Dependent'})]);
- code(()=>select(draft(later,b),[id(2)]),'UNSUPPORTED_SELECTION_DESCENDANTS');
+ for(const pick of [2,3])assert.equal(projectHistory(appendSelection(draft(later,b),{eventId:id(22),actorId:id(105),recordedAt:1200,reason:'Continued work',selectedEventIds:[id(pick)]}).data.events).state.get(q).fields.title,'Dependent');
  const first=select(d,[id(2)]).data;
  const second=appendSelection(d,{eventId:id(21),actorId:id(105),recordedAt:1200,reason:'Explicit other choice',selectedEventIds:[id(3)]}).data;
  const rivals=unionCandidate(first,second);assert.equal(rivals.projection.conflict.type,'concurrent-resolution');assert.equal(rivals.projection.state,null);assert.equal(validateCandidate(rivals.data),false);
@@ -72,7 +72,9 @@ test('late descendants, concurrent resolutions, and forged selection do not get 
  assert.equal(projectHistory(merged.events).state.get(q).fields.title,'Dependent');
  assert.deepEqual(mergeCandidate(later,first),merged);
  const unsafe=add(a,5,actorA,[edit(p,{title:'Late dependent overwrite'})]);
- assert.equal(unionCandidate(first,unsafe).projection.conflict.type,'late-change');
+ // Built on the chosen version: it stays. On the other version it needs a choice.
+ assert.equal(unionCandidate(first,unsafe).projection.state.get(p).fields.title,'Late dependent overwrite');
+ assert.equal(unionCandidate(second,unsafe).projection.conflict.type,'late-change');
  const tampered=structuredClone(first);tampered.events.at(-1).selectedEventIds=[id(3)];
  assert.equal(validateCandidate(tampered),false);
 });
@@ -82,12 +84,15 @@ test('immutable records in a conflicting command cannot be suppressed by selecti
  code(()=>select(draft(a,b),[id(3)]),'IMMUTABLE_SELECTION');
 });
 
-test('causally dependent conflict roots cannot be treated as independent alternatives',()=>{
+test('a chain of edits is chosen in order, never a later edit without the one it builds on',()=>{
  const a=add(base,2,actorA,[edit(p,{title:'Left',description:'Original branch context'})]);
  const follow=add(a,4,actorA,[edit(p,{title:'Left later'})]);
  const b=add(base,3,actorB,[edit(p,{title:'Right'})]);
  const d=draft(follow,b);
  assert.deepEqual(d.events.map(e=>e.eventId).sort(),[id(1),id(2),id(3),id(4)]);
- code(()=>select(d,[id(4)]),'UNSUPPORTED_SELECTION_DESCENDANTS');
- code(()=>select(d,[id(2)]),'UNSUPPORTED_SELECTION_DESCENDANTS');
+ code(()=>select(d,[id(4)]),'INCOMPLETE_SELECTION');
+ code(()=>select(d,[id(3),id(4)]),'INCOMPLETE_SELECTION');code(()=>select(d,[id(2),id(3)]),'OVERLAPPING_SELECTION');
+ for(const [chosen,title,description] of [[[id(2)],'Left','Original branch context'],[[id(2),id(4)],'Left later','Original branch context'],[[id(3)],'Right','']]){
+  const fields=select(d,chosen).state.get(p).fields;assert.equal(fields.title,title);assert.equal(fields.description??'',description);
+ }
 });

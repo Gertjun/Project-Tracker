@@ -137,3 +137,14 @@ Laat werk is werk dat de laatste keuze niet zag. `observedTargets` controleert e
 - Een beoordeling van rivaliserende keuzes noemt nog steeds exact alle rivalen, maar mag ook later werk hebben gezien. Botst dat werk onderling, dan is de beoordeling geldig en volgt een gewoon conflict.
 
 Een commando dat een open `late-change` of open rivalen zag zonder keuze blijft ongeldig. Onafhankelijke wijzigingen naast niet-houdbaar laat werk blijven geweigerd. Verschillende conflictbases (`UNSUPPORTED_RESOLUTION_CHAIN`), een volgende conflictkeuze bovenop een onbeoordeelde rivaal en doorwerken na een botsende wijziging (`UNSUPPORTED_SELECTION_DESCENDANTS`) zijn niet gewijzigd.
+
+## M2.7k – kiezen na doorwerken (voorstel PT-D20)
+Vervangt in M2.5c de eis dat alle kandidaten terminaal zijn. `resolves` bevat alle botsende commando's uit `conflicts`, niet hun afstammelingen. `selectionFromInspection` levert de afstammelingen als `carried`; `selectedEntry` laat ze buiten de afgehandelde historie van de keuze. Zij worden daarna als laat werk beoordeeld (M2.7j).
+
+- Geselecteerde commando's worden per record samengenomen in causale volgorde. Commando's die elkaar niet zagen, mogen elkaar niet tegenspreken (`OVERLAPPING_SELECTION`).
+- Een geselecteerd commando vereist elke botsende voorganger die hetzelfde record wijzigde (`INCOMPLETE_SELECTION`).
+- Een commando met alleen historische registraties kan in een structurele groep staan, maar is geen alternatief. Het hoort niet in `resolves` of de selectie en gaat mee als later werk.
+- Niet-gekozen commando's en het keuze-event zelf tellen niet als ongeziene schrijver voor laat werk.
+- `LIMITS.resolves` is 10.000 voor `resolves`, `selectedEventIds` en de effecten van een resolutie.
+
+Een onafhankelijke wijziging die binnen het conflict is geblokkeerd zonder zelf kandidaat te zijn, blijft geweigerd (`UNSUPPORTED_SELECTION_DESCENDANTS`). Structurele groepen blijven conservatief: alles wat gelijktijdig was staat erin, en wat niet wordt gekozen vervalt voor de huidige stand. Een scherm moet dat duidelijk tonen.

@@ -59,7 +59,7 @@ function analyse(events,decided=new Map()){
           selectionFromInspection({...index,order:segment,frontier:inspected.frontier},inspected,next.selectedEventIds,result.state);
         requireThat(equal(plan.resolves,next.resolves)&&equal(plan.effects,next.effects)&&equal(plan.frontier,next.parentEventIds),
           'INVALID_SELECTION_PLAN','Resolutie wijkt af van geobserveerde epoch.');
-        decided.set(next.eventId,clash?lateEntry(index,next,entry,plan):decisionEntry(index,next.eventId,plan.state,{voided:entry.voided,twins:entry.twins}));
+        decided.set(next.eventId,clash?lateEntry(index,next,entry,plan):selectedEntry(index,next,plan,entry));
         branches.set(next.eventId,{status:'known',state:plan.state,resolved:[...result.resolved,{eventId:next.eventId,eventIds:[...next.resolves],selectedEventIds:[...next.selectedEventIds]}]});
       }
     }else{
@@ -68,7 +68,7 @@ function analyse(events,decided=new Map()){
       for(const r of group){
         const branch=projectFirstResolution(indexEvents(index.closure([r.eventId])),r);
         requireThat(branch.status==='known','INVALID_RESOLUTION_BRANCH','Oorspronkelijke resolutie is niet valide.');
-        decided.set(r.eventId,decisionEntry(index,r.eventId,branch.state));
+        decided.set(r.eventId,Object.hasOwn(r,'selectedEventIds')?selectedEntry(index,r,branch):decisionEntry(index,r.eventId,branch.state));
         branches.set(r.eventId,branch);
       }
     }
@@ -83,6 +83,13 @@ function analyse(events,decided=new Map()){
   const out=inspectEpoch(index,anchor.eventId,entry,suffix,decided,projectHistory);
   return {index,decided,anchor,projection:out.status==='known'?{status:'known',state:out.state,frontier:index.frontier,resolved:result.resolved}:
     {...out,frontier:index.frontier,conflict:{...out.conflicts[0],reason:out.conflicts[0].reasons[0]},resolved:result.resolved}};
+}
+// What a choice between commands stands for. The selected commands count
+// themselves, so the decision adds no write of its own; the others are void.
+function selectedEntry(index,decision,{state,carried},previous){
+  const open=new Set(carried),covered=new Set(index.closure([decision.eventId]).map(e=>e.eventId).filter(id=>!open.has(id)));
+  const voided=new Set([...previous?.voided||[],decision.eventId,...decision.resolves.filter(id=>!decision.selectedEventIds.includes(id))]);
+  return decisionEntry(index,decision.eventId,state,{covered,voided,twins:previous?.twins});
 }
 // Work that observed one of the rival decisions, or none, but not all of them.
 // Every event must be valid on what it saw itself, whatever is chosen later.
@@ -128,7 +135,7 @@ function lateClash(index,anchorId,entry,segment,decided){
   // Nobody can have continued on this conflict without choosing first.
   if(late.length!==segment.length)verifyRivalWork(index,segment,decided);
   // One resolution can name a limited number of events; the rest comes next.
-  return refused.slice(0,LIMITS.effects-1);
+  return refused.slice(0,LIMITS.resolves-1);
 }
 // Keep the decision and leave the late commands out, or apply selected late
 // commands on top of it. Several edits of one record count as one edit.

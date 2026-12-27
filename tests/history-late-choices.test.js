@@ -123,8 +123,8 @@ test('reference volume: 300 late commands merge after a missed choice, also when
  for(const clashing of [0,280]){
   const late=extend(d,C,Array.from({length:300},(_,i)=>i<clashing?patch(1,{title:'Late '+i}):patch(600+i,{status:'doing'})));
   let s=performance.now(),merged=mergeWorkspace(current,late);t.diagnostic('PERF_LATE '+JSON.stringify({clashing,merge:Math.round(performance.now()-s)}));
-  // One choice names at most 255 commands; the rest follows in the next one.
+  // One choice settles all of them, however many there are.
   let rounds=0;while(inspectWorkspace(merged).status==='conflict'){const ids=conflictOf(merged).eventIds;merged=choose(merged,A,ids.filter(x=>merged.events.find(e=>e.eventId===x).type==='resolution'));rounds++;}
-  assert.equal(rounds,clashing?2:0);assert.equal(field(merged,1,'title'),'A1');assert.equal(field(merged,899,'status'),'doing');
+  assert.equal(rounds,clashing?1:0);assert.equal(field(merged,1,'title'),'A1');assert.equal(field(merged,899,'status'),'doing');
  }
 });
