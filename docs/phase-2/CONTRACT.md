@@ -159,3 +159,12 @@ Vervangt de laagsgewijze behandeling uit M2.6e en M2.6i, en de laatste alinea's 
 - **Kiezen als een gekozen commando op open werk voortbouwt** (`settleDependents`, alleen als de gewone keuze niet lukt): een gekozen commando dat een record wijzigt na een `carried` of niet-gekozen wijziging van datzelfde record, wordt zelf `carried`. Het blijft in `resolves`, `selectedEventIds` en `effects`; zijn tegenhangers vervallen. Geprobeerd worden achtereenvolgens: het bestaande `carried`, alles wat geen gekozen commando zag, en alles wat minstens één gekozen commando niet zag.
 - **Uitgestelde groep:** elke groep vereist een keuze, behalve als elk commando erin een record wijzigt na een niet-gekozen wijziging daarvan. Zo'n groep staat niet in `resolves`, is `carried` en komt terug als vraag. Binnen één groep blijft een latere wijziging zonder de eerdere geweigerd (`INCOMPLETE_SELECTION`).
 - **Registraties:** na een beoordeling op verschillende basis bepaalt de volledige analyse wat was weggelaten; anders blijft de goedkope lezing gelden.
+
+## M2.7o – acceptatie na een conflict of veel later werk
+Vervangt de voorlopige grenzen uit M2.3c (256 latere events, 200k scans) en de uitkomsten `REVISION_REPLAY_LIMIT` en `REVISION_CONFLICT`. De regel zelf blijft: elke latere wijziging wordt vergeleken met haar eigen waargenomen verleden, en terugdraaien herstelt een acceptatie nooit.
+
+- **Alleen wat de scope kan raken telt:** wijzigingen aan het item, zijn project, criteria, kinderen en voorouders, en daarvan alleen de velden die inhoud of actieve status bepalen. Ander werk, onafhankelijke projectwijzigingen en conflicten elders maken een acceptatie niet onbekend.
+- **Gelezen zoals bij registraties:** `createObservedView` (`js/domain/observed-view.js`, verplaatst uit `historical-records.js` en uitgebreid met de stand direct na een event) in plaats van een volledige replay per event.
+- **Niet-gekozen scopewijziging:** een botsende wijziging van de geaccepteerde inhoud beëindigt de acceptatie, ook als zij in de keuze vervalt. Dat is dezelfde regel als bij terugdraaien.
+- **Keuzes:** liet een latere keuze een scopewijziging vervallen waarop de acceptatie steunde, of bracht zij een eerder vervallen wijziging terug, dan is dat ook een scopewijziging, zelfs als een volgende keuze dat herstelt.
+- **Open conflict:** de status blijft `unknown` (`CONFLICT`) zolang ergens een conflict open is. Dat is ongewijzigd.

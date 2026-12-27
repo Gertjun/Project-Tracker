@@ -333,3 +333,10 @@ Open vóór schema 2:
 - Wijzigt een apparaat een taak en archiveert het die daarna, dan is die kant niet als geheel te kiezen.
 
 Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7o — acceptatie blijft zeker na een opgelost conflict, WP2.3 (27 december 2026)
+Herstelt het punt dat bij de controle van WP2.3 op `3a871ff` bleek: na een opgelost conflict over een andere taak bleef de status van een bestaande acceptatie voorgoed `unknown`. Ook het open punt uit M2.7f is hiermee weg: na 256 latere wijzigingen, of circa 20 bij 10.000 wijzigingen, werd elke acceptatie `unknown`. Zie M2.7o in het [contract](CONTRACT.md).
+
+Bewijs met verzonnen gegevens: vier nieuwe tests in `tests/history-acceptance-after-conflict.test.js`; alle vier falen op `3a871ff`. In 1.700 willekeurige kluizen zijn 8.527 acceptaties gecontroleerd. Waar `3a871ff` een zekere uitkomst gaf (7.787), is die gelijk. Voor de 3.517 acceptaties waarvan de inhoud nu gelijk is, gaf een volledige herberekening per latere wijziging dezelfde lijst wijzigingen. Node lokaal 200/200. De proef staat niet in de repo. Status opvragen bij circa 10.000 wijzigingen: 0,8 s (Node, geen platformbewijs).
+
+WP2.3 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 25%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.

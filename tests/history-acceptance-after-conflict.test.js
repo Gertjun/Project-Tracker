@@ -1,0 +1,70 @@
+// WP2.3: a conflict elsewhere, or much later work, never makes an acceptance
+// unknown. Changes to the accepted scope itself still end it, also when a later
+// decision reverses them. Synthetic data only.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {performance} from 'node:perf_hooks';
+import {emptyDomain} from '../js/data/schema.js';
+import {mergeWorkspace,inspectWorkspace,validateWorkspace} from '../js/data/workspace.js';
+import {appendCommand,appendSelection,appendIndependentCommand} from '../js/domain/commands.js';
+import {attemptFields,acceptanceStatus} from '../js/domain/historical-records.js';
+const id=(n,p='a')=>p+'0000000-0000-4000-8000-'+n.toString(16).padStart(12,'0');
+const A=id(1,'b'),B=id(2,'b'),C=id(3,'b'),D=id(4,'b'),P=id(0,'c'),P2=id(1,'c'),K=id(1,'f');let next=0;
+const project=entityId=>({entityType:'project',entityId,action:'create',values:{title:'Project',description:'',status:'active',priority:3,archived:false}});
+const task=n=>({entityType:'workItem',entityId:id(n,'d'),action:'create',values:{projectId:P,parentId:null,kind:'task',title:'Work',status:'todo',archived:false,required:true,acceptanceRequired:true,weight:1,progressMode:'manual',progress:0,orderKey:0}});
+const criterion={entityType:'criterion',entityId:K,action:'create',values:{targetId:id(1,'d'),text:'Criterion',required:true,archived:false}};
+const patch=(n,values)=>({entityType:'workItem',entityId:id(n,'d'),action:'patch',values}),criterionText=text=>({entityType:'criterion',entityId:K,action:'patch',values:{text}});
+const input=(actorId,extra)=>({eventId:id(++next),actorId,recordedAt:1000,...extra});
+const add=(d,actorId,...effects)=>appendCommand(d,input(actorId,{effects})).data;
+const choose=(d,actorId,...ids)=>appendSelection(d,input(actorId,{reason:'Synthetic choice',selectedEventIds:[...ids].sort()})).data;
+const last=d=>d.events.at(-1).eventId,merge=(...all)=>all.reduce(mergeWorkspace),types=d=>inspectWorkspace(d).conflicts.map(c=>c.type);
+const accept=(d,actorId,n=1,more={})=>{
+ const eventId=id(++next),values=attemptFields(d.events,{eventId,targetId:id(n,'d'),recordedAt:1000,result:'accepted',reason:'Synthetic',...more});
+ return appendCommand(d,{eventId,actorId,recordedAt:1000,effects:[{entityType:'acceptanceAttempt',entityId:id(next,'9'),action:'create',values}]}).data;
+};
+const status=(d,n=1)=>{assert.equal(validateWorkspace(d),true);const {status,reason}=acceptanceStatus(d.events,id(n,'d'));return reason?status+':'+reason:status;};
+const base=add(emptyDomain(),A,project(P),project(P2),task(1),task(2),task(3),criterion);
+test('an acceptance survives a settled conflict about another item, and all work after it',()=>{
+ const accepted=accept(base,A),a=add(accepted,A,patch(2,{title:'2 A'})),b=add(accepted,B,patch(2,{title:'2 B'})),both=merge(a,b);
+ // While a conflict is open there is no certain state to judge.
+ assert.equal(status(both),'unknown:CONFLICT');
+ const noted=appendIndependentCommand(both,input(C,{effects:[{entityType:'project',entityId:P2,action:'patch',values:{description:'Note'}}]})).data;
+ for(const [from,pick] of [[both,a],[both,b],[noted,a]]){
+  const done=choose(from,A,last(pick));assert.equal(status(done),'accepted');
+  const on=add(done,B,patch(3,{title:'3 B'}));assert.equal(status(on),'accepted');
+  assert.equal(status(add(on,A,criterionText('Other'))),'notAccepted:SCOPE_CHANGED');
+ }
+ // Two rival choices, their review, and a device that missed all of it.
+ const review=merge(choose(both,A,last(a)),choose(both,B,last(b)));assert.deepEqual(types(review),['concurrent-resolution']);
+ const reviewed=choose(review,C,inspectWorkspace(review).conflicts[0].eventIds[0]);assert.equal(status(reviewed),'accepted');
+ assert.equal(status(merge(reviewed,add(base,D,patch(3,{description:'Late'})))),'accepted');
+ assert.equal(status(merge(reviewed,add(base,D,criterionText('Late')))),'notAccepted:SCOPE_CHANGED');
+});
+test('a conflict about the accepted item: other fields keep the acceptance, its content ends it',()=>{
+ const accepted=accept(base,A),weight=(d,x,w)=>add(d,x,patch(1,{weight:w}));
+ const a=weight(accepted,A,2),b=weight(accepted,B,3);assert.equal(status(choose(merge(a,b),A,last(b))),'accepted');
+ // Somebody changed the accepted content. Not choosing that change does not
+ // undo that it was there, the same as changing it back.
+ const x=add(accepted,A,criterionText('A')),y=add(accepted,B,criterionText('B'));
+ for(const pick of [x,y])assert.equal(status(choose(merge(x,y),A,last(pick))),'notAccepted:SCOPE_CHANGED');
+ const done=choose(merge(x,y),A,last(x)),old=accepted.events.at(-1).effects[0].entityId;
+ assert.equal(status(accept(done,A,1,{supersedes:old})),'accepted');
+});
+test('a decision that dropped the accepted content ends the acceptance, also after a review restores it',()=>{
+ const titled=add(base,A,patch(1,{title:'Accepted title'})),accepted=accept(titled,A);
+ // B never saw that title. Its own edit keeps the title it already had.
+ const b=add(base,B,patch(1,{title:'Work',weight:5})),both=merge(accepted,b);
+ const kept=choose(both,A,last(titled));assert.equal(status(kept),'accepted');
+ const dropped=choose(both,B,last(b));assert.equal(status(dropped),'notAccepted:SCOPE_CHANGED');
+ const restored=choose(merge(kept,dropped),C,last(kept));
+ assert.equal(inspectWorkspace(restored).state.get(id(1,'d')).fields.title,'Accepted title');
+ assert.equal(status(restored),'notAccepted:SCOPE_CHANGED');
+});
+test('reference volume: an early acceptance stays certain after 10000 later events and a settled conflict',t=>{
+ const grown=accept(base,A),events=[...grown.events];let parent=last(grown),seq=events.length;
+ for(let i=0;i<9990;i++){const e=input(A,{actorSeq:++seq,parentEventIds:[parent],eventVersion:1,type:'command',effects:[patch(2+i%2,{title:'T'+i})]});events.push(e);parent=e.eventId;}
+ const long={...grown,events},a=add(long,A,patch(2,{title:'2 A'})),b=add(long,B,patch(2,{title:'2 B'})),done=choose(merge(a,b),A,last(a));
+ const start=performance.now(),{status:result}=acceptanceStatus(done.events,id(1,'d'));assert.equal(result,'accepted');
+ t.diagnostic('PERF_ACCEPTANCE '+JSON.stringify({events:done.events.length,ms:Math.round(performance.now()-start)}));
+ const changed=add(done,A,criterionText('Changed'));assert.equal(acceptanceStatus(changed.events,id(1,'d')).reason,'SCOPE_CHANGED');
+});

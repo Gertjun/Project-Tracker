@@ -3,6 +3,7 @@
 import {canonical,equal,requireThat,uuid} from '../data/schema.js';
 import {projectHistory} from '../history/resolution.js';
 import {indexEvents} from '../history/causality.js';
+import {createObservedView} from './observed-view.js';
 const live=r=>r&&!r.fields.archived&&r.fields.status!=='cancelled';
 // An active leaf must belong to an active project and an entirely active
 // ancestor chain. Keep cancelled scope in history, not in current measures.
@@ -52,30 +53,54 @@ export function compareLeafScope(events,observation){
   return equal(now,before.scope)?{status:'unchanged'}:{status:'changed',reason:'CONTENT_OR_CRITERIA'};
 }
 
-// Compare each new event against its own causal past. A later reversal does
+// Compare each later change with its own causal past. A later reversal does
 // not erase the intervening scope change. This is a conservative revision
-// check, not an acceptance decision. Bounds are provisional, never prune.
+// check, not an acceptance decision. Only events that can touch this scope are
+// examined, so other work and conflicts elsewhere never make it unknown.
+const scopeKeys=new Set([...scopeFields,'status','targetId','text']);
+const touchesScope=x=>x.action!=='patch'||Object.keys(x.values).some(k=>scopeKeys.has(k));
 export function compareLeafRevision(events,observation){
   const comparison=compareLeafScope(events,observation);
   if(comparison.status!=='unchanged')return comparison;
-  const index=indexEvents(events),known=new Set(index.closure(observation.frontier).map(e=>e.eventId));
-  const later=index.order.filter(e=>!known.has(e.eventId));
-  if(later.length>256||later.length*Math.max(1,events.length)>200000)
-    return {status:'unknown',reason:'REVISION_REPLAY_LIMIT'};
-  const targetId=observation.scope.targetId, changed=[];
-  function scopeAt(frontier){
-    const p=projectHistory(index.closure(frontier));
-    if(p.status!=='known')return {status:'unknown'};
-    const target=p.state.get(targetId);
-    if(!activeScope(p.state,targetId))return {status:'inactive'};
-    if([...p.state.values()].some(r=>r.type==='workItem'&&r.fields.parentId===targetId&&live(r)))return {status:'expanded'};
-    return {status:'leaf',scope:leafScope(p.state,targetId)};
-  }
-  for(const event of later){
-    const before=scopeAt(event.parentEventIds),after=scopeAt([event.eventId]);
-    if(before.status==='unknown'||after.status==='unknown')
-      return {status:'unknown',reason:'REVISION_CONFLICT'};
-    if(!equal(before,after))changed.push(event.eventId);
+  const index=indexEvents(events),{frontier,scope:{targetId}}=observation,view=createObservedView(index);
+  const known=new Set(index.closure(frontier).map(e=>e.eventId)),related=relatedRecords(index,targetId);
+  const touching=index.order.filter(e=>e.type==='command'&&e.independent!==true&&e.effects.some(x=>related.has(x.entityId)&&touchesScope(x)));
+  // The scope as a command saw it, and as it left it behind itself.
+  const scopeAt=(event,after)=>{
+    const {record}=view(event,{after}),state=new Map();
+    for(const id of related){const r=record(id);if(r)state.set(id,r);}
+    if(!activeScope(state,targetId))return {status:'inactive'};
+    if([...state.values()].some(r=>r.type==='workItem'&&r.fields.parentId===targetId&&live(r)))return {status:'expanded'};
+    return {status:'leaf',scope:leafScope(state,targetId)};
+  };
+  const revises=e=>!equal(scopeAt(e,false),scopeAt(e,true));
+  const changed=touching.filter(e=>!known.has(e.eventId)&&revises(e)).map(e=>e.eventId);
+  // A later decision can also drop, or bring back, a scope change that the
+  // acceptance was based on. That is a revision too, even when a next decision
+  // reverses it.
+  const later=index.order.filter(e=>e.type==='resolution'&&!known.has(e.eventId));
+  const basis=later.length?touching.filter(e=>known.has(e.eventId)&&revises(e)).map(e=>e.eventId):[];
+  if(basis.length){
+    const own=index.order.filter(e=>e.type==='resolution'&&known.has(e.eventId)),last=own.at(-1);
+    const accepted=last?view(last,{after:true}).suppressed:new Set();
+    for(const decision of later){
+      const {suppressed}=view(decision,{after:true}),sawAll=own.every(e=>index.happensBefore(e.eventId,decision.eventId));
+      if(basis.some(id=>index.happensBefore(id,decision.eventId)&&(accepted.has(id)?sawAll&&!suppressed.has(id):suppressed.has(id))))changed.push(decision.eventId);
+    }
   }
   return changed.length?{status:'changed',reason:'INTERVENING_SCOPE_REVISION',eventIds:changed.sort()}:{status:'unchanged'};
+}
+// Every record that was ever part of the scope: the item, its project, its
+// criteria, its children and its ancestors.
+function relatedRecords(index,targetId){
+  const parents=new Map(),related=new Set([targetId]);
+  for(const e of index.order)for(const {entityId:id,entityType:type,values} of e.effects){
+    if(type==='criterion'&&values?.targetId===targetId||type==='workItem'&&values?.parentId===targetId)related.add(id);
+    if(type!=='workItem')continue;
+    if(!parents.has(id))parents.set(id,new Set());
+    for(const up of [values?.parentId,values?.projectId])if(up)parents.get(id).add(up);
+  }
+  const queue=[targetId];
+  for(const id of queue)for(const up of parents.get(id)||[])if(!related.has(up)){related.add(up);queue.push(up);}
+  return related;
 }
