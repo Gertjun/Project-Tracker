@@ -397,3 +397,12 @@ Bewijs met verzonnen gegevens: vier nieuwe tests, waarvan er twee falen op `6210
 Van 19.611 uitkomsten die op `3a871ff` zeker waren, zijn er 6 gewijzigd, in 2 kluizen, van `accepted` naar `notAccepted`. Het aantal hangt af van de proef. Snelheid gelijk aan `62101dd`.
 
 WP2.3 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 25%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7t — besluiten na NO-GO op M2.7s, WP2.3 (28 december 2026)
+De [beoordeling van `ef2a7c7`](https://github.com/Gertjun/Project-Tracker/pull/7#issuecomment-8146850966) bevestigt het herstel van F1 en F2 en meldt geen gemiste wijziging. De blokkade B1 vroeg een besluit over gevallen die de besluiten nog niet noemden. Geert besloot op 28 december 2026:
+- Wijzigt een achterblijvend apparaat een criterium of kind dat voor de acceptatie van de taak is weggehaald, dan mag de acceptatie vervallen. Was de taak op dat moment te accepteren, dan was dat op `3a871ff` al zo.
+- Het besluit over een onwetend geannuleerde fase of project geldt voor elk bovenliggend item, dus ook voor een werkpakket.
+
+Alleen contract, voortgang en tests zijn gewijzigd; de code in `js/` is gelijk aan `ef2a7c7`. Twee nieuwe tests leggen beide besluiten vast en slagen ook op de code van `ef2a7c7`. Node lokaal 219/219.
+
+WP2.3 blijft open tot een andere sessie dit verschil beoordeelt en Geert het accepteert. Formeel 25%.

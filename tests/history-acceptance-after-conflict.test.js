@@ -235,3 +235,23 @@ test('a project cancelled by a device that does not know the item: reversed, the
  // A device that does know the item ends it.
  const aware=add(add(accepted,B,projectStatus('cancelled')),B,projectStatus('active'));assert.equal(status(aware,8),'notAccepted:SCOPE_CHANGED');
 });
+// Decided by Geert on 28 December 2026, after the review of ef2a7c7.
+test('an edit of a criterion or child that was moved away before the acceptance ends it, whether or not the project was active',()=>{
+ for(const active of [true,false])for(const child of [true,false]){
+  const start=add(base,A,item(8,child?group:{}),...(active?[]:[projectStatus('cancelled')]),child?item(7,{kind:'subtask',parentId:id(8,'d'),status:'cancelled'}):ownCriterion);
+  const away=child?[patch(7,{parentId:null}),patch(8,leaf)]:[criterionEdit('patch',{targetId:id(2,'d')})];
+  const accepted=accept(add(start,A,...(active?[]:[projectStatus('active')]),...away),A,8);assert.equal(status(accepted,8),'accepted');
+  const both=merge(accepted,add(start,B,child?patch(7,{status:'todo'}):criterionEdit('patch',{text:'New'}))),{state}=inspectWorkspace(both);
+  assert.deepEqual(types(both),[]);assert.equal(status(both,8),'notAccepted:SCOPE_CHANGED');
+  // The edit itself is kept, at the place the record was moved to.
+  const kept=state.get(child?id(7,'d'):K8).fields;
+  assert.deepEqual(child?[kept.parentId,kept.status]:[kept.targetId,kept.text],child?[null,'todo']:[id(2,'d'),'New']);
+ }
+});
+test('any item above that was cancelled by a device that does not know the item below: reversed, the acceptance may return',()=>{
+ for(const kind of ['phase','package']){
+  const start=add(base,A,{entityType:'workItem',entityId:id(9,'d'),action:'create',values:{...task(9).values,kind,...group}},item(8,{}),item(7,{parentId:id(9,'d')}));
+  const accepted=accept(add(start,A,patch(8,{parentId:id(9,'d')})),A,8),off=add(start,B,patch(9,{status:'cancelled'})),on=add(off,B,patch(9,{status:'todo'}));
+  assert.equal(status(accepted,8),'accepted');assert.equal(status(merge(accepted,off),8),'notApplicable');assert.equal(status(merge(accepted,on),8),'accepted');
+ }
+});
