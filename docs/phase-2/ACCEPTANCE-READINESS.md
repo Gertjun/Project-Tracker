@@ -20,6 +20,8 @@ De geaccepteerde bron [HISTORY](../phase-0/HISTORY.md) vereist exacte causale re
 ## Risicoregister: geconstateerde nummerbotsing
 De geaccepteerde [VALIDATION](../phase-0/VALIDATION.md) definieert R08 als kluis-/eventgroei en R09 als vertrouwelijke data in Git/back-up. Latere fase-2-documentatie gebruikt ook R09 voor prestatie-/geheugenrisico. Dit is een registratieconflict, geen toestemming om een privacycriterium te laten vervallen. Beide risico's blijven open onder hun expliciete inhoudelijke namen; eigenaarreview moet een ondubbelzinnige registratie bevestigen. Historische documenten en oorspronkelijke ID's ongewijzigd. Geheugenmetingen bewijzen geen fysieke/native acceptatie; geen stilzwijgende historiecompactie.
 
+**Opgelost op 28 december 2026 (PT-D22):** R09 is vertrouwelijkheid, R19 is geheugen en snelheid. Oudere teksten blijven ongewijzigd.
+
 ## Kritisch pad
 Werk parallel aan afzonderlijk sluitbare WP2.4/2.1/2.2/2.3 en centrale D33. D33: resterende appctx/legacy settings/compatibiliteit, conflictrelease, lifecycle, normale entry, M4 integrale opslag/migratie/race/offline/stress, M5 onafhankelijke review, expliciete releasebesluiten. Daarna gecontroleerde officiële v1.12.0-integratie via afzonderlijke geautoriseerde branch/PR, echte synthetische domeinpayload in IndexedDB met R08/R09-bewijs en schema-/upgrade-/conflictpaden. Fase 2 pas volledig geaccepteerd na alle zes WP's, formele eigenaarbeslissing en exacte kandidaat. Geen merge, tag/release, Pages, andere apps, productie of SyncData.
 

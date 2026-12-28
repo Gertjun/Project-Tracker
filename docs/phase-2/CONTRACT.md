@@ -177,3 +177,14 @@ Vervangt de voorlopige grenzen uit M2.3c (256 latere events, 200k scans) en de u
 - **Oude inhoud ongewijzigd opnieuw opgeslagen:** miste een apparaat de geaccepteerde inhoud en slaat het de oude opnieuw op, dan vervalt de acceptatie alleen als dat wordt gekozen. Wordt het niet gekozen, dan blijft zij staan (besluit van Geert, 27 december 2026).
 - **Snelheid:** de tijd groeit kwadratisch met het aantal wijzigingen aan de taak zelf of een bovenliggend item. Raken vrijwel alle 10.000 wijzigingen die, dan duurt één status circa 20 tot 40 s (Node).
 - **Open conflict:** de status blijft `unknown` (`CONFLICT`) zolang ergens een conflict open is. Dat is ongewijzigd.
+
+## M2.8a – schrijfgrens (WP2.2, PT-D22)
+Vult M2.6b en M2.6j aan. `js/domain/mutation-boundary.js`, nog niet aangesloten op de app.
+
+- **Uitkomst:** `prepareWorkspaceMutation` en `prepareDomainMutation` geven `status`. `prepared`: precies één registratie erbij. `repeated`: deze opdracht was al opgeslagen, de gegevens zijn gelijk en `commit…` schrijft niets. Elke weigering is een fout, zonder wijziging.
+- **Herhalen:** dezelfde ID met exact dezelfde soort en invoer is een herhaling, ook na later werk of tijdens een conflict. Dezelfde ID met andere inhoud blijft `EVENT_ID_COLLISION` of `CHECKPOINT_ID_COLLISION`. Na een onzekere opslag moet de aanroeper dus dezelfde opdracht aanbieden, niet een nieuwe ID kiezen.
+- **Vaste invoer per soort:** een onbekend, ontbrekend of misplaatst veld geeft `INVALID_MUTATION_REQUEST`. Voorheen verdween zo'n veld stil.
+- **Volgorde:** het resultaat staat in de volgorde die ook samenvoegen oplevert (op ID). Dit lost het open punt uit PT-D17 op voor opdrachten via deze grens. De plaats in de lijst heeft nog steeds geen betekenis.
+- **Alleen groeien:** `assertWorkspaceAppendOnly(voor, na)` weigert verlies of herschrijven van historie, wijziging van Core-gegevens en terugkeer naar schema 1, ook bij een open conflict. Een geldige kluis bewijst dat niet: `validateWorkspace` aanvaardt ook een kortere historie en de lege foundation.
+
+**Grens:** dit beschermt alleen wie deze functies gebruikt. `ctx.update` van Core aanvaardt nog elke geldige kluis. Dat wordt bij de aansluiting (stap 2) afgeschermd.

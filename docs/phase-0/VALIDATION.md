@@ -24,6 +24,7 @@ Doc-only phase 0 static review, link/file/weights consistency, no runtime CI nee
 | R16 | CI budget or private Pages availability | 3/3 | bundle CI, verify hosting only before release, no settings change |
 | R17 | Scope creep/overengineering | 4/3 | optional modules, explicit phase gates |
 | R18 | Core generic bug across apps | 3/5 | centralized issue and regression, no fork |
+| R19 | Geheugen en snelheid bij veel historie (toegevoegd 28 december 2026, PT-D22; eerder ook R09 genoemd) | 4/4 (voorlopig) | meten op Chromium en echte apparaten vóór schema 2; geen stille compactie |
 Owner design/implementation unless explicit user acceptance decision; residual score reassessed per phase; R01/R02/R09/R13 blocking gates; R16 hosting not independently established.
 
 ## Aanvullende contractproeven na ontwerpcontrole

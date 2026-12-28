@@ -418,3 +418,24 @@ Open vóór schema 2, naast de punten uit de acceptatie van PT-D21:
 - Snelheid van de acceptatiestatus: raken vrijwel alle 10.000 wijzigingen de taak of een bovenliggend item, dan duurt één status circa 20 tot 40 s (Node). Oplossen voordat een scherm veel statussen tegelijk toont, en meten op een iPhone.
 
 Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.8a — schrijfgrens, WP2.2 (28 december 2026)
+Eerste van vier stappen uit PT-D22, na een inventarisatie van WP2.2 op `8d9e436`. Regels staan in M2.8a van het [contract](CONTRACT.md).
+
+Bevindingen uit de inventarisatie, getoetst met de echte Core-context in Chromium en een proefkopie met schema 2:
+
+| Bevinding | Stand na deze stap |
+|---|---|
+| F1: `ctx.update` laat historie wissen, herschrijven of teruggaan naar schema 1 | Controle bestaat; afscherming volgt in stap 2 |
+| F2: de schrijffunctie past niet op de echte context, en het apparaat-ID ontbreekt daar | Open, stap 2 |
+| F3: een geweigerde opdracht zet een geplande synchronisatie stil (Core) | Open, stap 2 en apart in Core |
+| F4: synchroniseren zonder nieuws hertekent het scherm en wist getypte invoer | Opgelost voor opdrachten via de grens |
+| F5: een opdracht kan bewaard zijn terwijl een fout volgt; herhalen gaf een botsing | Herhalen is veilig; melding "onzeker" volgt in stap 2 |
+| F6: een geweigerde eerste opdracht maakt in de losse kluis een apparaat-ID aan | Vervalt in stap 2 met het eigen maker-ID |
+| F7: een weggelaten effect valt niet op zonder het origineel | Aanvaarde grens (PT-D22) |
+
+Bewijs met verzonnen gegevens: zes nieuwe tests in `tests/history-write-gate.test.js`. Vijf falen op de code van `8d9e436`. De zesde bewaakt bestaand gedrag: een opdracht telt na samenvoegen en kiezen helemaal mee of helemaal niet. In `tests/history-mutation-boundary.test.js` is één verwachte weigering vervangen, omdat een gelijke herhaling nu mag. Zes bewust ingebouwde fouten werden gevonden. In Chromium met IndexedDB bleef getypte invoer na een synchronisatie zonder nieuws staan. Die browserproef staat nog niet in de repo; dat is stap 3.
+
+Een opdracht voorbereiden bij 10.000 eenvoudige wijzigingen kost circa 0,1 s meer (1,0 naar 1,1 s, Node). Snelheid is stap 4.
+
+De modules worden door de actieve app niet geladen: schema 1, appversie 0.2.0, precache en Core v1.12.1 zijn ongewijzigd. WP2.2 blijft open. Formeel 28%.
