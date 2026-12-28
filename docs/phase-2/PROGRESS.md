@@ -333,3 +333,76 @@ Open vóór schema 2:
 - Wijzigt een apparaat een taak en archiveert het die daarna, dan is die kant niet als geheel te kiezen.
 
 Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7o — acceptatie blijft zeker na een opgelost conflict, WP2.3 (27 december 2026)
+Herstelt het punt dat bij de controle van WP2.3 op `3a871ff` bleek: na een opgelost conflict over een andere taak bleef de status van een bestaande acceptatie voorgoed `unknown`. Ook het open punt uit M2.7f is hiermee weg: na 256 latere wijzigingen, of circa 20 bij 10.000 wijzigingen, werd elke acceptatie `unknown`. Zie M2.7o in het [contract](CONTRACT.md).
+
+Bewijs met verzonnen gegevens: vier nieuwe tests in `tests/history-acceptance-after-conflict.test.js`; alle vier falen op `3a871ff`. In 1.700 willekeurige kluizen zijn 8.527 acceptaties gecontroleerd. Waar `3a871ff` een zekere uitkomst gaf (7.787), is die gelijk. Voor de 3.517 acceptaties waarvan de inhoud nu gelijk is, gaf een volledige herberekening per latere wijziging dezelfde lijst wijzigingen. Node lokaal 200/200. De proef staat niet in de repo. Status opvragen bij circa 10.000 wijzigingen: 0,8 s (Node, geen platformbewijs).
+
+WP2.3 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 25%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7p — herstel na NO-GO op M2.7o, WP2.3 (27 december 2026)
+Herstelt het blokkerende punt uit de [NO-GO op `4b92eb4`](https://github.com/Gertjun/Project-Tracker/pull/7#issuecomment-8123586881): een vervallen acceptatie werd weer `accepted` als een volgende keuze de inhoud terugbracht. De drie gevallen zijn eerst zelf nagespeeld. Een latere keuze wordt nu ook beoordeeld op de stand waar zij voor staat. Alleen keuzes die de scope kunnen raken worden bekeken. `observed-view.js` en de controle op registraties zijn niet gewijzigd. Zie M2.7o in het [contract](CONTRACT.md).
+
+Bewijs met verzonnen gegevens: vier nieuwe tests. De drie voor de gevallen falen op `4b92eb4`; de vierde bewaakt dat een acceptatie blijft bij keuzes over late wijzigingen die de inhoud niet raken. Node lokaal 204/204. Willekeurige proef met late apparaten, dubbele keuzes en beoordelingen, getoetst met een volledige herberekening zonder `observed-view.js`: op `4b92eb4` in 900 kluizen 7 onterecht teruggekomen acceptaties, na het herstel in 2.000 kluizen geen. Alle 33.724 uitkomsten die op `3a871ff` zeker waren, zijn gelijk. De proef staat niet in de repo.
+
+Gemeten per status bij circa 10.000 wijzigingen (Node, geen platformbewijs; zelfde proef op `4b92eb4` tussen haakjes): ander werk zonder keuze 0,5 s (0,6), 300 keuzes over ander werk 8 tot 9 s (10), 300 keuzes over de fase erboven 12 tot 15 s (9).
+
+Bekende grenzen:
+- Raken vrijwel alle 10.000 wijzigingen de taak of een bovenliggend item, dan duurt één status circa 20 tot 40 s. Een projecttitel telt niet meer mee: 0,4 s in plaats van 41 s.
+- Een acceptatie kan in zeldzame gevallen vervallen terwijl de inhoud nooit zichtbaar afweek, als een keuze een oudere, al overschreven wijziging liet vervallen. Dat is de veilige kant.
+- Annuleert een apparaat een fase zonder te weten dat de taak eronder hangt, dan kan de acceptatie terugkomen nadat dit is teruggedraaid of niet gekozen. Zonder conflict was dat op `3a871ff` al zo; daarom niet gewijzigd. Dit vraagt een besluit van Geert.
+
+WP2.3 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 25%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7q — herstel na NO-GO op M2.7p, WP2.3 (27 december 2026)
+Herstelt het blokkerende punt uit de [NO-GO op `bd297aa`](https://github.com/Gertjun/Project-Tracker/pull/7#issuecomment-8130624353). Een keuze kan de geaccepteerde inhoud vervangen en samen met de acceptatie nog een vraag over ander werk openlaten. De keuze die deze vraag beantwoordt werd overgeslagen, waardoor een zichtbaar vervallen acceptatie later kon terugkomen. Die keuze telt nu mee. `observed-view.js` en de controle op registraties zijn niet gewijzigd. Zie M2.7o in het [contract](CONTRACT.md).
+
+Besluiten van Geert (27 december 2026):
+- Een botsende wijziging van de geaccepteerde inhoud beëindigt de acceptatie, ook als zij niet wordt gekozen.
+- Annuleert een apparaat een fase zonder te weten dat de taak eronder hangt, en wordt dat teruggedraaid of niet gekozen, dan mag de acceptatie terugkomen.
+- Slaat een achterblijvend apparaat de oude inhoud ongewijzigd opnieuw op, en wordt dat niet gekozen, dan [blijft de acceptatie staan](https://github.com/Gertjun/Project-Tracker/pull/7#issuecomment-8130726235).
+
+Bewijs met verzonnen gegevens: drie nieuwe tests, waarvan twee falen op `bd297aa`; de derde legt het laatste besluit vast. Node lokaal 207/207. Een gerichte willekeurige proef vindt in 1.200 kluizen de fout in 41 kluizen op `4b92eb4` en in 6 op `bd297aa`. Na het herstel komt in 5.000 kluizen geen acceptatie terug, behalve in 4 kluizen die onder het tweede besluit vallen. Alle 44.360 uitkomsten die op `3a871ff` zeker waren, zijn gelijk. In de 1.200 kluizen die op beide commits zijn bekeken, vervallen niet meer acceptaties zonder zichtbare afwijking dan op `bd297aa`. De proef staat niet in de repo.
+
+Snelheid per status bij circa 10.000 wijzigingen is vrijwel gelijk aan `bd297aa` (Node, geen platformbewijs): ander werk 0,4 s, met 300 keuzes 3,5 s; vrijwel alles op de fase erboven circa 30 s.
+
+Aanvulling op de bekende grenzen van M2.7p: hing de taak vroeger onder een fase en is zij vóór de acceptatie verplaatst, dan kan een keuze over die oude fase de acceptatie toch beëindigen. Dat is de veilige kant.
+
+De bouwer van dit herstel is de sessie die `bd297aa` beoordeelde. WP2.3 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 25%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7r — herstel na NO-GO op M2.7q, WP2.3 (28 december 2026)
+Herstelt het blokkerende punt uit de [NO-GO op `94fa23f`](https://github.com/Gertjun/Project-Tracker/pull/7#issuecomment-8132561459). Een wijziging van de titel of een criterium telde niet mee als de taak op het wijzigende apparaat nog niet actief was, of nog een kind had. Een zichtbaar vervallen acceptatie kon daardoor terugkomen als die wijziging niet werd gekozen. Bij het herstel bleek hetzelfde te gelden voor het annuleren van een taak onder een al geannuleerde fase, en voor een extra kind bij een taak die er al een had. Beide zijn meegenomen. `observed-view.js` en de controle op registraties zijn niet gewijzigd. Zie M2.7o in het [contract](CONTRACT.md).
+
+Bewijs met verzonnen gegevens: zes nieuwe tests, die alle zes falen op `94fa23f`. Node lokaal 213/213. Een willekeurige proef, verbreed met archiveren, kinderen, nieuwe criteria en geannuleerde taken en projecten, zoekt standen die zichtbaar afwijken zonder vastgelegde oorzaak. In 3.573 kluizen bleef er een over; die valt onder het tweede besluit van Geert. De proef staat niet in de repo.
+
+Afwijking van `3a871ff`: van 27.594 uitkomsten die daar zeker waren, zijn er 21 gewijzigd, in 3 kluizen, van `accepted` naar `notAccepted`. In alle drie wijzigde een apparaat de scope terwijl de taak nog niet te accepteren was, en zette het dat zelf weer terug. Dat volgt de bestaande regel dat terugdraaien niets herstelt. `3a871ff` miste dit.
+
+Snelheid per status bij circa 10.000 wijzigingen is gelijk aan `94fa23f` (Node, geen platformbewijs): ander werk 0,4 s, met 312 keuzes 4,4 s; vrijwel alles op de fase erboven circa 24 s.
+
+De bouwer van dit herstel is de sessie die `94fa23f` beoordeelde. WP2.3 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 25%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7s — herstel na NO-GO op M2.7r, WP2.3 (28 december 2026)
+Herstelt F1 en F2 uit de [NO-GO op `62101dd`](https://github.com/Gertjun/Project-Tracker/pull/7#issuecomment-8145182783). Bij een taak die nog niet te accepteren was, werd een criterium als geheel vergeleken. Een gelijke tekstwijziging beëindigde de acceptatie daardoor als de acceptatie ook de verplichting had gewijzigd (F1). Archiveren van een al geannuleerd item telde niet als extra belemmering (F2). Elk veld van een criterium wordt nu apart vergeleken, en annuleren en archiveren tellen apart.
+
+Besluiten van Geert van 28 december 2026, uitgewerkt in M2.7o in het [contract](CONTRACT.md):
+- Het besluit over een onwetend geannuleerde fase geldt ook voor een project.
+- Een criteriumwijziging naast een acceptatie vraagt geen aparte keuze; een nieuwe acceptatie volstaat. Gewicht naast een andere scopewijziging wordt gecombineerd.
+- Een acceptatie die op `3a871ff` bleef staan, mag vervallen na een tussentijdse wijziging aan een nog niet te accepteren taak, of na annulering van een vroegere fase. De beschrijving bij M2.7r dat dit alleen eigen terugdraaiingen betrof, was te beperkt.
+
+Bewijs met verzonnen gegevens: vier nieuwe tests, waarvan er twee falen op `62101dd`; de andere twee leggen bestaand gedrag vast. Node lokaal 217/217. Twee willekeurige proeven, niet in de repo:
+- **Zichtbare afwijking zonder vastgelegde oorzaak:** in 4.112 kluizen bleven er twee over; beide zijn een onwetend geannuleerde fase.
+- **Per latere wijziging, veld voor veld uit de volledige projectie:** in 50.825 conflictvrije standen werd geen wijziging gemist. Op `94fa23f` wel.
+
+Van 19.611 uitkomsten die op `3a871ff` zeker waren, zijn er 6 gewijzigd, in 2 kluizen, van `accepted` naar `notAccepted`. Het aantal hangt af van de proef. Snelheid gelijk aan `62101dd`.
+
+WP2.3 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 25%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7t — besluiten na NO-GO op M2.7s, WP2.3 (28 december 2026)
+De [beoordeling van `ef2a7c7`](https://github.com/Gertjun/Project-Tracker/pull/7#issuecomment-8146850966) bevestigt het herstel van F1 en F2 en meldt geen gemiste wijziging. De blokkade B1 vroeg een besluit over gevallen die de besluiten nog niet noemden. Geert besloot op 28 december 2026:
+- Wijzigt een achterblijvend apparaat een criterium of kind dat voor de acceptatie van de taak is weggehaald, dan mag de acceptatie vervallen. Was de taak op dat moment te accepteren, dan was dat op `3a871ff` al zo.
+- Het besluit over een onwetend geannuleerde fase of project geldt voor elk bovenliggend item, dus ook voor een werkpakket.
+
+Alleen contract, voortgang en tests zijn gewijzigd; de code in `js/` is gelijk aan `ef2a7c7`. Twee nieuwe tests leggen beide besluiten vast en slagen ook op de code van `ef2a7c7`. Node lokaal 219/219.
+
+WP2.3 blijft open tot een andere sessie dit verschil beoordeelt en Geert het accepteert. Formeel 25%.
