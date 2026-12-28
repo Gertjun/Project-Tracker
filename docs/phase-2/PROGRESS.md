@@ -439,3 +439,11 @@ Bewijs met verzonnen gegevens: zes nieuwe tests in `tests/history-write-gate.tes
 Een opdracht voorbereiden bij 10.000 eenvoudige wijzigingen kost circa 0,1 s meer (1,0 naar 1,1 s, Node). Snelheid is stap 4.
 
 De modules worden door de actieve app niet geladen: schema 1, appversie 0.2.0, precache en Core v1.12.1 zijn ongewijzigd. WP2.2 blijft open. Formeel 28%.
+
+## M2.8b — WP2.2 stap 2 (28 december 2026)
+
+Kandidaat vanaf [PR #8](https://github.com/Gertjun/Project-Tracker/pull/8#issuecomment-8155090146), volgens PT-D22. F1/F2 en F6 zijn in de geïsoleerde adapter afgedekt door de beperkte opdrachtinterface, historiecontrole en afzonderlijke initialisatie van het maker-ID. F5 heeft nu een eigen melding en een expliciete herstelvolgorde. F3 blijft een afzonderlijk Core-punt. De voorcontrole vermijdt een update bij een bekende weigering, maar een weigering binnen de wachtrij kan nog geplande synchronisatie onderbreken. F4 en F7 blijven zoals bij stap 1.
+
+Vier Node-proeven in `tests/history-workspace-context.test.js` met de echte Core-context en een gesimuleerde sessie. Daarnaast lokaal getest met synthetische gegevens in Chromium 143.0.7499.0, Core v1.12.1 en echte IndexedDB. Een afgebroken schrijftransactie gaf STORAGE_UNCERTAIN, ook bij direct herhalen terwijl opslag nog openstond. Na expliciete retryFlush door de testhost, sluiten en heropenen bleef het maker-ID gelijk. Dezelfde opdracht gaf repeated, één event en geen extra opslagrevisie. Dit is een lokale sessieproef zonder schermbediening. Geen fysiek apparaatbewijs.
+
+Onafhankelijke beoordeling, stap 3 (IndexedDB in CI), stap 4 (snelheid) en formele acceptatie blijven open. Schema 1, versie 0.2.0, precache en Core-pin blijven gelijk. Fase 2 formeel 3/6, totaal 16/54 WP (28% gewogen).

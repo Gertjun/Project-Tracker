@@ -182,9 +182,18 @@ Vervangt de voorlopige grenzen uit M2.3c (256 latere events, 200k scans) en de u
 Vult M2.6b en M2.6j aan. `js/domain/mutation-boundary.js`, nog niet aangesloten op de app.
 
 - **Uitkomst:** `prepareWorkspaceMutation` en `prepareDomainMutation` geven `status`. `prepared`: precies één registratie erbij. `repeated`: deze opdracht was al opgeslagen, de gegevens zijn gelijk en `commit…` schrijft niets. Elke weigering is een fout, zonder wijziging.
-- **Herhalen:** dezelfde ID met exact dezelfde soort en invoer is een herhaling, ook na later werk of tijdens een conflict. Dezelfde ID met andere inhoud blijft `EVENT_ID_COLLISION` of `CHECKPOINT_ID_COLLISION`. Na een onzekere opslag moet de aanroeper dus dezelfde opdracht aanbieden, niet een nieuwe ID kiezen.
+- **Herhalen:** dezelfde ID met exact dezelfde soort en invoer is een herhaling, ook na later werk. Tijdens een open conflict werkt herhalen uitsluitend via `prepareWorkspaceMutation`. `prepareDomainMutation` vereist een conflictvrije kluis. Dezelfde ID met andere inhoud blijft `EVENT_ID_COLLISION` of `CHECKPOINT_ID_COLLISION`. Bij een mislukte opslag eerst de opslag opnieuw proberen via de schil. Pas na herstel dezelfde opdracht met dezelfde ID aanbieden.
 - **Vaste invoer per soort:** een onbekend, ontbrekend of misplaatst veld geeft `INVALID_MUTATION_REQUEST`. Voorheen verdween zo'n veld stil.
 - **Volgorde:** het resultaat staat in de volgorde die ook samenvoegen oplevert (op ID). Dit lost het open punt uit PT-D17 op voor opdrachten via deze grens. De plaats in de lijst heeft nog steeds geen betekenis.
 - **Alleen groeien:** `assertWorkspaceAppendOnly(voor, na)` weigert verlies of herschrijven van historie, wijziging van Core-gegevens en terugkeer naar schema 1, ook bij een open conflict. Een geldige kluis bewijst dat niet: `validateWorkspace` aanvaardt ook een kortere historie en de lege foundation.
 
 **Grens:** dit beschermt alleen wie deze functies gebruikt. `ctx.update` van Core aanvaardt nog elke geldige kluis. Dat wordt bij de aansluiting (stap 2) afgeschermd.
+
+## M2.8b – domeinopdrachten via de Core-context (WP2.2 stap 2)
+
+PT-D22 vervangt voor deze kandidaat de apparaat-ID uit M2.6g. De oude losse kluisadapter blijft voor proeven. Alleen de host opent `openWorkspaceCommands(ctx)` uit `js/domain/workspace-context.js` op schema 2. Het scherm ontvangt uitsluitend `actorId` en `submit(request)`. Het bewaart de volledige opdracht inclusief ID en tijd voor een eventuele herhaling.
+
+- De host leest of initialiseert één UUID v4 onder `workspaceActorId` in de versleutelde app-instellingen van het apparaat. Gelijktijdig openen behoudt de eerst opgeslagen ID en overige instellingen. Een ongeldige ID wordt niet vervangen.
+- Alle vier opdrachtsoorten volgen M2.8a. Alleen JSON-waarden zijn toegestaan. Ook geneste `NaN` en expliciete `undefined` zijn ongeldig vóór vergelijking. Laat optionele velden weg als ze ontbreken.
+- De voorcontrole voorkomt onnodige updates. Bij nieuw werk controleert de adapter de vastgelegde invoer opnieuw binnen de revisiegebonden Core-update. De historiecontrole geldt ook bij conflicten. Een intussen herhaalde opdracht breekt de update zonder commit af. Alleen een bevestigde nieuwe opslag geeft `committed`. Een al aanwezige opdracht geeft `repeated`.
+- Bij een onzekere uitkomst geeft de adapter `STORAGE_UNCERTAIN` met handelingsadvies. Een openstaande opslag verhindert ook een voortijdige bevestiging als herhaling. Alleen de schil herstelt de opslag. Geen automatische herhaling, nieuw ID of toegang tot de sessie vanuit een scherm.
