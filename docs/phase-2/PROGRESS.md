@@ -1,5 +1,5 @@
 # Fase 2 – voortgang
-**Actuele stand 27 december 2026:** 25% formeel (15/54 WP), WP2.1 en WP2.4 geaccepteerd. PR #6 is gemerged. Zie de laatste sectie.
+**Actuele stand 28 december 2026:** 28% formeel (16/54 WP), WP2.1, WP2.3 en WP2.4 geaccepteerd. PR #7 is gemerged. Zie de laatste sectie.
 
 **Stand 8 december 2026:** 22% formeel (14/54 WP), WP2.4 geaccepteerd. Zie formeel besluit onderaan. Onderstaande chronologie bevat historische standen.
 Fase 1 formeel geaccepteerd op 5f326a7df7e446832d5fac38d65c2e40b26b32fd. Technisch en formeel 19% bij start. Ontwikkelbranch blijft feature/phase-0-design, PR #1. Geen merge, publicatie of SyncData.
@@ -406,3 +406,15 @@ De [beoordeling van `ef2a7c7`](https://github.com/Gertjun/Project-Tracker/pull/7
 Alleen contract, voortgang en tests zijn gewijzigd; de code in `js/` is gelijk aan `ef2a7c7`. Twee nieuwe tests leggen beide besluiten vast en slagen ook op de code van `ef2a7c7`. Node lokaal 219/219.
 
 WP2.3 blijft open tot een andere sessie dit verschil beoordeelt en Geert het accepteert. Formeel 25%.
+
+## Acceptatie WP2.3 en merge van PR #7 (28 december 2026)
+Geert accepteert WP2.3; zie [DECISIONS](../../DECISIONS.md). De [onafhankelijke beoordeling](https://github.com/Gertjun/Project-Tracker/pull/7#issuecomment-8147553299) gaf GO op `fbb45c3`. Formele voortgang: **28%** (16/54 WP; fase 2: 3/6). WP2.2, 2.5 en 2.6 blijven open.
+
+Bewijs met verzonnen gegevens: 219/219 Node en groene CI op de beoordeelde commit. Niet getest: iPhone, iPad, Safari en Windows.
+
+De twee niet-blokkerende preciseringen uit de beoordeling zijn in M2.7o van het [contract](CONTRACT.md) verwerkt: de regel over een vroegere fase geldt voor elk vroeger bovenliggend item, en van een losgemaakt kind telt heropenen, niet een andere titel. Het gedrag is niet gewijzigd.
+
+Open vóór schema 2, naast de punten uit de acceptatie van PT-D21:
+- Snelheid van de acceptatiestatus: raken vrijwel alle 10.000 wijzigingen de taak of een bovenliggend item, dan duurt één status circa 20 tot 40 s (Node). Oplossen voordat een scherm veel statussen tegelijk toont, en meten op een iPhone.
+
+Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.

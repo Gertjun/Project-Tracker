@@ -1,5 +1,5 @@
 # Project Tracker
-> **Stand 27 december 2026:** 25% formeel (15/54 WP). WP2.1 (schema en controle) is geaccepteerd; PR #3 tot en met #6 staan op de ontwikkelbranch. De app zelf is niet veranderd: v0.2.0, schema 1, geen projectregistratie en niet geschikt voor eigen gegevens. Alles hieronder is een eerdere stand.
+> **Stand 28 december 2026:** 28% formeel (16/54 WP). WP2.1 (schema en controle) en WP2.3 (samenvoegen en conflicten) zijn geaccepteerd; PR #3 tot en met #7 staan op de ontwikkelbranch. De app zelf is niet veranderd: v0.2.0, schema 1, geen projectregistratie en niet geschikt voor eigen gegevens. Alles hieronder is een eerdere stand.
 
 > **Stand 26 december 2026:** kandidaat v0.2.0 op [Core v1.12.1](https://github.com/Gertjun/PWA-Core/releases/tag/v1.12.1) met de kluis in IndexedDB (PT-D17). Getest met verzonnen gegevens; nog niet door een andere sessie beoordeeld. De app heeft nog geen projectregistratie en is niet geschikt voor eigen gegevens. iPhone, iPad, Safari, Windows, echte passkeys en echt GitHub zijn niet getest. De tekst hieronder over v0.1.2 en Core v1.11.0 is de eerdere stand.
 

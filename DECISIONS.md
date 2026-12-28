@@ -158,3 +158,19 @@ Geert accepteert op 27 december 2026 het voorstel PT-D21 hierboven, met de drie 
 
 - WP2.3 als werkpakket blijft open tot Geert het apart accepteert.
 - Schema 2 blijft uit. Activering, fase 3, release en publicatie vragen apart akkoord.
+
+### Acceptatie van WP2.3 (28 december 2026)
+Geert accepteert op 28 december 2026 werkpakket WP2.3 (samenvoegen, gelijktijdige wijzigingen en conflicten). Hij gaf ook akkoord voor de merge van PR #7 naar `feature/phase-0-design`. Dit vervangt de stand over WP2.3 in de vorige acceptaties.
+
+| Besluit | Beoordeelde commit | Onafhankelijke beoordeling | Merge |
+|---|---|---|---|
+| WP2.3 | `fbb45c38c46a05fffe313d1efc435ad5f2919b42` | [GO, PR #7](https://github.com/Gertjun/Project-Tracker/pull/7#issuecomment-8147553299) | `1ae55f5dd9e2714d4c5a718f197511f2eacc2f14` |
+
+Besluiten van Geert over een acceptatie, van 27 en 28 december 2026, uitgewerkt in M2.7o van het [contract](docs/phase-2/CONTRACT.md):
+- **Botsende wijziging van de geaccepteerde inhoud:** beëindigt de acceptatie, ook als zij niet wordt gekozen.
+- **Project of bovenliggend item geannuleerd door een apparaat dat de taak eronder niet kende:** wordt dat teruggedraaid of niet gekozen, dan mag de acceptatie terugkomen.
+- **Oude inhoud ongewijzigd opnieuw opgeslagen en niet gekozen:** de acceptatie blijft staan.
+- **Criterium gewijzigd naast een acceptatie:** geen aparte keuze; opnieuw accepteren volstaat. Gewicht naast een andere scopewijziging wordt gecombineerd.
+- **Tussentijdse wijziging aan een nog niet te accepteren taak, of een wijziging vanaf een oude stand** (vroeger bovenliggend item geannuleerd, weggehaald criterium inhoudelijk gewijzigd of weggehaald kind heropend): de acceptatie mag vervallen, ook waar zij op `3a871ff` bleef staan.
+
+- Schema 2 blijft uit. Activering, fase 3, release en publicatie vragen apart akkoord.
