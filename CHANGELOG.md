@@ -13,6 +13,8 @@
 - Geïsoleerde schema-2-kandidaat: keuzes van apparaten met verschillende informatie zijn samen te voegen; geen wijziging aan de actieve app.
 - Geïsoleerde schema-2-kandidaat: een acceptatie blijft zeker na een opgelost conflict over ander werk en na veel latere wijzigingen; geen wijziging aan de actieve app.
 - Geïsoleerde schema-2-kandidaat: opdrachten kunnen historie alleen aanvullen, dezelfde opdracht opnieuw aanbieden is veilig en een onbekend veld wordt geweigerd; geen wijziging aan de actieve app.
+- Geïsoleerde kandidaat voor WP2.2 stap 2 gebruikt een eigen maker-ID, weigert ongeldige herhalingen en meldt wanneer eerst opslagherstel nodig is.
+- De geïsoleerde adapter onderscheidt wachten op een lopende bewerking van herstel na een opslagfout.
 
 ## 0.1.2 — officiële Core v1.11.0 (ontwikkelkandidaat)
 - Geïsoleerde fase-2-kandidaat: besluitvervangingslinks mogen geen cyclus vormen, ook niet via archivering; geen actieve schema- of UI-wijziging.

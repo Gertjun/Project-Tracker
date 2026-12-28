@@ -1,5 +1,6 @@
 // Future APP adapter: no arbitrary replacement payloads or mutation callbacks.
 // Preparation plus explicit guarded Core commit. No active schema-2 wiring.
+import {assertJsonValue} from '../core/vault-factory.js';
 import {canonical,equal,exact,requireThat} from '../data/schema.js';
 import {assertCandidate,assertDraft} from '../data/candidate.js';
 import {appendCommand,appendSelection,appendIndependentCommand} from './commands.js';
@@ -22,14 +23,19 @@ function assertRequest(data,request,kinds){
 // exactly this content already exists, so nothing is added. The same identity
 // with other content stays a collision.
 function findRepeated(data,{kind,input}){
-  const asked=Object.fromEntries(Object.entries(input).filter(([,value])=>value!==undefined));
+  const asked=input;
+  const validateRepeat=()=>{
+    try{assertJsonValue(input);}catch{requireThat(false,'INVALID_MUTATION_REQUEST','Gebruik alleen geldige JSON-waarden.');}
+  };
   if(kind==='checkpoint'){
     const old=data.checkpoints.find(x=>x.id===input.id);
+    if(old)validateRepeat();
     return old&&equal(asked,{id:old.id,actorId:old.actorId,observedAt:old.observedAt})?{checkpoint:structuredClone(old)}:null;
   }
   const old=data.events.find(x=>x.eventId===input.eventId);
   const oldKind=!old?null:old.type==='resolution'?'selection':old.independent===true?'independent':'command';
   if(oldKind!==kind)return null;
+  validateRepeat();
   const [required,optional=[]]=inputs[kind];
   const stored=Object.fromEntries([...required,...optional].filter(key=>Object.hasOwn(old,key)).map(key=>[key,old[key]]));
   return equal(asked,stored)?{event:structuredClone(old)}:null;
