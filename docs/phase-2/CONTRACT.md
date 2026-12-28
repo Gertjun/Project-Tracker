@@ -187,7 +187,7 @@ Vult M2.6b en M2.6j aan. `js/domain/mutation-boundary.js`, nog niet aangesloten 
 - **Volgorde:** het resultaat staat in de volgorde die ook samenvoegen oplevert (op ID). Dit lost het open punt uit PT-D17 op voor opdrachten via deze grens. De plaats in de lijst heeft nog steeds geen betekenis.
 - **Alleen groeien:** `assertWorkspaceAppendOnly(voor, na)` weigert verlies of herschrijven van historie, wijziging van Core-gegevens en terugkeer naar schema 1, ook bij een open conflict. Een geldige kluis bewijst dat niet: `validateWorkspace` aanvaardt ook een kortere historie en de lege foundation.
 
-**Grens:** dit beschermt alleen wie deze functies gebruikt. `ctx.update` van Core aanvaardt nog elke geldige kluis. Dat wordt bij de aansluiting (stap 2) afgeschermd.
+**Grens:** dit beschermt alleen wie deze functies gebruikt. `ctx.update` van Core aanvaardt nog elke geldige kluis. De adapter uit M2.8b schermt dat af: een scherm krijgt `ctx.update` niet.
 
 ## M2.8b – domeinopdrachten via de Core-context (WP2.2 stap 2)
 

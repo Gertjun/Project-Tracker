@@ -185,3 +185,19 @@ Geert gaf op 28 december 2026 akkoord op de inventarisatie van WP2.2 en op deze 
 - **Risiconummers:** R09 blijft vertrouwelijkheid. Geheugen en snelheid heten voortaan R19. Oudere teksten met R09 voor snelheid blijven staan.
 
 Stappen, elk een eigen PR: 1 schrijfgrens, 2 aansluiting op de echte context, 3 bewijs met IndexedDB in CI, 4 snelheid. WP2.2 blijft open tot Geert het apart accepteert. Schema 2 blijft uit.
+
+### Acceptatie van WP2.2 (28 december 2026)
+Geert accepteert op 28 december 2026 werkpakket WP2.2 (opdrachten) op `ba0a9c6d3fe1a7339a87f59d8fb3cafb52d3f16a`. Dit vervangt de stand over WP2.2 in PT-D22 en de vorige acceptaties.
+
+| Stap | Beoordeelde commit | Onafhankelijke beoordeling | Merge |
+|---|---|---|---|
+| 1 Schrijfgrens | `5cb1aa670b6b01caa7115cd1de3db6c939777b88` | [GO achteraf, PR #8](https://github.com/Gertjun/Project-Tracker/pull/8#issuecomment-8164719954) | `883aafa6de4ef27c4de7b28d03eb2520d6d4e762` |
+| 2 Aansluiting op de Core-context | `a63b0ac501e28122da81103e91787f12e55587f7` | [GO, PR #9](https://github.com/Gertjun/Project-Tracker/pull/9#issuecomment-8158441551) | `c918e941180cb598498cf9fc9f0b696e0860c9ec` |
+| 3 Opslagproeven in de CI | `aabc434a468618d561396a98284dfb1f340cba5d` | [GO, PR #13](https://github.com/Gertjun/Project-Tracker/pull/13#issuecomment-8160727933) | `21d1430b83783b8c06a5c6d426db24d184f0c92c` |
+| 4 Snelheid | `c5b0c27ba483f0849c53587d791fd348b55f0f57` | [GO, PR #14](https://github.com/Gertjun/Project-Tracker/pull/14#issuecomment-8161532086) | `ba0a9c6d3fe1a7339a87f59d8fb3cafb52d3f16a` |
+
+- **Stap 1** is pas na de merge onafhankelijk beoordeeld. De GO geldt samen met de herstellingen uit stap 2. Geert bevestigde de acceptatie nadat die beoordeling er was.
+- **Snelheid (aanvulling op PT-D22):** de grens van 1 s geldt op de testmachine van GitHub (CI), voor taken toevoegen en wijzigen. Een tragere computer kan erboven komen; gemeten is 0,8 tot 1,6 s.
+- **Apart te meten vóór schema 2 (R19):** historie met veel archiveringen, heropeningen of afhankelijkheden, samen met de iPhone en zware kluizen.
+- Niet getest: iPhone, iPad, Safari, Windows, echte passkeys en echt GitHub.
+- Schema 2 blijft uit. Activering, fase 3, release en publicatie vragen apart akkoord.

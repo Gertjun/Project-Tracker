@@ -14,3 +14,5 @@ Opdrachtgever heeft Work gestopt verklaard en Chat / PT-D33-20261206-01 exclusie
 2026-12-27: PT-D21 geaccepteerd door Geert en PR #6 gemerged naar de ontwikkelbranch. WP2.3 blijft open; formeel 25% (15/54 WP). Zie DECISIONS en docs/phase-2/PROGRESS.md. Alleen documentatie, geen app- of cacheversie gewijzigd.
 
 2026-12-28: WP2.3 geaccepteerd door Geert en PR #7 gemerged naar de ontwikkelbranch; formeel 28% (16/54 WP). Zie DECISIONS en docs/phase-2/PROGRESS.md. Alleen documentatie, geen app- of cacheversie gewijzigd.
+
+2026-12-28: WP2.2 geaccepteerd door Geert op `ba0a9c6`; formeel 31% (17/54 WP). Zie DECISIONS en docs/phase-2/PROGRESS.md. Alleen documentatie, geen app- of cacheversie gewijzigd.
