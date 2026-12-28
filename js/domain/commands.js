@@ -8,11 +8,10 @@ import {applyEffects} from './state.js';
 import {assertLocalTimeZones} from './entities.js';
 import {assertHistoricalRecords} from './historical-records.js';
 import {assertCheckpoints} from '../history/checkpoints.js';
-export function appendCommand(data,{eventId,actorId,recordedAt,effectiveDate,reason,effects}){
-  assertDomainEnvelope(data);
-  assertCheckpoints(data.events,data.checkpoints);
+// The next event on data, which the caller has just inspected and must validate
+// again together with this event.
+export function nextCommand(data,{index,projection},{eventId,actorId,recordedAt,effectiveDate,reason,effects}){
   requireThat(data.events.length<LIMITS.events,'EVENT_LIMIT','Eventlimiet bereikt.');
-  const index=indexEvents(data.events),projection=projectHistory(data.events);
   requireThat(projection.status==='known','UNRESOLVED_CONFLICT','Los het conflict op voordat een commando wordt toegevoegd.');
   requireThat(!index.byId.has(eventId)&&!data.checkpoints.some(x=>x.id===eventId),'EVENT_ID_COLLISION','Event-ID is reeds gebruikt.');
   const actorSeq=(index.byActor.get(actorId)?.size||0)+1;
@@ -20,7 +19,12 @@ export function appendCommand(data,{eventId,actorId,recordedAt,effectiveDate,rea
   if(effectiveDate!==undefined)event.effectiveDate=effectiveDate;
   if(reason!==undefined)event.reason=reason;
   assertEvent(event);assertLocalTimeZones(event.effects);
-  const state=applyEffects(projection.state,event.effects);
+  return {event,state:applyEffects(projection.state,event.effects)};
+}
+export function appendCommand(data,input){
+  assertDomainEnvelope(data);
+  assertCheckpoints(data.events,data.checkpoints);
+  const {event,state}=nextCommand(data,{index:indexEvents(data.events),projection:projectHistory(data.events)},input);
   const next=structuredClone(data);next.events.push(event);indexEvents(next.events);assertHistoricalRecords(next.events);requireThat(projectHistory(next.events).status==='known','UNRESOLVED_CONFLICT','Commando levert geen geldige projectie.');assertCheckpoints(next.events,next.checkpoints);
   return {data:next,event:structuredClone(event),state};
 }

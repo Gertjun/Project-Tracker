@@ -197,9 +197,9 @@ export function verifyObserved(index,baseState,{workLimit=MAX_REPLAY_WORK,onEven
     return contested?{status:'conflict'}:{status:'known',state:replay.snapshot()};
   }catch(error){if(error instanceof HistoryError){onError?.(error);return null;}throw error;}
 }
-export function projectUncontested(events,{workLimit=MAX_REPLAY_WORK}={}){
+export function projectUncontested(events,{workLimit=MAX_REPLAY_WORK,index=indexEvents(events)}={}){
   requireThat(Number.isSafeInteger(workLimit)&&workLimit>0,'REPLAY_LIMIT','Ongeldige replaylimiet.');
-  const index=indexEvents(events),processed=[],shape=causalShape(index);
+  const processed=[],shape=causalShape(index);
   const replay=createReplay();let work=0;
   function tick(){requireThat(++work<=workLimit,'REPLAY_LIMIT','Projectiereconstructie overschrijdt de veilige werklimiet.');}
   const writes=createWriteIndex(index,tick);

@@ -1,7 +1,8 @@
 // Isolated PT-D22 adapter. Only the trusted host receives the Core context.
 import {assertJsonValue} from "../core/vault-factory.js";
-import {HistoryError,requireThat,uuid} from '../data/schema.js';
-import {prepareWorkspaceMutation,assertWorkspaceAppendOnly} from './mutation-boundary.js';
+import {HistoryError,requireThat,same,uuid} from '../data/schema.js';
+import {withProven} from '../data/workspace.js';
+import {prepareWorkspaceMutation,assertExtension} from './mutation-boundary.js';
 
 function maker(settings){
   if(!Object.hasOwn(settings,'workspaceActorId'))return null;
@@ -38,24 +39,25 @@ export async function openWorkspaceCommands(ctx){
   }
   async function submit(request){
     // Avoid starting a Core mutation for known refusals and repetitions.
-    // Always prepare a new write against the actual revision inside update.
+    // A write is always based on the actual revision inside update. The first
+    // preparation only counts there when the data is still exactly the same.
     const repeated=Symbol('already stored');
     let prepared=false;
     try{
       ready(ctx);
       requireThat(request?.input?.actorId===actorId,'INVALID_MUTATION_ACTOR','Gebruik het lokale maker-ID.');
       try{assertJsonValue(request);}catch{throw new HistoryError('INVALID_MUTATION_REQUEST','Gebruik alleen geldige JSON-waarden.');}
-      const preview=prepareWorkspaceMutation(ctx.data,request);
+      const snapshot=structuredClone(request),base=ctx.data,preview=prepareWorkspaceMutation(base,snapshot);
       if(preview.status==='repeated')return {status:'repeated'};
-      const snapshot=structuredClone(request);
-      await ctx.update(before=>{
-        const result=prepareWorkspaceMutation(before,snapshot);
+      await withProven(prove=>{prove(base);return ctx.update(before=>{
+        const result=same(base,before)?preview:prepareWorkspaceMutation(before,snapshot);
         // Returning the unchanged draft would still commit it in Core.
         if(result.status==='repeated')throw repeated;
-        assertWorkspaceAppendOnly(before,result.data);
-        prepared=true;
+        // The preparation validated both; compare them here once more.
+        assertExtension(before,result.data);
+        prepared=true;prove(result.data);
         return result.data;
-      });
+      });});
       return {status:'committed'};
     }catch(error){
       if(error===repeated)return {status:'repeated'};

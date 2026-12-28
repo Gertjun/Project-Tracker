@@ -1,4 +1,4 @@
-// WP2.2 step 3: domain commands through the real shell, Core context and
+// WP2.2 steps 3 and 4: domain commands through the real shell, Core context and
 // IndexedDB. Only the served test copies of js/config.js and js/app.js select
 // schema 2; the shipped app stays on schema 1. Synthetic data and GitHub only.
 import assert from 'node:assert/strict';
@@ -222,5 +222,36 @@ try{
   assert.deepEqual(await submit(b.page,right),['repeated']);
   assert.deepEqual([...a.errors,...b.errors],[]);await a.context.close();await b.context.close();
   console.log('PASS: twee apparaten met een conflict; elke opdracht telt helemaal mee of helemaal niet');
+ }
+ {
+  // PT-D22: at most 1 s per command with 10,000 simple changes. Includes Core,
+  // encryption, IndexedDB and drawing the test screen.
+  const {context,page,errors}=await device(github0());await create(page);await maker(page);
+  const target='c0000000-0000-4000-8000-000000000005';
+  await page.evaluate(async()=>{
+   const id=(n,p)=>p+'0000000-0000-4000-8000-'+n.toString(16).padStart(12,'0'),events=[];
+   for(let n=1;n<=10000;n++){
+    const effect=n<=10?{entityType:'project',entityId:id(n,'b'),action:'create',values:{title:'Project '+n,description:'',status:'active',priority:3,archived:false}}:
+     n<=1010?{entityType:'workItem',entityId:id(n-11,'c'),action:'create',values:{projectId:id(1+(n-11)%10,'b'),parentId:null,kind:'task',title:'Taak '+n,status:'todo',archived:false,required:true,acceptanceRequired:true,weight:1,progressMode:'manual',progress:0,orderKey:n}}:
+     {entityType:'workItem',entityId:id((n-1011)%1000,'c'),action:'patch',values:n%2?{title:'Versie '+n}:{status:'doing',progress:0.5}};
+    events.push({eventId:id(n,'d'),actorId:id(1,'a'),actorSeq:n,parentEventIds:n===1?[]:[id(n-1,'d')],eventVersion:1,recordedAt:1000+n,type:'command',effects:[effect]});
+   }
+   await globalThis.probe.ctx.update(data=>({...data,events}));
+  });
+  const timed=async request=>page.evaluate(async r=>{
+   const api=await globalThis.probe.commands(),start=performance.now();
+   const {status}=await api.submit({...r,input:{actorId:api.actorId,...r.input}});
+   return [status,Math.round(performance.now()-start)];
+  },request);
+  const median=rows=>{assert.ok(rows.every(([status])=>status==='committed'));return rows.map(x=>x[1]).sort((a,b)=>a-b)[rows.length>>1];};
+  const changes=[],additions=[];
+  for(let n=0;n<5;n++)changes.push(await timed(command(retitle(target,'Snel '+n))));
+  for(let n=0;n<5;n++)additions.push(await timed(command(task(id(),'b0000000-0000-4000-8000-000000000001','Nieuw '+n))));
+  const observed=[await timed(checkpoint()),await timed(command(retitle(target,'Na meetpunt')))];
+  assert.deepEqual(await count(page),[10011,1]);
+  console.log('SPEED '+JSON.stringify({changes,additions,observed}));
+  assert.ok(median(changes)<=1000,'change within 1 s');assert.ok(median(additions)<=1000,'addition within 1 s');
+  assert.deepEqual(errors,[]);await context.close();
+  console.log('PASS: een opdracht bij 10.000 eenvoudige wijzigingen blijft binnen 1 seconde');
  }
 }finally{await browser.close();await new Promise(r=>server.close(r));}

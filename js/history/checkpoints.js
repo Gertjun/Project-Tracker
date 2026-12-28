@@ -124,9 +124,9 @@ function establishedCheckpoints(index,events,checkpoints,decided){
 // Established checkpoints cost no replay, so a valid collection cannot use up
 // the budget and lock the vault.
 export const MAX_CHECKPOINT_REPLAY_EVENTS=2_000_000;
-function assertCheckpointsUsing(events,checkpoints,fullProjection,decided){
+function assertCheckpointsUsing(events,checkpoints,fullProjection,decided,index=indexEvents(events)){
   requireThat(Array.isArray(checkpoints)&&checkpoints.length<=LIMITS.checkpoints,'CHECKPOINT_LIMIT','Te veel observatiepunten.');
-  const index=indexEvents(events),seen=new Set();let work=0;
+  const seen=new Set();let work=0;
   const getSnapshot=reuseCheckpointSnapshot(index,fullProjection),established=establishedCheckpoints(index,events,checkpoints,decided);
   for(const cp of checkpoints){
     requireThat(cp&&uuid(cp.id)&&!seen.has(cp.id)&&!index.byId.has(cp.id),'CHECKPOINT_ID_COLLISION','Dubbele of ongeldige checkpointidentiteit.');
@@ -144,9 +144,9 @@ export function assertCheckpoints(events,checkpoints){
 }
 // Keep the trusted full replay private to this synchronous call; callers
 // cannot supply a projection or a cached state as validation evidence.
-export function projectAndAssertCheckpoints(events,checkpoints){
-  const decided=new Map(),projection=projectHistory(events,{decided});
-  assertCheckpointsUsing(events,checkpoints,projection,decided);
+export function projectAndAssertCheckpoints(events,checkpoints,index=indexEvents(events)){
+  const decided=new Map(),projection=projectHistory(events,{decided,index});
+  assertCheckpointsUsing(events,checkpoints,projection,decided,index);
   return projection;
 }
 export function unionCheckpoints(events,a,b){
@@ -159,6 +159,15 @@ export function unionCheckpoints(events,a,b){
   }
   const result=[...byId.values()].sort((x,y)=>x.id<y.id?-1:x.id>y.id?1:0).map(canonical);
   assertCheckpoints(events,result);return result;
+}
+// The checkpoint on everything in data, which the caller has just inspected and
+// must validate again together with this checkpoint.
+export function nextCheckpoint(data,{index,projection},{id,actorId,observedAt}){
+  const meta=checkpointMetadata({id,actorId,observedAt,frontier:index.frontier});
+  requireThat(projection.status==='known','UNKNOWN_CHECKPOINT','Geen betrouwbare projectie op deze frontier.');
+  requireThat(!data.checkpoints.some(x=>x.id===id)&&!index.byId.has(id),'CHECKPOINT_ID_COLLISION','Checkpoint-ID is reeds gebruikt.');
+  requireThat(data.checkpoints.length<LIMITS.checkpoints,'CHECKPOINT_LIMIT','Te veel observatiepunten.');
+  return {...meta,snapshot:snapshot(projection.state)};
 }
 export function appendCheckpoint(data,{id,actorId,observedAt}){
   assertCheckpoints(data.events,data.checkpoints);

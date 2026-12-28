@@ -10,11 +10,12 @@ import {inspectConflicts,inspectEpoch,createdIn,decisionEntry,observedTargets,la
 const ids=items=>items.map(x=>x.eventId).sort();
 const sameChoice=(a,b)=>equal(a.effects,b.effects)&&equal(a.selectedEventIds??null,b.selectedEventIds??null);
 // `decided` optionally receives what each verified decision stands for.
-export function projectHistory(events,{decided}={}){return analyse(events,decided).projection;}
-function analyse(events,decided=new Map()){
-  const index=indexEvents(events), resolutions=index.order.filter(e=>e.type==='resolution');
+// `index` may only be the index of exactly these events from the same call.
+export function projectHistory(events,{decided,index}={}){return analyse(events,decided,index).projection;}
+function analyse(events,decided=new Map(),index=indexEvents(events)){
+  const resolutions=index.order.filter(e=>e.type==='resolution');
   if(!resolutions.length){
-    if(!events.some(e=>e.independent===true))return {index,projection:projectUncontested(events)};
+    if(!events.some(e=>e.independent===true))return {index,projection:projectUncontested(events,{index})};
     const out=inspectConflicts(events);
     return {index,projection:out.status==='conflict'?{...out,conflict:{...out.conflicts[0],reason:out.conflicts[0].reasons[0]}}:out};
   }

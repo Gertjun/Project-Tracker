@@ -2,9 +2,9 @@
 // Preparation plus explicit guarded Core commit. No active schema-2 wiring.
 import {assertJsonValue} from '../core/vault-factory.js';
 import {canonical,equal,exact,requireThat} from '../data/schema.js';
-import {assertCandidate,assertDraft} from '../data/candidate.js';
-import {appendCommand,appendSelection,appendIndependentCommand} from './commands.js';
-import {appendCheckpoint} from '../history/checkpoints.js';
+import {assertCandidate,assertDraft,inspectDraft} from '../data/candidate.js';
+import {nextCommand,appendSelection,appendIndependentCommand} from './commands.js';
+import {nextCheckpoint} from '../history/checkpoints.js';
 // Exactly these fields per request. A misspelled or unsupported field must not
 // be dropped silently: the user would believe that it was recorded.
 const inputs={
@@ -60,7 +60,8 @@ export function assertWorkspaceAppendOnly(before,after){
   assertDraft(before);assertDraft(after);
   assertExtension(before,after);
 }
-function assertExtension(before,after){
+// Only the comparison, for data that has already been validated.
+export function assertExtension(before,after){
   requireThat(before.schema===2&&after.schema===2,'INVALID_MUTATION_SCHEMA','Domeinmutatie vereist schema 2.');
   for(const [key,identity] of [['events','eventId'],['checkpoints','id']]){
     const next=new Map(after[key].map(row=>[row[identity],row]));
@@ -73,12 +74,20 @@ function assertExtension(before,after){
 // with unchanged data when this exact request was already stored.
 export function prepareDomainMutation(data,request){
   assertRequest(data,request,['command','checkpoint']);
-  assertCandidate(data);
+  const before=inspectDraft(data);
+  assertKnown(before.projection);
   const found=findRepeated(data,request);
   if(found)return repeated(data,found);
-  const added=request.kind==='command'?appendCommand(data,request.input):appendCheckpoint(data,request.input);
-  const result={status:'prepared',...added,data:mergeOrder(added.data)};
-  assertAppendOnly(data,result.data);
+  return addToKnown(data,before,request);
+}
+const assertKnown=projection=>requireThat(projection.status==='known','UNRESOLVED_CONFLICT','Los het conflict op voordat een registratie wordt toegevoegd.');
+// `before` is the inspection of exactly this data by the caller. The complete
+// result is validated once, in the form in which it will be stored.
+function addToKnown(data,before,request){
+  const event=request.kind==='command',added=event?nextCommand(data,before,request.input):{checkpoint:nextCheckpoint(data,before,request.input)};
+  const result={status:'prepared',...structuredClone(added),data:mergeOrder({...data,
+    events:event?[...data.events,added.event]:data.events,checkpoints:event?data.checkpoints:[...data.checkpoints,added.checkpoint]})};
+  assertCandidate(result.data);assertExtension(data,result.data);
   requireThat(result.data.events.length===data.events.length+(request.kind==='command'?1:0)&&
     result.data.checkpoints.length===data.checkpoints.length+(request.kind==='checkpoint'?1:0),
     'INVALID_MUTATION_COUNT','Mutatie moet precies één registratie toevoegen.');
@@ -98,10 +107,10 @@ export async function commitDomainMutation(vault,request){
 // Only isolated workspace fixtures use this route while phase 2 is open.
 export function prepareWorkspaceMutation(data,request){
   assertRequest(data,request,['command','checkpoint','selection','independent']);
-  const before=assertDraft(data),found=findRepeated(data,request);
+  const before=inspectDraft(data),found=findRepeated(data,request);
   if(found)return repeated(data,found);
-  if(['command','checkpoint'].includes(request.kind))return prepareDomainMutation(data,request);
-  requireThat(before.status==='conflict','INVALID_RESOLUTION_TARGET','Geen geobserveerd conflict.');
+  if(['command','checkpoint'].includes(request.kind)){assertKnown(before.projection);return addToKnown(data,before,request);}
+  requireThat(before.projection.status==='conflict','INVALID_RESOLUTION_TARGET','Geen geobserveerd conflict.');
   const added=request.kind==='selection'?appendSelection(data,request.input):appendIndependentCommand(data,request.input);
   const result={status:'prepared',...added,data:mergeOrder(added.data)};
   assertDraft(result.data);assertExtension(data,result.data);
