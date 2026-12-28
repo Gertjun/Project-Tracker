@@ -1,6 +1,6 @@
 // Pure scope snapshots. No persisted status or inferred acceptance.
 // Preliminary leaf-only contract; integration with immutable attempt events follows.
-import {canonical,equal,requireThat,uuid} from '../data/schema.js';
+import {canonical,canonicalString,equal,requireThat,uuid} from '../data/schema.js';
 import {projectHistory} from '../history/resolution.js';
 import {indexEvents} from '../history/causality.js';
 import {createObservedView} from './observed-view.js';
@@ -24,6 +24,27 @@ export function activeScope(state,targetId){
 const pick=(fields,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(fields,k)).map(k=>[k,fields[k]]));
 const scopeFields=['projectId','parentId','kind','title','description','required','acceptanceRequired','progressMode'];
 const sorted=rows=>rows.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
+// The item's own content and criteria, whether or not it is active or a leaf.
+function scopeContent(state,targetId){
+  const criteria=sorted([...state.values()].filter(r=>r.type==='criterion'&&r.fields.targetId===targetId&&!r.fields.archived)
+    .map(r=>({id:r.id,...pick(r.fields,['text','required'])})));
+  const target=state.get(targetId);
+  return canonical({targetId,content:target?pick(target.fields,scopeFields):null,criteria});
+}
+// The same per field and per criterion, to see which of them an edit changed.
+const scopeParts=({content,criteria})=>new Map([...Object.entries(content||{}),...criteria.map(r=>[r.id,r])].map(([k,v])=>[k,canonicalString(v)]));
+// What keeps an item from being accepted by itself: whatever is not active among
+// the item, its project and its ancestors, and its active children.
+function obstaclesTo(state,targetId){
+  const chain=new Set([targetId]),found=[];
+  for(const id of chain){
+    const r=state.get(id);if(!r)continue;
+    if(!live(r))found.push(id);
+    for(const up of [r.fields.parentId,id===targetId?r.fields.projectId:null])if(up)chain.add(up);
+  }
+  for(const r of state.values())if(r.type==='workItem'&&r.fields.parentId===targetId&&live(r))found.push(r.id);
+  return found;
+}
 export function leafScope(state,targetId){
   const target=state.get(targetId);
   requireThat(uuid(targetId)&&target?.type==='workItem'&&activeScope(state,targetId),'INVALID_ACCEPTANCE_SCOPE','Actief werkitem vereist.');
@@ -31,9 +52,7 @@ export function leafScope(state,targetId){
     'NON_LEAF_SCOPE','Groepsacceptatie vereist expliciete bladversies.');
   const project=state.get(target.fields.projectId);
   requireThat(project?.type==='project'&&live(project),'INVALID_ACCEPTANCE_SCOPE','Actief project vereist.');
-  const criteria=sorted([...state.values()].filter(r=>r.type==='criterion'&&r.fields.targetId===targetId&&!r.fields.archived)
-    .map(r=>({id:r.id,...pick(r.fields,['text','required'])})));
-  return canonical({targetId,content:pick(target.fields,scopeFields),criteria});
+  return scopeContent(state,targetId);
 }
 export function captureLeafScope(events,targetId,frontier=indexEvents(events).frontier){
   const observed=indexEvents(events).closure(frontier),projected=projectHistory(observed);
@@ -66,17 +85,28 @@ export function compareLeafRevision(events,observation){
   const index=indexEvents(events),{frontier,scope:{targetId}}=observation,view=createObservedView(index);
   const known=new Set(index.closure(frontier).map(e=>e.eventId)),related=relatedRecords(index,targetId);
   const touching=index.order.filter(e=>e.type==='command'&&e.independent!==true&&e.effects.some(x=>related.has(x.entityId)&&touchesScope(x)));
+  // The content counts also while the item is not active or still has children.
   const scopeOf=state=>{
-    if(!activeScope(state,targetId))return {status:'inactive'};
-    if([...state.values()].some(r=>r.type==='workItem'&&r.fields.parentId===targetId&&live(r)))return {status:'expanded'};
-    return {status:'leaf',scope:leafScope(state,targetId)};
+    const group=[...state.values()].some(r=>r.type==='workItem'&&r.fields.parentId===targetId&&live(r));
+    return {status:!activeScope(state,targetId)?'inactive':group?'expanded':'leaf',scope:scopeContent(state,targetId)};
   };
   // The scope as a command saw it, and as it left it behind itself.
   const scopeAt=(event,after)=>{
-    const {record}=view(event,{after});
-    return scopeOf(new Map([...related].map(id=>[id,record(id)]).filter(([,r])=>r)));
+    const {record}=view(event,{after}),state=new Map([...related].map(id=>[id,record(id)]).filter(([,r])=>r));
+    return {...scopeOf(state),obstacles:obstaclesTo(state,targetId)};
   };
-  const revises=e=>!equal(scopeAt(e,false),scopeAt(e,true));
+  const agreed=scopeParts(observation.scope);
+  // An edit counts by what it changed itself. When the item was not fit for
+  // acceptance on the past of that edit, and still is not, it counts if it adds
+  // an obstacle or sets a part to something else than what was accepted.
+  const revises=e=>{
+    const [before,after]=[scopeAt(e,false),scopeAt(e,true)];
+    if(before.status!==after.status)return true;
+    if(after.status==='leaf')return !equal(before.scope,after.scope);
+    if(after.obstacles.some(id=>!before.obstacles.includes(id)))return true;
+    const [old,now]=[scopeParts(before.scope),scopeParts(after.scope)];
+    return [...new Set([...old.keys(),...now.keys()])].some(k=>now.get(k)!==old.get(k)&&now.get(k)!==agreed.get(k));
+  };
   const changed=touching.filter(e=>!known.has(e.eventId)&&revises(e)).map(e=>e.eventId);
   const decisions=decisionsAbout(index,new Set(touching.map(e=>e.eventId))),later=decisions.filter(e=>!known.has(e.eventId));
   if(later.length)changed.push(...revisingDecisions(index,{events,known,touching,decisions,later,view,revises,

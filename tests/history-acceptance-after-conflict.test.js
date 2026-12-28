@@ -164,3 +164,44 @@ test('an old title that was saved again unchanged and not chosen keeps the accep
  assert.equal(status(add(kept,A,patch(2,{title:'More work'}))),'accepted');
  assert.equal(status(choose(both,D,last(again))),'notAccepted:SCOPE_CHANGED');
 });
+// NO-GO on 94fa23f: an edit of an item that was not active, or still had a
+// child, on the past of that edit was not counted as a change of its scope.
+const phaseOf=(n,status)=>({entityType:'workItem',entityId:id(n,'d'),action:'create',values:{...task(n).values,kind:'phase',status,progressMode:'derived',progress:null}});
+const item=(n,values)=>({...task(n),values:{...task(n).values,...values}}),K8=id(8,'f');
+const ownCriterion={entityType:'criterion',entityId:K8,action:'create',values:{targetId:id(8,'d'),text:'Criterion',required:true,archived:false}};
+const projectStatus=value=>({entityType:'project',entityId:P,action:'patch',values:{status:value}}),group={progressMode:'derived',progress:null},leaf={progressMode:'manual',progress:0};
+// `make` leaves item 8 unfit for acceptance, `open` makes it fit again.
+const unfit={
+ 'a cancelled phase':[[phaseOf(9,'cancelled'),item(8,{parentId:id(9,'d')})],[patch(9,{status:'doing'})]],
+ 'a cancelled item':[[item(8,{status:'cancelled'})],[patch(8,{status:'todo'})]],
+ 'a cancelled project':[[item(8,{}),projectStatus('cancelled')],[projectStatus('active')]],
+ 'an item with a child':[[item(8,group),item(7,{kind:'subtask',parentId:id(8,'d')})],[patch(7,{parentId:null}),patch(8,leaf)]]
+};
+const unfitCase=([make,open],...edits)=>{
+ const start=add(base,A,...make,ownCriterion),accepted=accept(add(start,A,...open),A,8);assert.equal(status(accepted,8),'accepted');
+ // B edits offline. A only changes the weight, which conflicts with B.
+ return {accepted,shown:merge(accepted,add(start,B,...edits)),mine:add(accepted,A,patch(8,{weight:3}))};
+};
+for(const [name,setup] of Object.entries(unfit))test(`an edit made under ${name} ends the acceptance, also when it is not chosen`,()=>{
+ for(const edits of [[patch(8,{title:'Changed',weight:5})],[{entityType:'criterion',entityId:K8,action:'patch',values:{text:'Changed'}},patch(8,{weight:5})]]){
+  const {shown,mine}=unfitCase(setup,...edits);assert.equal(status(shown,8),'notAccepted:SCOPE_CHANGED');
+  const done=choose(merge(shown,mine),D,last(mine)),own=inspectWorkspace(done).state;
+  assert.equal(own.get(id(8,'d')).fields.title,'Work');assert.equal(own.get(K8).fields.text,'Criterion');
+  assert.equal(status(done,8),'notAccepted:SCOPE_CHANGED');
+ }
+ // Work on other fields keeps the acceptance.
+ const {shown,mine}=unfitCase(setup,patch(8,{weight:5}));assert.equal(status(choose(merge(shown,mine),D,last(mine)),8),'accepted');
+});
+test('cancelling the item under a cancelled phase, or adding a child next to another, ends the acceptance too',()=>{
+ const cancelled=unfitCase(unfit['a cancelled phase'],patch(8,{status:'cancelled',weight:5}));assert.equal(status(cancelled.shown,8),'notApplicable');
+ assert.equal(status(choose(merge(cancelled.shown,cancelled.mine),D,last(cancelled.mine)),8),'notAccepted:SCOPE_CHANGED');
+ const grown=unfitCase(unfit['an item with a child'],item(6,{kind:'subtask',parentId:id(8,'d')}),patch(8,{weight:5}));
+ const both=merge(grown.shown,grown.mine),done=choose(both,D,last(grown.mine));
+ assert.equal(inspectWorkspace(done).state.has(id(6,'d')),false);assert.equal(status(done,8),'notAccepted:SCOPE_CHANGED');
+});
+test('the same edit as was accepted, made while the item was cancelled, keeps the acceptance; one that was undone ends it',()=>{
+ const start=add(base,A,item(8,{status:'cancelled'}),ownCriterion),accepted=accept(add(add(start,A,patch(8,{title:'Accepted title'})),A,patch(8,{status:'todo'})),A,8);
+ const same=add(start,B,patch(8,{title:'Accepted title'}));assert.equal(status(merge(accepted,same),8),'accepted');
+ // The rule that a reversal restores nothing holds here as well.
+ const text=value=>({entityType:'criterion',entityId:K8,action:'patch',values:{text:value}}),undone=add(add(start,B,text('Other')),B,text('Criterion'));assert.equal(status(merge(accepted,undone),8),'notAccepted:SCOPE_CHANGED');
+});

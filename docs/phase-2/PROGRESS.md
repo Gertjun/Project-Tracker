@@ -370,3 +370,14 @@ Snelheid per status bij circa 10.000 wijzigingen is vrijwel gelijk aan `bd297aa`
 Aanvulling op de bekende grenzen van M2.7p: hing de taak vroeger onder een fase en is zij vóór de acceptatie verplaatst, dan kan een keuze over die oude fase de acceptatie toch beëindigen. Dat is de veilige kant.
 
 De bouwer van dit herstel is de sessie die `bd297aa` beoordeelde. WP2.3 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 25%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7r — herstel na NO-GO op M2.7q, WP2.3 (28 december 2026)
+Herstelt het blokkerende punt uit de [NO-GO op `94fa23f`](https://github.com/Gertjun/Project-Tracker/pull/7#issuecomment-8132561459). Een wijziging van de titel of een criterium telde niet mee als de taak op het wijzigende apparaat nog niet actief was, of nog een kind had. Een zichtbaar vervallen acceptatie kon daardoor terugkomen als die wijziging niet werd gekozen. Bij het herstel bleek hetzelfde te gelden voor het annuleren van een taak onder een al geannuleerde fase, en voor een extra kind bij een taak die er al een had. Beide zijn meegenomen. `observed-view.js` en de controle op registraties zijn niet gewijzigd. Zie M2.7o in het [contract](CONTRACT.md).
+
+Bewijs met verzonnen gegevens: zes nieuwe tests, die alle zes falen op `94fa23f`. Node lokaal 213/213. Een willekeurige proef, verbreed met archiveren, kinderen, nieuwe criteria en geannuleerde taken en projecten, zoekt standen die zichtbaar afwijken zonder vastgelegde oorzaak. In 3.573 kluizen bleef er een over; die valt onder het tweede besluit van Geert. De proef staat niet in de repo.
+
+Afwijking van `3a871ff`: van 27.594 uitkomsten die daar zeker waren, zijn er 21 gewijzigd, in 3 kluizen, van `accepted` naar `notAccepted`. In alle drie wijzigde een apparaat de scope terwijl de taak nog niet te accepteren was, en zette het dat zelf weer terug. Dat volgt de bestaande regel dat terugdraaien niets herstelt. `3a871ff` miste dit.
+
+Snelheid per status bij circa 10.000 wijzigingen is gelijk aan `94fa23f` (Node, geen platformbewijs): ander werk 0,4 s, met 312 keuzes 4,4 s; vrijwel alles op de fase erboven circa 24 s.
+
+De bouwer van dit herstel is de sessie die `94fa23f` beoordeelde. WP2.3 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 25%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
