@@ -174,3 +174,14 @@ Besluiten van Geert over een acceptatie, van 27 en 28 december 2026, uitgewerkt 
 - **Tussentijdse wijziging aan een nog niet te accepteren taak, of een wijziging vanaf een oude stand** (vroeger bovenliggend item geannuleerd, weggehaald criterium inhoudelijk gewijzigd of weggehaald kind heropend): de acceptatie mag vervallen, ook waar zij op `3a871ff` bleef staan.
 
 - Schema 2 blijft uit. Activering, fase 3, release en publicatie vragen apart akkoord.
+
+### PT-D22 — Schrijfgrens en aansluiting van WP2.2 (28 december 2026)
+Geert gaf op 28 december 2026 akkoord op de inventarisatie van WP2.2 en op deze zes besluiten. De uitvoering wordt per stap apart beoordeeld.
+- **Eigen maker-ID:** de app bewaart een eigen ID in de versleutelde app-instellingen van het apparaat. De Core-context geeft het apparaat-ID niet. Dit vervangt in M2.6g het gebruik van het apparaat-ID; uitvoering volgt bij de aansluiting (stap 2).
+- **Historie kan alleen groeien:** de app bewaakt dat zelf. Schermen krijgen `ctx.update` niet, alleen domeinopdrachten.
+- **Automatisch synchroniseren na een geweigerde opdracht:** Core zet een geplande synchronisatie dan stil. Dat wordt ook in Core gemeld en hersteld, los van WP2.2.
+- **Geen controlegetal per wijziging.** Laat een foutieve app een effect uit een groep weg, dan merkt een apparaat zonder het origineel dat niet. Dat is een aanvaarde grens. Een afgebroken download wordt wel geweigerd.
+- **Snelheid:** hoogstens 1 s per opdracht bij 10.000 eenvoudige wijzigingen in Chromium. Zware kluizen en de iPhone worden vóór schema 2 apart gemeten.
+- **Risiconummers:** R09 blijft vertrouwelijkheid. Geheugen en snelheid heten voortaan R19. Oudere teksten met R09 voor snelheid blijven staan.
+
+Stappen, elk een eigen PR: 1 schrijfgrens, 2 aansluiting op de echte context, 3 bewijs met IndexedDB in CI, 4 snelheid. WP2.2 blijft open tot Geert het apart accepteert. Schema 2 blijft uit.

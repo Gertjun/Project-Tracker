@@ -14,7 +14,9 @@ test('append-only mutation boundary adds exactly one event or checkpoint and pre
  assert.equal(second.events.length,1);assert.equal(second.checkpoints.length,1);
  assert.deepEqual(second.__pwaSync,base.__pwaSync);assert.deepEqual(first.events,second.events);
  assert.equal(base.events.length,0);assert.equal(first.checkpoints.length,0);
- assert.throws(()=>prepareDomainMutation(second,request),e=>e.code==='EVENT_ID_COLLISION');
+ // Offering exactly the same request again is safe (PT-D22); other content is not.
+ assert.deepEqual(prepareDomainMutation(second,request),{status:'repeated',data:second,event:second.events[0]});
+ assert.throws(()=>prepareDomainMutation(second,{...request,input:{...request.input,recordedAt:1001}}),e=>e.code==='EVENT_ID_COLLISION');
  assert.throws(()=>prepareDomainMutation(foundation(),request),e=>e.code==='INVALID_MUTATION_SCHEMA');
  assert.throws(()=>prepareDomainMutation(second,{kind:'replace',input:base}),e=>e.code==='INVALID_MUTATION_REQUEST');
 });
