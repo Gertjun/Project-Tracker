@@ -61,6 +61,8 @@ jobs:
           persist-credentials: false
       - name: Toets nieuwe opslag, overzetten, back-up en synchronisatie
         run: PT_LOCALSTORAGE_ROOT="$GITHUB_WORKSPACE/.pt-localstorage" PLAYWRIGHT_MODULE="$RUNNER_TEMP/pwa-browser/node_modules/playwright-core/index.mjs" node tests/indexeddb-browser.mjs
+      - name: Toets domeinopdrachten met schema 2 in IndexedDB
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/pwa-browser/node_modules/playwright-core/index.mjs" node tests/workspace-browser.mjs
       - name: Checkout exacte R09-referentie
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
