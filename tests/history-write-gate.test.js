@@ -55,6 +55,10 @@ test('the same request again adds nothing, also later and during a conflict; the
   assert.equal((again.event??again.checkpoint)[asked.kind==='checkpoint'?'id':'eventId'],asked.input.id??asked.input.eventId);
  }
  const change=(asked,input)=>({...asked,input:{...asked.input,...input}});
+ const original=structuredClone(merged);
+ code(()=>prepareDomainMutation(merged,left),'UNRESOLVED_CONFLICT');
+ code(()=>prepareWorkspaceMutation(merged,change(left,{recordedAt:left.input.recordedAt+1})),'UNRESOLVED_CONFLICT');
+ assert.deepEqual(merged,original);
  for(const other of [change(left,{recordedAt:1001}),change(left,{actorId:B}),change(left,{reason:'Added'}),change(left,{effects:[project(id())]}),change(left,{effects:[...left.input.effects,project(id())]})])
   code(()=>prepareWorkspaceMutation(last,other),'EVENT_ID_COLLISION');
  code(()=>prepareWorkspaceMutation(last,change(point,{observedAt:2001})),'CHECKPOINT_ID_COLLISION');

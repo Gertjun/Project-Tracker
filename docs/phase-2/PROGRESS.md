@@ -447,3 +447,6 @@ Kandidaat vanaf [PR #8](https://github.com/Gertjun/Project-Tracker/pull/8#issuec
 Vier Node-proeven in `tests/history-workspace-context.test.js` met de echte Core-context en een gesimuleerde sessie. Daarnaast lokaal getest met synthetische gegevens in Chromium 143.0.7499.0, Core v1.12.1 en echte IndexedDB. Een afgebroken schrijftransactie gaf STORAGE_UNCERTAIN, ook bij direct herhalen terwijl opslag nog openstond. Na expliciete retryFlush door de testhost, sluiten en heropenen bleef het maker-ID gelijk. Dezelfde opdracht gaf repeated, één event en geen extra opslagrevisie. Dit is een lokale sessieproef zonder schermbediening. Geen fysiek apparaatbewijs.
 
 Onafhankelijke beoordeling, stap 3 (IndexedDB in CI), stap 4 (snelheid) en formele acceptatie blijven open. Schema 1, versie 0.2.0, precache en Core-pin blijven gelijk. Fase 2 formeel 3/6, totaal 16/54 WP (28% gewogen).
+
+### WP2.2 stap 2 — herstel na beoordeling op 057a1e8
+B1 en B2 in PR #9. De synthetische sessie vertraagt initialisatie en geslaagde of mislukte opslag onder de echte Core-wachtrij. Dezelfde en andere opdrachten krijgen tijdens de bewerking wachtadvies. De test op het open conflict bewaakt de foutvolgorde en ongewijzigde historie. Onafhankelijke herbeoordeling, stap 3 (IndexedDB in CI) en stap 4 (snelheid) blijven open. Geen verandering van de formele voortgang.

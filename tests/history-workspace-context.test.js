@@ -76,3 +76,66 @@ test('invalid JSON never matches a stored null or absent field',()=>{
   q.input.reason=undefined;
   assert.throws(()=>prepareWorkspaceMutation(data,q),{code:'INVALID_MUTATION_REQUEST'});
 });
+
+// Hold a real context queue operation at the synthetic session boundary.
+function delaySession(f,method,fail=false){
+  let start,release,busy=false;
+  const started=new Promise(resolve=>{start=resolve;});
+  const gate=new Promise(resolve=>{release=resolve;});
+  const original=f.session[method],status=f.session.getStorageStatus,read=f.session.getData;
+  f.session.getStorageStatus=()=>({...status(),busy});
+  f.session.getData=()=>{
+    assert.equal(busy,false,'no read during exclusive operation');
+    return read();
+  };
+  f.session[method]=async(...args)=>{
+    busy=true;
+    try{
+      start();
+      await gate;
+      const result=original(...args);
+      if(fail)throw new Error('synthetic storage failure');
+      f.pending(false);
+      return result;
+    }finally{busy=false;}
+  };
+  return {started,release};
+}
+const waitAdvice=e=>e.code==='WORKSPACE_BUSY'&&/Wacht/.test(e.message)&&!e.message.includes('opslag');
+
+test('staggered open waits for maker initialization without creating another ID',async()=>{
+  const f=fixture(),open=()=>openWorkspaceCommands(f.host.ctx);
+  const gate=delaySession(f,'updateDeviceSettings');
+  const first=open();
+  await gate.started;
+  await assert.rejects(open(),waitAdvice);
+  gate.release();
+  assert.equal((await first).actorId,(await open()).actorId);
+  assert.deepEqual(f.counts(),[0,0]);
+});
+
+for(const fail of [false,true])test('staggered submissions during '+(fail?'failed':'successful')+' commit',async()=>{
+  const f=fixture(),open=()=>openWorkspaceCommands(f.host.ctx),api=await open();
+  const a=checkpoint(api.actorId),b=checkpoint(api.actorId);
+  const gate=delaySession(f,'commitDataUpdate',fail);
+  const first=api.submit(a);
+  await gate.started;
+  for(const pending of [false,true]){
+    f.pending(pending);
+    await assert.rejects(open(),waitAdvice);
+    for(const request of [a,b])await assert.rejects(api.submit(request),waitAdvice);
+    assert.deepEqual(f.counts(),[0,0]);
+  }
+  gate.release();
+  if(fail){
+    await assert.rejects(first,{code:'STORAGE_UNCERTAIN'});
+    for(const request of [a,b])await assert.rejects(api.submit(request),{code:'STORAGE_UNCERTAIN'});
+    f.pending(false); // shell recovered the stored candidate
+    f.session.commitDataUpdate=()=>assert.fail('unexpected retry');
+  }else assert.equal((await first).status,'committed');
+  assert.equal((await open()).actorId,api.actorId);
+  assert.equal((await api.submit(a)).status,'repeated');
+  assert.equal(f.data.checkpoints.length,1);
+  assert.deepEqual(f.counts(),[1,1]);
+  if(!fail)assert.equal((await api.submit(b)).status,'committed');
+});

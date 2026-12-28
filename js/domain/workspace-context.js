@@ -14,6 +14,8 @@ function uncertain(){
 }
 function ready(ctx){
   const status=ctx.getStorageStatus();
+  if(status.busy&&!status.closed&&!status.blocked)throw new HistoryError('WORKSPACE_BUSY',
+    'De werkruimte is nog bezig. Wacht tot de vorige bewerking klaar is en probeer het opnieuw.');
   if(status.pending||status.blocked||status.closed)throw uncertain();
 }
 
