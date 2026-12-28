@@ -205,3 +205,33 @@ test('the same edit as was accepted, made while the item was cancelled, keeps th
  // The rule that a reversal restores nothing holds here as well.
  const text=value=>({entityType:'criterion',entityId:K8,action:'patch',values:{text:value}}),undone=add(add(start,B,text('Other')),B,text('Criterion'));assert.equal(status(merge(accepted,undone),8),'notAccepted:SCOPE_CHANGED');
 });
+// NO-GO on 62101dd: a criterion was compared as a whole, and an obstacle by the
+// record alone, so not by what the edit changed itself.
+const criterionEdit=(action,values)=>({entityType:'criterion',entityId:K8,action,...(values?{values}:{})});
+test('under a cancelled item only the criterion fields an edit wrote count',()=>{
+ const start=add(base,A,item(8,{status:'cancelled'}),ownCriterion);
+ const after=(mine,theirs)=>status(merge(accept(add(start,A,patch(8,{status:'todo'}),criterionEdit('patch',mine)),A,8),add(start,B,criterionEdit('patch',theirs))),8);
+ const both={text:'New',required:false};
+ for(const same of [{text:'New'},{required:false},both])assert.equal(after(both,same),'accepted');
+ // Another value than was accepted ends it, whichever field it is.
+ assert.equal(after({required:false},{text:'Other'}),'notAccepted:SCOPE_CHANGED');
+ assert.equal(after({text:'New'},{required:false}),'notAccepted:SCOPE_CHANGED');
+});
+test('under a cancelled item a criterion that was added or archived ends the acceptance, also when it is not chosen',()=>{
+ const start=add(base,A,item(8,{status:'cancelled'}),ownCriterion),accepted=accept(add(start,A,patch(8,{status:'todo'})),A,8),mine=add(accepted,A,patch(8,{weight:3}));
+ for(const edit of [{...ownCriterion,entityId:id(9,'f')},criterionEdit('archive')]){
+  const theirs=add(start,B,edit,patch(8,{weight:5}));assert.equal(status(merge(accepted,theirs),8),'notAccepted:SCOPE_CHANGED');
+  assert.equal(status(choose(merge(mine,theirs),D,last(mine)),8),'notAccepted:SCOPE_CHANGED');
+ }
+});
+test('archiving an item that was cancelled is one more obstacle, also when it is not chosen',()=>{
+ const start=add(base,A,item(8,{status:'cancelled'})),opened=add(start,A,patch(8,{status:'todo'}));
+ const both=merge(accept(opened,A,8),add(start,B,{entityType:'workItem',entityId:id(8,'d'),action:'archive'}));
+ assert.equal(status(both,8),'unknown:CONFLICT');assert.equal(status(choose(both,D,last(opened)),8),'notAccepted:SCOPE_CHANGED');
+});
+test('a project cancelled by a device that does not know the item: reversed, the acceptance may return',()=>{
+ const accepted=accept(add(base,A,task(8)),A,8),off=add(base,B,projectStatus('cancelled')),on=add(off,B,projectStatus('active'));
+ assert.equal(status(merge(accepted,off),8),'notApplicable');assert.equal(status(merge(accepted,on),8),'accepted');
+ // A device that does know the item ends it.
+ const aware=add(add(accepted,B,projectStatus('cancelled')),B,projectStatus('active'));assert.equal(status(aware,8),'notAccepted:SCOPE_CHANGED');
+});

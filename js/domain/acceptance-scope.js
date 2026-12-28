@@ -31,15 +31,19 @@ function scopeContent(state,targetId){
   const target=state.get(targetId);
   return canonical({targetId,content:target?pick(target.fields,scopeFields):null,criteria});
 }
-// The same per field and per criterion, to see which of them an edit changed.
-const scopeParts=({content,criteria})=>new Map([...Object.entries(content||{}),...criteria.map(r=>[r.id,r])].map(([k,v])=>[k,canonicalString(v)]));
+// The same per field, also of each criterion, to see which of them an edit
+// changed. That a criterion is there counts as a part of its own.
+const scopeParts=({content,criteria})=>new Map([...Object.entries(content||{}),
+  ...criteria.flatMap(({id,...fields})=>[[id,true],...Object.entries(fields).map(([k,v])=>[`${id}/${k}`,v])])].map(([k,v])=>[k,canonicalString(v)]));
 // What keeps an item from being accepted by itself: whatever is not active among
-// the item, its project and its ancestors, and its active children.
+// the item, its project and its ancestors, and its active children. Archived
+// and cancelled are two obstacles: undoing one leaves the other.
 function obstaclesTo(state,targetId){
   const chain=new Set([targetId]),found=[];
   for(const id of chain){
     const r=state.get(id);if(!r)continue;
-    if(!live(r))found.push(id);
+    if(r.fields.archived)found.push(`${id}/archived`);
+    if(r.fields.status==='cancelled')found.push(`${id}/cancelled`);
     for(const up of [r.fields.parentId,id===targetId?r.fields.projectId:null])if(up)chain.add(up);
   }
   for(const r of state.values())if(r.type==='workItem'&&r.fields.parentId===targetId&&live(r))found.push(r.id);

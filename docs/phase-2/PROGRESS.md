@@ -381,3 +381,19 @@ Afwijking van `3a871ff`: van 27.594 uitkomsten die daar zeker waren, zijn er 21 
 Snelheid per status bij circa 10.000 wijzigingen is gelijk aan `94fa23f` (Node, geen platformbewijs): ander werk 0,4 s, met 312 keuzes 4,4 s; vrijwel alles op de fase erboven circa 24 s.
 
 De bouwer van dit herstel is de sessie die `94fa23f` beoordeelde. WP2.3 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 25%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
+
+## M2.7s — herstel na NO-GO op M2.7r, WP2.3 (28 december 2026)
+Herstelt F1 en F2 uit de [NO-GO op `62101dd`](https://github.com/Gertjun/Project-Tracker/pull/7#issuecomment-8145182783). Bij een taak die nog niet te accepteren was, werd een criterium als geheel vergeleken. Een gelijke tekstwijziging beëindigde de acceptatie daardoor als de acceptatie ook de verplichting had gewijzigd (F1). Archiveren van een al geannuleerd item telde niet als extra belemmering (F2). Elk veld van een criterium wordt nu apart vergeleken, en annuleren en archiveren tellen apart.
+
+Besluiten van Geert van 28 december 2026, uitgewerkt in M2.7o in het [contract](CONTRACT.md):
+- Het besluit over een onwetend geannuleerde fase geldt ook voor een project.
+- Een criteriumwijziging naast een acceptatie vraagt geen aparte keuze; een nieuwe acceptatie volstaat. Gewicht naast een andere scopewijziging wordt gecombineerd.
+- Een acceptatie die op `3a871ff` bleef staan, mag vervallen na een tussentijdse wijziging aan een nog niet te accepteren taak, of na annulering van een vroegere fase. De beschrijving bij M2.7r dat dit alleen eigen terugdraaiingen betrof, was te beperkt.
+
+Bewijs met verzonnen gegevens: vier nieuwe tests, waarvan er twee falen op `62101dd`; de andere twee leggen bestaand gedrag vast. Node lokaal 217/217. Twee willekeurige proeven, niet in de repo:
+- **Zichtbare afwijking zonder vastgelegde oorzaak:** in 4.112 kluizen bleven er twee over; beide zijn een onwetend geannuleerde fase.
+- **Per latere wijziging, veld voor veld uit de volledige projectie:** in 50.825 conflictvrije standen werd geen wijziging gemist. Op `94fa23f` wel.
+
+Van 19.611 uitkomsten die op `3a871ff` zeker waren, zijn er 6 gewijzigd, in 2 kluizen, van `accepted` naar `notAccepted`. Het aantal hangt af van de proef. Snelheid gelijk aan `62101dd`.
+
+WP2.3 blijft open tot een andere sessie dit beoordeelt en Geert het accepteert. Formeel 25%. Schema 1, appversie 0.2.0 en Core v1.12.1 zijn ongewijzigd.
