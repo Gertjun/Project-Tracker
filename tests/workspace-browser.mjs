@@ -67,6 +67,13 @@ const view=page=>page.evaluate(async()=>{
 // Abort the next IndexedDB write, as a browser does on a failing disk.
 const breakWrite=page=>page.evaluate(()=>{const put=IDBObjectStore.prototype.put;
  IDBObjectStore.prototype.put=function(...args){IDBObjectStore.prototype.put=put;const request=put.apply(this,args);this.transaction.abort();return request;};});
+// The number of IndexedDB writes that these requests cause.
+const writes=async(page,...requests)=>{
+ await page.evaluate(()=>{const put=IDBObjectStore.prototype.put;globalThis.puts=0;globalThis.restorePut=()=>{IDBObjectStore.prototype.put=put;};
+  IDBObjectStore.prototype.put=function(...args){globalThis.puts++;return put.apply(this,args);};});
+ assert.deepEqual((await submit(page,...requests)).slice(0,1),['committed']);
+ return page.evaluate(()=>{globalThis.restorePut();return globalThis.puts;});
+};
 const setSync=(page,autoSync)=>page.evaluate(async([github,autoSync])=>globalThis.probe.ctx.setDeviceSettings({...await globalThis.probe.ctx.getDeviceSettings(),github,autoSync}),[github,autoSync]);
 async function syncNow(page){
  await page.locator('.app-nav-btn[data-screen=settings]').click();await action(page,'settings-page-sync').click();
@@ -105,6 +112,10 @@ try{
   const actor=await maker(page),p=id(),first=command(project(p,'Eerste project'),task(id(),p,'Eerste taak')),point=checkpoint();
   assert.deepEqual(await submit(page,first,point,first),['committed','committed','repeated']);
   assert.deepEqual(await count(page),[1,1]);
+  // A repeat that is refused inside the queue does not write either.
+  const twice=command(project(id(),'Tweemaal'));
+  assert.equal(await writes(page,command(project(id(),'Eenmaal'))),await writes(page,twice,twice));
+  assert.deepEqual(await count(page),[3,1]);
   await page.locator('#btn-lock').click();await page.getByText('Kluis vergrendeld.',{exact:true}).waitFor();await reopen(page);
   assert.equal(await maker(page),actor);
   const bytes=await stored(page);assert.ok(bytes.length>500);assert.ok(!bytes.includes('Eerste')&&!bytes.includes(actor),'stored encrypted');
@@ -119,7 +130,7 @@ try{
    [{...command(project(id(),'Veld')),input:{...command(project(id(),'Veld')).input,extra:1}},'INVALID_MUTATION_REQUEST']]){
    assert.deepEqual(await submit(page,request),[code]);
   }
-  assert.equal(await stored(page),bytes);assert.deepEqual(await count(page),[1,1]);
+  assert.equal(await stored(page),bytes);assert.deepEqual(await count(page),[3,1]);
   assert.deepEqual(errors,[]);await context.close();
   console.log('PASS: opdrachten bewaard en heropend in IndexedDB; herhalen en weigeren schrijft niets');
  }
@@ -147,10 +158,16 @@ try{
   await breakWrite(page);assert.deepEqual(await submit(page,lost),['STORAGE_UNCERTAIN']);
   await reopen(page);assert.equal(await stored(page),kept);assert.deepEqual(await count(page),[4,0]);
   assert.deepEqual(await submit(page,lost,lost),['committed','repeated']);
-  // Stored, but the page closed before the answer arrived.
+  // Stored, but the page closes while the answer is still outstanding.
   const unheard=command(project(id(),'Geen antwoord')),old=await stored(page);
-  await page.evaluate(async r=>{const api=await globalThis.probe.commands();void api.submit({...r,input:{actorId:api.actorId,...r.input}});},unheard);
+  await page.evaluate(async r=>{
+   const api=await globalThis.probe.commands(),put=IDBObjectStore.prototype.put;
+   IDBObjectStore.prototype.put=function(...args){IDBObjectStore.prototype.put=put;const request=put.apply(this,args);this.transaction.oncomplete=null;return request;};
+   globalThis.answer='outstanding';
+   const settle=x=>{globalThis.answer=x;};void api.submit({...r,input:{actorId:api.actorId,...r.input}}).then(settle,settle);
+  },unheard);
   for(let i=0;await stored(page)===old;i++){assert.ok(i<200);await page.waitForTimeout(25);}
+  await page.waitForTimeout(250);assert.equal(await page.evaluate(()=>globalThis.answer),'outstanding');
   await reopen(page);assert.deepEqual(await submit(page,unheard),['repeated']);assert.deepEqual(await count(page),[6,0]);
   assert.deepEqual(errors,[]);await context.close();
   console.log('PASS: wachten tijdens opslaan; na een mislukte of onbeantwoorde opslag blijft precies één registratie over');
@@ -163,7 +180,12 @@ try{
   // A refusal does not cancel the sync of an earlier command, neither before
   // nor inside the Core queue (Core #96).
   const good=command(project(id(),'Drie'));
-  assert.deepEqual(await submit(page,good,{...good,input:{...good.input,recordedAt:1001}}),['committed','EVENT_ID_COLLISION']);
+  const clash={...good,input:{...good.input,recordedAt:1001}};
+  const updates=()=>page.evaluate(()=>globalThis.probe.updates),before=await updates();
+  // Inside the queue: offered together, so 'good' is not stored yet.
+  assert.deepEqual(await submit(page,good,clash),['committed','EVENT_ID_COLLISION']);assert.equal(await updates(),before+2);
+  // Before the queue: 'good' is stored now, so no Core update starts.
+  assert.deepEqual(await submit(page,clash),['EVENT_ID_COLLISION']);assert.equal(await updates(),before+2);
   assert.equal(await page.evaluate(()=>globalThis.probe.ctx.update(()=>{throw new Error('refused');}).then(()=>'accepted',e=>e.message)),'refused');
   // Another device uploaded the same data again. That forces a merge, but it
   // brings no news: the screen and typed input stay. Another order in the

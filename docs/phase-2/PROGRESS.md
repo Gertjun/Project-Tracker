@@ -458,11 +458,15 @@ Stap 2 kreeg op `a63b0ac` een [GO](https://github.com/Gertjun/Project-Tracker/pu
 
 | Proef | Wat vaststaat |
 |---|---|
-| Opslaan en heropenen | Eén maker-ID, opdrachten versleuteld bewaard. Herhalen en vijf soorten weigering laten de opgeslagen bytes gelijk (F1, F2, F6). |
-| Tijdens en na een opslagfout | Wachtadvies tijdens opslaan. Na een afgebroken transactie, met en zonder herstel via de schil, blijft precies één registratie over. Dat geldt ook als de pagina sluit voordat het antwoord komt (F5). |
-| Automatisch synchroniseren | Samenvoegen zonder nieuws bewaart het scherm en getypte invoer (F4). Een weigering vóór of in de wachtrij houdt een geplande synchronisatie niet tegen (F3, Core #96). |
+| Opslaan en heropenen | Eén maker-ID, opdrachten versleuteld bewaard. Herhalen, ook in de wachtrij, schrijft niets extra. Vijf soorten weigering laten de opgeslagen bytes gelijk (F2, F6). |
+| Tijdens en na een opslagfout | Wachtadvies tijdens opslaan. Na een afgebroken transactie, met en zonder herstel via de schil, blijft precies één registratie over. Dat geldt ook als de pagina sluit terwijl het antwoord nog uitstaat (F5). |
+| Automatisch synchroniseren | Samenvoegen zonder nieuws bewaart het scherm en getypte invoer (F4). Een weigering vóór en een weigering in de wachtrij houden een geplande synchronisatie niet tegen (F3, Core #96). De proef telt of de adapter de wachtrij ingaat. |
 | Twee apparaten met een conflict | Beide krijgen dezelfde gegevens. Een opdracht telt na de keuze helemaal mee of helemaal niet. |
 
-Zeven bewust ingebouwde fouten werden gevonden: verkeerde volgorde, geen wachtadvies, herhalen niet herkend, maker-ID niet bewaard, onzekere opslag als gelukt gemeld, een half opgeslagen opdracht en de schil van Core v1.12.1.
+Negen bewust ingebouwde fouten werden gevonden: verkeerde volgorde, geen wachtadvies, herhalen niet herkend, een herhaling in de wachtrij die toch schrijft, geen voorcontrole, maker-ID niet bewaard, onzekere opslag als gelukt gemeld, een half opgeslagen opdracht en de schil van Core v1.12.1.
+
+**Grens (F1):** de historiecontrole `assertWorkspaceAppendOnly` is in Node getoetst. Dat de adapter haar aanroept, bewaakt nu geen enkele test: het voorbereiden van een opdracht controleert de historie zelf ook, dus zonder die aanroep verandert geen uitkomst.
+
+Aangevuld na de [beoordeling van `d028488`](https://github.com/Gertjun/Project-Tracker/pull/13#issuecomment-8160350165): B1 (weigering vóór de wachtrij), B2 (antwoord nog niet binnen) en de twee opmerkingen.
 
 Niet getest: iPhone, iPad, Safari, Windows, echte passkeys en echt GitHub. Onafhankelijke beoordeling, stap 4 (snelheid) en formele acceptatie van WP2.2 blijven open. Geen wijziging van app, schema, versie, precache of Core-pin. Formeel 28%.

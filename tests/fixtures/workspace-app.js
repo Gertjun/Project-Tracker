@@ -6,9 +6,13 @@ import {migrateWorkspace,mergeWorkspace} from './data/workspace.js';
 import {openWorkspaceCommands} from './domain/workspace-context.js';
 
 // Trusted test host. A screen would only receive the result of commands().
-const probe=globalThis.probe={ctx:null,commands:async()=>{
+// `updates` counts how often the adapter really enters the Core queue.
+const probe=globalThis.probe={ctx:null,updates:0,commands:async()=>{
   const ctx=probe.ctx;
-  if(probe.owner!==ctx){probe.api=await openWorkspaceCommands(ctx);probe.owner=ctx;}
+  if(probe.owner!==ctx){
+    const counted=Object.create(ctx,{update:{value:mutator=>{probe.updates++;return ctx.update(mutator);}}});
+    probe.api=await openWorkspaceCommands(counted);probe.owner=ctx;
+  }
   return probe.api;
 }};
 export const app={
