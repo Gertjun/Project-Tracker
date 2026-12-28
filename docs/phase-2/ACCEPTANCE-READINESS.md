@@ -68,3 +68,6 @@ M2.7d volledig groen. M2.7e nieuwe tests moeten op de eigen head volledig slagen
 
 ## Formele acceptatie WP2.1 — 27 december 2026
 Geert accepteert WP2.1 op `69b9400e8d31d88a3c228b0dd45128dda3f288ba`, na een [onafhankelijke beoordeling](https://github.com/Gertjun/Project-Tracker/pull/3#issuecomment-8115704678) die alle vijf criteria uit de exitmatrix als voldaan aanmerkt. Formeel 25% (15/54 WP). Niet inbegrepen: schema-activering, prestaties, platformbewijs en de andere werkpakketten.
+
+## Formele acceptatie WP2.2 — 28 december 2026
+Geert accepteert WP2.2 op `ba0a9c6d3fe1a7339a87f59d8fb3cafb52d3f16a`, na een onafhankelijke GO op elk van de vier stappen; zie [DECISIONS](../../DECISIONS.md). Formeel 31% (17/54 WP). Niet inbegrepen: schema-activering, platformbewijs, snelheid op de iPhone en de andere werkpakketten.

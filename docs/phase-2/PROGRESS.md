@@ -1,5 +1,5 @@
 # Fase 2 – voortgang
-**Actuele stand 28 december 2026:** 28% formeel (16/54 WP), WP2.1, WP2.3 en WP2.4 geaccepteerd. PR #7 is gemerged. Zie de laatste sectie.
+**Actuele stand 28 december 2026:** 31% formeel (17/54 WP), WP2.1 tot en met WP2.4 geaccepteerd. PR #14 is gemerged. Zie de laatste sectie.
 
 **Stand 8 december 2026:** 22% formeel (14/54 WP), WP2.4 geaccepteerd. Zie formeel besluit onderaan. Onderstaande chronologie bevat historische standen.
 Fase 1 formeel geaccepteerd op 5f326a7df7e446832d5fac38d65c2e40b26b32fd. Technisch en formeel 19% bij start. Ontwikkelbranch blijft feature/phase-0-design, PR #1. Geen merge, publicatie of SyncData.
@@ -495,3 +495,11 @@ De oorzaak: elke toegevoegde taak liet alle bestaande items opnieuw controleren,
 - Kluizen met veel conflicten en de iPhone zijn niet gemeten. Dat gebeurt volgens PT-D22 vóór schema 2 (R19).
 
 Niet getest: iPhone, iPad, Safari, Windows, echte passkeys en echt GitHub. Onafhankelijke beoordeling en formele acceptatie van WP2.2 blijven open. De actieve app laadt deze modules niet: schema 1, versie 0.2.1, precache en Core-pin blijven gelijk. Formeel 28%.
+
+## Acceptatie WP2.2 (28 december 2026)
+Geert accepteert WP2.2 op `ba0a9c6`; zie [DECISIONS](../../DECISIONS.md). Alle vier stappen hebben een onafhankelijke GO, stap 1 achteraf. Formele voortgang: **31%** (17/54 WP; fase 2: 4/6). Open in fase 2: WP2.5 en WP2.6.
+
+Kleine punten uit de beoordelingen, niet blokkerend, voor een volgende codewijziging:
+- Een test voor de foutcode bij een meetpunt tijdens een open conflict ([PR #8, O1](https://github.com/Gertjun/Project-Tracker/pull/8#issuecomment-8164719954)).
+- `reason: undefined` ook bij een nieuwe opdracht weigeren als `prepareWorkspaceMutation` rechtstreeks wordt aangeroepen (PR #8, O3). De adapter weigert dit al.
+- `createReplay().apply([null])` geeft een `TypeError` en `same([,1],[5,1])` geeft `true` ([PR #14, B3 en B4](https://github.com/Gertjun/Project-Tracker/pull/14#issuecomment-8161532086)). Beide zijn nu niet bereikbaar.
