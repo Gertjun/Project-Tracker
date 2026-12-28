@@ -195,6 +195,13 @@ PT-D22 vervangt voor deze kandidaat de apparaat-ID uit M2.6g. De oude losse klui
 
 - De host leest of initialiseert één UUID v4 onder `workspaceActorId` in de versleutelde app-instellingen van het apparaat. Gelijktijdig openen behoudt de eerst opgeslagen ID en overige instellingen. Een ongeldige ID wordt niet vervangen.
 - Alle vier opdrachtsoorten volgen M2.8a. Alleen JSON-waarden zijn toegestaan. Ook geneste `NaN` en expliciete `undefined` zijn ongeldig vóór vergelijking. Laat optionele velden weg als ze ontbreken.
-- De voorcontrole voorkomt onnodige updates. Bij nieuw werk controleert de adapter de vastgelegde invoer opnieuw binnen de revisiegebonden Core-update. De historiecontrole geldt ook bij conflicten. Een intussen herhaalde opdracht breekt de update zonder commit af. Alleen een bevestigde nieuwe opslag geeft `committed`. Een al aanwezige opdracht geeft `repeated`.
+- De voorcontrole voorkomt onnodige updates. Bij nieuw werk controleert de adapter de vastgelegde invoer opnieuw binnen de revisiegebonden Core-update, tenzij de gegevens daar nog precies gelijk zijn (M2.8d). De historiecontrole geldt ook bij conflicten. Een intussen herhaalde opdracht breekt de update zonder commit af. Alleen een bevestigde nieuwe opslag geeft `committed`. Een al aanwezige opdracht geeft `repeated`.
 - Bij een onzekere uitkomst geeft de adapter `STORAGE_UNCERTAIN` met handelingsadvies. Een openstaande opslag verhindert ook een voortijdige bevestiging als herhaling. Alleen de schil herstelt de opslag. Geen automatische herhaling, nieuw ID of toegang tot de sessie vanuit een scherm.
 - Bij een nog lopende bewerking geeft openen of indienen vóór de eerste lezing `WORKSPACE_BUSY`, ook bij tijdelijk pending. Wacht en probeer daarna handmatig opnieuw. Geblokkeerde of gesloten opslag blijft een herstelgeval.
+
+## M2.8d – snelheid van opdrachten (WP2.2 stap 4)
+De regels en weigeringen veranderen niet. Deze verkortingen zijn toegestaan:
+
+- **Nieuwe registraties:** naar een nieuw item kan nog niets verwijzen. Bij het naspelen wordt daarom alleen het nieuwe item met zijn bovenliggende item gecontroleerd. Lukt dat bewijs niet, dan volgt de volledige controle. Alleen die mag weigeren. Afhankelijkheden, besluiten, sjablonen, archiveren, heropenen en verplaatsen krijgen altijd de volledige controle van alle relaties.
+- **Eén controle per inhoud:** `prepareWorkspaceMutation` controleert de kluis vóór en ná de opdracht elk één keer volledig. De adapter gebruikt de voorcontrole opnieuw als de gegevens in de wachtrij waarde voor waarde gelijk zijn. Anders bereidt hij de opdracht opnieuw voor.
+- **Controle door Core:** Core biedt tijdens één opslag dezelfde inhoud meerdere keren aan `validateWorkspace` aan. Precies gelijke inhoud die de adapter in diezelfde opslag zelf heeft gecontroleerd, wordt niet nogmaals nagespeeld. Dit vervalt zodra de opslag klaar of mislukt is, zodat er geen kluisinhoud achterblijft.

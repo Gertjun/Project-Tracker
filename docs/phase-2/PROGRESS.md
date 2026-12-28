@@ -470,3 +470,28 @@ Negen bewust ingebouwde fouten werden gevonden: verkeerde volgorde, geen wachtad
 Aangevuld na de [beoordeling van `d028488`](https://github.com/Gertjun/Project-Tracker/pull/13#issuecomment-8160350165): B1 (weigering vóór de wachtrij), B2 (antwoord nog niet binnen) en de twee opmerkingen.
 
 Niet getest: iPhone, iPad, Safari, Windows, echte passkeys en echt GitHub. Onafhankelijke beoordeling, stap 4 (snelheid) en formele acceptatie van WP2.2 blijven open. Geen wijziging van app, schema, versie, precache of Core-pin. Formeel 28%.
+
+## M2.8d — WP2.2 stap 4, snelheid van opdrachten (28 december 2026)
+Stap 3 kreeg op `aabc434` een [GO](https://github.com/Gertjun/Project-Tracker/pull/13#issuecomment-8160727933) en staat op de ontwikkelbranch (`21d1430`).
+
+Grens uit PT-D22: hoogstens 1 s per opdracht bij 10.000 eenvoudige wijzigingen in Chromium. Gemeten met verzonnen gegevens (10 projecten, 1.000 taken) door de hele app: Core, versleuteling, IndexedDB en het proefscherm.
+
+| Opdracht, lokaal in Chromium | Voor (`21d1430`) | Na |
+|---|---|---|
+| Taak wijzigen | 10,8 tot 11,5 s | 0,7 tot 0,9 s |
+| Taak toevoegen | 11,3 s | 0,7 tot 0,9 s |
+| Meetpunt vastleggen | 14,1 s | circa 0,8 s |
+| Taak wijzigen na een meetpunt | 20,5 s | circa 0,9 s |
+
+De oorzaak: elke toegevoegde taak liet alle bestaande items opnieuw controleren, en de hele historie werd per opdracht vele malen nagespeeld. Een kluis volledig controleren duurt nu circa 0,06 s in plaats van 1,1 s. Bij 5.000 toegevoegde taken was dat 22 s en nu ook circa 0,06 s (Node). De toegestane verkortingen staan in M2.8d van het [contract](CONTRACT.md).
+
+**Zelfde uitkomst als de oude code:** ruim 74.000 willekeurige opdrachten gaven dezelfde stand of dezelfde foutcode als `21d1430`. Ook circa 3.500 opdrachten via de schrijfgrens, met beschadigde historie en samenvoegen, gaven hetzelfde resultaat. Dat was een losse vergelijking, buiten de repo. In de repo vergelijkt `tests/history-command-speed.test.js` de korte route met de volledige controle. Zes bewust ingebouwde fouten werden gevonden.
+
+`tests/workspace-browser.mjs` bewaakt de grens van 1 s in de CI, op de middelste van vijf metingen.
+
+**Grenzen:**
+- Het grootste deel van de resterende tijd zit in Core: kopiëren, versleutelen en opslaan. De app kan dat niet verkorten.
+- Archiveren, heropenen en afhankelijkheden vragen nog de volledige controle. Is 5% van de 10.000 wijzigingen daarvan, dan duurt een opdracht lokaal 0,9 tot 1,2 s.
+- Kluizen met veel conflicten en de iPhone zijn niet gemeten. Dat gebeurt volgens PT-D22 vóór schema 2 (R19).
+
+Niet getest: iPhone, iPad, Safari, Windows, echte passkeys en echt GitHub. Onafhankelijke beoordeling en formele acceptatie van WP2.2 blijven open. De actieve app laadt deze modules niet: schema 1, versie 0.2.1, precache en Core-pin blijven gelijk. Formeel 28%.

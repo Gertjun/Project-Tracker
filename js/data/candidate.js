@@ -3,15 +3,22 @@
 // installed until complete conflict validation and resolution are implemented.
 import {validatePayload as validateFoundation} from './foundation.js';
 import {emptyDomain,assertDomainEnvelope,canonical,requireThat} from './schema.js';
-import {unionEvents} from '../history/causality.js';
+import {indexEvents,unionEvents} from '../history/causality.js';
 import {inspectConflicts} from '../history/conflicts.js';
 import {assertHistoricalRecords} from '../domain/historical-records.js';
 import {projectAndAssertCheckpoints,unionCheckpoints} from '../history/checkpoints.js';
 // Validity of a detached draft is deliberately distinct from installability.
-export function assertDraft(data){
+export function assertDraft(data){return inspectDraft(data).projection;}
+// The same, with the index of exactly these events. Both are only valid for
+// this data in the current synchronous call and must never be kept.
+export function inspectDraft(data){
   assertDomainEnvelope(data);
-  assertHistoricalRecords(data.events);
-  const result=projectAndAssertCheckpoints(data.events,data.checkpoints);
+  const index=indexEvents(data.events);
+  return {index,projection:projectDraft(data,index)};
+}
+function projectDraft(data,index){
+  assertHistoricalRecords(data.events,index);
+  const result=projectAndAssertCheckpoints(data.events,data.checkpoints,index);
   if(result.status==='known'||Array.isArray(result.conflicts))return result;
   const inspected=inspectConflicts(data.events);
   requireThat(inspected.status==='conflict','INCONSISTENT_PROJECTION','Conflictinspectie wijkt af van projectie.');

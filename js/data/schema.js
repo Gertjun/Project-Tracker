@@ -41,7 +41,15 @@ export function canonical(value) {
   return value;
 }
 export const canonicalString = value => JSON.stringify(canonical(value));
-export const equal = (a,b) => canonicalString(a)===canonicalString(b);
+// Quick answer for the usual case. False only means: not established here.
+export function same(a,b) {
+  if(a===b) return true;
+  if(Array.isArray(a)) return Array.isArray(b)&&a.length===b.length&&a.every((x,i)=>same(x,b[i]));
+  if(!plain(a)||!plain(b)) return false;
+  const keys=Object.keys(a);
+  return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&same(a[k],b[k]));
+}
+export const equal = (a,b) => same(a,b)||canonicalString(a)===canonicalString(b);
 export function emptyDomain() { return {appId:APP_ID,schema:SCHEMA,stage:'domain',projectionVersion:PROJECTION_VERSION,events:[],checkpoints:[]}; }
 // Device metadata is Core-owned. No domain deletion entries permitted.
 export function validSync(state) {

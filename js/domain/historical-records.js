@@ -83,8 +83,8 @@ function expectedBaseline({frontier,state},{projectId,title,reason,recordedAt,su
   const predecessors=predecessorFields(tips(state,'baseline',projectId),supersedes,supersedesAll,reason,'AMBIGUOUS_BASELINES');
   return {projectId,title,reason,recordedAt,observedFrontier:frontier,...predecessors};
 }
-export function assertHistoricalRecords(events){
-  const index=indexEvents(events);let view=null;
+export function assertHistoricalRecords(events,index=indexEvents(events)){
+  let view=null;
   for(const event of index.order){
     const records=event.effects.filter(e=>historical.has(e.entityType));
     if(!records.length)continue;
