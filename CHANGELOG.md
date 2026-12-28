@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.1 — distributiekandidaat
+- Core v1.12.2 bewaart geplande automatische synchronisatie bij geweigerde appopdrachten. De eigen Core-instellingenschermen en opslaan tijdens vensterwissel blijven uitzonderingen. Geen wijziging van schema of opslagroute.
+
 ## 0.2.0 — Core v1.12.1 met de kluis in IndexedDB (ontwikkelkandidaat, niet gepubliceerd)
 - De versleutelde kluis staat in IndexedDB. Een bestaande kluis van 0.1.2 gaat pas over na een bewuste keuze met wachtwoord. Terug naar een oudere versie kan alleen via een back-up of GitHub.
 - Het open scherm blijft staan bij een ander venster; start- en herstelschermen staan in het midden.
