@@ -485,7 +485,7 @@ Grens uit PT-D22: hoogstens 1 s per opdracht bij 10.000 eenvoudige wijzigingen i
 
 De oorzaak: elke toegevoegde taak liet alle bestaande items opnieuw controleren, en de hele historie werd per opdracht vele malen nagespeeld. Een kluis volledig controleren duurt nu circa 0,06 s in plaats van 1,1 s. Bij 5.000 toegevoegde taken was dat 22 s en nu ook circa 0,06 s (Node). De toegestane verkortingen staan in M2.8d van het [contract](CONTRACT.md).
 
-**Zelfde uitkomst als de oude code:** ruim 74.000 willekeurige opdrachten gaven dezelfde stand of dezelfde foutcode als `21d1430`. Ook circa 3.700 opdrachten via de schrijfgrens, met beschadigde historie en samenvoegen, gaven hetzelfde resultaat. Dat was een losse vergelijking, buiten de repo. In de repo vergelijkt `tests/history-command-speed.test.js` de korte route met de volledige controle. Zes bewust ingebouwde fouten werden gevonden.
+**Zelfde uitkomst als de oude code:** ruim 74.000 willekeurige opdrachten gaven dezelfde stand of dezelfde foutcode als `21d1430`. Ook circa 3.500 opdrachten via de schrijfgrens, met beschadigde historie en samenvoegen, gaven hetzelfde resultaat. Dat was een losse vergelijking, buiten de repo. In de repo vergelijkt `tests/history-command-speed.test.js` de korte route met de volledige controle. Zes bewust ingebouwde fouten werden gevonden.
 
 `tests/workspace-browser.mjs` bewaakt de grens van 1 s in de CI, op de middelste van vijf metingen.
 
