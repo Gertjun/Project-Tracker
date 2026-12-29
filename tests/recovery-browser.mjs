@@ -2,23 +2,8 @@
 // The harness describes the test copy of the app. Synthetic data only; the
 // passkey is Chromium's virtual authenticator, not a real device.
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
-import {password,id,project,task,retitle,command,checkpoint,form,action,ready,unlock,reopen,submit,data,maker,count,stored,view,breakWrite,setSync,syncNow,device,second,create,github0,close} from './fixtures/workspace-harness.mjs';
+import {go,settings,reveal,known,backup,offer,password,id,project,task,retitle,command,checkpoint,form,action,ready,unlock,reopen,submit,data,maker,count,stored,view,breakWrite,setSync,syncNow,device,second,create,github0,close} from './fixtures/workspace-harness.mjs';
 
-const go=async(page,screen)=>page.locator('.app-nav-btn[data-screen='+screen+']').click();
-const settings=async(page,name)=>{await go(page,'settings');await action(page,'settings-page-'+name).click();};
-const reveal=async page=>{await action(page,'reveal').click();if(!await page.locator('#probe-count').isVisible())await go(page,'portfolio');await ready(page);};
-const known=async(page,...titles)=>assert.deepEqual(await view(page),{status:'known',titles});
-async function backup(page){
- await settings(page,'backup');
- const [file]=await Promise.all([page.waitForEvent('download'),action(page,'save-backup').click()]);
- const bytes=await readFile(await file.path());await reveal(page);return bytes;
-}
-async function offer(page,buffer,secret=password){
- await settings(page,'backup');await action(page,'backup-restore').click();const f=form(page,'prepare-restore-preview');
- await f.locator('[name=restoreFile]').setInputFiles({name:'b.json',mimeType:'application/json',buffer});
- await f.locator('[name=restorePassword]').fill(secret);await f.locator('[type=submit]').click();
-}
 async function preview(page,buffer,secret){
  await offer(page,buffer,secret);await action(page,'confirm-restore-preview').waitFor();
  return page.evaluate(()=>Object.fromEntries([...document.querySelectorAll('dl dt')].map(x=>[x.textContent,x.nextElementSibling.textContent])));

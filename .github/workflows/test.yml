@@ -65,6 +65,8 @@ jobs:
         run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/pwa-browser/node_modules/playwright-core/index.mjs" node tests/workspace-browser.mjs
       - name: Toets herstel, sleutels en koppelen met schema 2 in IndexedDB
         run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/pwa-browser/node_modules/playwright-core/index.mjs" node tests/recovery-browser.mjs
+      - name: Toets synchronisatie en gekopieerd apparaat in IndexedDB
+        run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/pwa-browser/node_modules/playwright-core/index.mjs" node tests/sync-browser.mjs
       - name: Checkout exacte R09-referentie
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
