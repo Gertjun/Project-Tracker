@@ -90,6 +90,7 @@ export async function device(remote,hash='',storageState){
   const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'};
   if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
   const reply=(status,json)=>route.fulfill({status,headers,contentType:'application/json',body:JSON.stringify(json)});
+  if(await remote.intercept?.({request,url,reply,route}))return;
   if(request.method()==='PUT'){
    const body=JSON.parse(request.postData());
    if((body.sha??null)!==(remote.content===null?null:'s'+remote.serial))return reply(409,{});

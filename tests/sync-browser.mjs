@@ -59,4 +59,112 @@ async function copiedDevice(){
  assert.equal((await data(page)).events.length,3);assert.deepEqual(await data(page),await data(a.page));
  assert.equal(await maker(a.page),original);await finish(a,b);
 }
-try{await copiedDevice();console.log('PASS H1');}finally{await close();}
+async function network(){
+ const remote=github0(),a=await start(remote),b=await second(remote),{page}=a;
+ const actors=await Promise.all([maker(page),maker(b.page)]);
+ assert.notEqual(...actors);
+ await a.context.setOffline(true);
+ await Promise.all([add(page,'Offline'),add(b.page,'Ander apparaat')]);
+ await syncNow(b.page);await a.context.setOffline(false);
+ await syncNow(page);await syncNow(b.page);
+ await known(page,'Ander apparaat','Gedeeld','Offline');
+ assert.deepEqual(await data(page),await data(b.page));
+ const foreign=github0(),other=await start(foreign);await finish(other);
+ for(const fault of [401,403,503,'disconnect','damaged','foreign','upload','lost-reply']){
+  await add(page,String(fault));
+  const local=await data(page),before=remote.content;
+  let hits=0;
+  remote.intercept=async({url,request,reply,route})=>{
+   const put=request.method()==='PUT';
+   if(!url.pathname.includes('/contents/')||put!==['upload','lost-reply'].includes(fault))return false;
+   hits++;
+   if(fault==='disconnect')await route.abort();
+   else if(fault==='lost-reply'){
+    const body=JSON.parse(request.postData());
+    assert.equal(body.sha,'s'+remote.serial);
+    remote.content=body.content;remote.serial++;remote.puts++;await route.abort();
+   }else if(put)await reply(503,{});
+   else if(typeof fault==='number')await reply(fault,{});
+   else await reply(200,{sha:'s'+remote.serial,encoding:'base64',content:fault==='foreign'?foreign.content:'e30='});
+   return true;
+  };
+  await failedSync(page);delete remote.intercept;
+  assert.ok(hits>0);assert.equal(remote.content===before,fault!=='lost-reply');
+  assert.deepEqual(await data(page),local);
+  await syncNow(page);await syncNow(b.page);
+  assert.deepEqual(await data(b.page),local);
+  console.log('PASS synchronisatie na',fault);
+ }
+ const history=await data(page),puts=remote.puts;
+ for(let i=0;i<4;i++){await syncNow(page);await syncNow(b.page);}
+ console.log('Uploads in vier rondes zonder nieuwe inhoud:',remote.puts-puts);
+ for(const [index,d] of [a,b].entries()){
+  await reopen(d.page);assert.equal(await maker(d.page),actors[index]);assert.deepEqual(await data(d.page),history);
+ }
+ await finish(a,b);
+}
+async function interruptedStorage(){
+ const remote=github0(),a=await start(remote),b=await second(remote),{page}=a;
+ await add(page,'Lokaal');await add(b.page,'Op afstand');await syncNow(b.page);
+ const before=await stored(page),local=await data(page);
+ await settings(page,'sync');await breakWrite(page);await action(page,'settings-sync-now').click();
+ await action(page,'retry-storage').waitFor();
+ assert.equal(await stored(page),before);
+ // Discard the unconfirmed session. Check what survived without startup sync.
+ await a.context.setOffline(true);
+ await reopen(page);assert.deepEqual(await data(page),local);
+ await a.context.setOffline(false);
+ await syncNow(page);await syncNow(b.page);
+ await known(page,'Gedeeld','Lokaal','Op afstand');
+ assert.deepEqual(await data(page),await data(b.page));await finish(a,b);
+}
+async function passwordFailure(){
+ const a=await device(github0()),{page}=a;
+ await create(page);await add(page,'Voor');
+ const before=await stored(page),history=await data(page),next='Synthetic-next-password-42';
+ await settings(page,'security');
+ const f=form(page,'change-password');
+ for(const [k,v] of Object.entries({current:password,next,confirm:next}))await f.locator('[name='+k+']').fill(v);
+ await breakWrite(page);await f.locator('[type=submit]').click();
+ await action(page,'retry-storage').waitFor();assert.equal(await stored(page),before);
+ assert.deepEqual(await submit(page,command(project(id(),'Tijdens fout'))),['STORAGE_UNCERTAIN']);
+ await reopen(page);assert.deepEqual(await data(page),history);
+ await add(page,'Na');const after=await data(page);
+ await page.reload();const open=form(page,'open');
+ await open.locator('[name=password]').fill(next);await open.locator('[type=submit]').click();
+ await page.getByText('Het wachtwoord is onjuist.').waitFor();
+ await reopen(page);assert.deepEqual(await data(page),after);await known(page,'Na','Voor');
+ await finish(a);
+}
+async function duringReset(){
+ const a=await device(github0()),{page}=a;
+ await create(page);await add(page,'Voor wissen');await prepareReset(page);
+ // Submit from the original command handle at the actual reset marker write.
+ await page.evaluate(async request=>{
+  const api=await probe.commands(),set=Storage.prototype.setItem;
+  Storage.prototype.setItem=function(key,value){
+   set.call(this,key,value);
+   if(value.includes('indexeddb-reset')){
+    Storage.prototype.setItem=set;
+    globalThis.outcome=api.submit({...request,input:{...request.input,actorId:api.actorId}}).then(r=>r.status,e=>e.code);
+   }
+  };
+ },command(project(id(),'Tijdens wissen')));
+ await action(page,'confirm-reset').click();
+ await page.getByText(/Lokale reset bevestigd/).waitFor();
+ assert.equal(await page.evaluate(()=>globalThis.outcome),'STORAGE_UNCERTAIN');
+ await page.reload();await form(page,'create').waitFor();
+ assert.equal(await form(page,'open').count(),0);
+ const records=JSON.parse(await stored(page)).flat();
+ assert.deepEqual(records.map(r=>r.state),['reset-tombstone']);
+ assert.ok(!Object.hasOwn(records[0],'snapshot'));
+ await finish(a);
+}
+
+try{
+ await copiedDevice();console.log('PASS H1');
+ await network();console.log('PASS offline, opnieuw verbinden en herhaald synchroniseren');
+ await interruptedStorage();console.log('PASS hervatten na opslagfout');
+ await passwordFailure();console.log('PASS Core #39');
+ await duringReset();console.log('PASS Core #40');
+}finally{await close();}

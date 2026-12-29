@@ -538,3 +538,34 @@ Nog niet als vaste test: back-up met historie in de browser, back-up op een leeg
 | Sleutels | Wachtwoordwijziging en virtuele passkey blijven werken na synchroniseren, een back-up van vóór de wijziging en een back-up uit een andere kluis |
 
 Niet getest: iPhone, iPad, Safari, Windows, echte passkeys en echt GitHub. Schema 2 blijft uit. WP2.5 blijft open; formeel 31%.
+
+## M2.9c — WP2.5 stap 3, synchronisatie (29 december 2026, kandidaat)
+
+Na de [onafhankelijke beoordeling van stap 2](https://github.com/Gertjun/Project-Tracker/pull/18#issuecomment-8181726427) is #18 gemerged. Basis voor deze proeven is `64c91ba70cd8a103f8ca24975f31f5f73230a9ab`, tree `7ca06903b42e808b90d487c6c80053dbfc2a536b`. [Reservering #19](https://github.com/Gertjun/Project-Tracker/issues/19). Alleen tests, CI en documentatie.
+
+**Herhalen.** Gebruik vanuit de hoofdmap Node 22 en de Playwright-versie uit tests/browser-deps zoals in de workflow. Stel PLAYWRIGHT_MODULE in op het absolute pad naar playwright-core/index.mjs en voer `node tests/sync-browser.mjs` uit. Voor Chromium buiten het standaard Chrome-kanaal kan PLAYWRIGHT_CHROMIUM_EXECUTABLE naar de browser wijzen. Elke proef begint met een leeg browserprofiel. De lokale schil en IndexedDB van Core v1.12.3 draaien met de schema-2-proefapp uit de bestaande testvoorziening. Alle projecten, apparaten en antwoorden van GitHub zijn verzonnen. De browser onderschept de externe verzoeken.
+
+**H1.** Een kopie van het profiel inclusief IndexedDB heeft aantoonbaar dezelfde maker. Beide maken los van elkaar een ander project. Tweemaal synchroniseren vanaf de kopie mislukt zonder de gedeelde stand of lokale historie te vervangen. Het origineel weigert de back-up al vóór bevestiging en blijft bytegelijk. De proef vergelijkt beide geschiedenissen, noteert de extra projecttitel, wist alleen de kopie via de bevestigde lokale reset en haalt de gedeelde kluis opnieuw op. Na handmatige herinvoer als nieuwe opdracht en heropening zijn beide geschiedenissen gelijk, met precies drie registraties. Zie de [instructie voor de testkopie](../../README.md#als-een-gekopieerd-testapparaat-niet-meer-synchroniseert).
+
+**Storingen uit M2.9a.** De elf oorspronkelijke scripts en een volledige lijst ontbreken. Daarom is een één-op-één herhaling van alle elf **NOT RUN**. Opnieuw uitgevoerd op basis van M2.9a en [#16](https://github.com/Gertjun/Project-Tracker/issues/16) en aangevuld met afzonderlijke uploadproeven:
+
+- Twee verschillende makers werken los van elkaar, één offline. Na opnieuw verbinden blijven beide toevoegingen behouden. Daarna volgen opeenvolgende lokale wijzigingen.
+- Ophalen met HTTP 401, 403, 503, verbindingsverlies, beschadigde inhoud of een kluis met een andere sleutel. Bij verzenden zowel HTTP 503 vóór opslag als een verloren antwoord ná opslag. Elke fout moet werkelijk zijn opgewekt. Na elke fout blijft de lokale historie beschikbaar en brengt een nieuwe poging beide apparaten op dezelfde inhoud.
+- Vier rondes zonder nieuwe inhoud geven acht uploads, zonder dubbele registraties. De algemene fouttekst en afscherming zijn opnieuw waargenomen. Deze bevindingen voor Core #43–45 blijven open vóór schema 2. Het aantal uploads is een waarneming, geen gewenste norm.
+- De vaste proeven in workspace-browser blijven de ondeelbare opdrachten bij conflicten, expliciete keuze, herhaling, meetpunten en opslagonderbreking controleren. De herstelproeven uit stap 2 blijven draaien. De Node-tests bewaken onder meer onbekende velden, verwijderingen, bevestigingen en revisiegrenzen.
+
+**Afgebroken opslag bij synchroniseren.** Beide apparaten hebben eigen werk. Na upload door het tweede breekt de proef de eerstvolgende IndexedDB-schrijfactie van het eerste af tijdens synchronisatie. De oude lokale bytes blijven gelijk. Na offline herladen is de eigen wijziging aanwezig. Na opnieuw verbinden en synchroniseren staan alle drie projecten op beide apparaten.
+
+### Core #39 — mislukte wachtwoordwijziging
+
+- Verwacht dat alleen het oude testwachtwoord blijft werken en dat gewone opslag de mislukte wijziging niet alsnog doorvoert.
+- In een nieuwe lokale kluis met één project breekt `passwordFailure` de IndexedDB-transactie voor het nieuwe wachtwoord af. De schil biedt opslagherstel aan, de opgeslagen bytes blijven gelijk en een gewone opdracht in die sessie krijgt `STORAGE_UNCERTAIN`. Een geslaagde gewone opslag in die geblokkeerde sessie is dus niet mogelijk.
+- Na herladen zonder de mislukte opslag opnieuw aan te bieden opent het oude wachtwoord dezelfde historie. Een tweede project opslaan lukt. Na opnieuw laden wordt het nieuwe wachtwoord geweigerd en opent het oude beide projecten met de volledige historie. **PASS** voor deze IndexedDB-route. Expliciet de wachtwoordopslag opnieuw proberen is een andere handeling.
+
+### Core #40 — opslaan tijdens wissen
+
+- Verwacht dat een opdracht tijdens het wissen de lokale kluis niet terugzet.
+- In een afzonderlijke kluis met één project start `duringReset` een tweede domeinopdracht via de bestaande opdrachtingang, direct na het schrijven van de resetmarkering en vóór de definitieve verwijdering. De proef laat het echte wissen doorlopen.
+- De opdracht krijgt `STORAGE_UNCERTAIN`. Na bevestiging en herladen is er geen ontgrendelformulier. IndexedDB bevat uitsluitend de markering `reset-tombstone` zonder gegevenskopie. Een nieuwe kluis maken is mogelijk. **PASS** voor dit overlapmoment. Herstel van de gewiste inhoud vereist een afzonderlijke bron.
+
+Beide proeven zijn herhaalbaar met bovenstaand commando en controleren hun foutmoment en eindtoestand. Deze uitkomst zegt niets over de andere opslagroute van Core. Geen generieke reparatie. Echte apparaten (iPhone, iPad en Windows), Safari, echte passkeys en echt GitHub blijven open. Geen snelheidsmeting van synchronisatie uit stap 4. WP2.5 blijft open, 31% (17/54), schema 1 actief.
