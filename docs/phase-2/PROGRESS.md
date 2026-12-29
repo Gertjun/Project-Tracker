@@ -521,3 +521,20 @@ Zonder fout: back-up samenvoegen met dezelfde en een andere sleutel, met conflic
 **Stap 1:** de app gebruikt officiële Core v1.12.3 (`db352379669b480d168285e5e0c8712fa5aa0877`). Archief, checksums, pin en precache zijn gecontroleerd. Besluiten: PT-D23 in [DECISIONS](../../DECISIONS.md). Drie Core-bestanden wijzigen; schema 1 en de opslagroute blijven gelijk.
 
 Nog niet als vaste test: back-up met historie in de browser, back-up op een leeg apparaat, afgebroken herstel, passkey, QR met historie, storingen, gekopieerd apparaat en synchronisatietijd. Niet getest: iPhone, iPad, Safari, Windows, echte passkeys en echt GitHub.
+
+**Vervolg stap 1:** [onafhankelijke GO](https://github.com/Gertjun/Project-Tracker/pull/17#issuecomment-8171914987) op `9fcdee2`. Na akkoord van Geert gemerged als `760d372a047b8b1f8615f0ba7d204200dc44c45c`, met dezelfde tree. Voor stap 3 staat open: treden de bekende Core-punten #39 (mislukte wachtwoordwijziging gaat later toch in) en #40 (opslaan tijdens wissen zet de kluis terug) op in de IndexedDB-route?
+
+## M2.9b — WP2.5 stap 2, herstel (29 december 2026, kandidaat)
+**Tekst (H5):** het voorbeeld begint met wat samenvoegen doet: het vult alleen aan, latere wijzigingen blijven staan en oude waarden komen niet terug. Bevat de back-up niets nieuws, dan staat dat er. Vaktaal zoals "events" en "entiteiten" is weg. In schema 1 gaat het alleen om de tekst; het samenvoegen zelf is niet gewijzigd. De inleiding boven het voorbeeld en de foutmeldingen zijn van Core.
+
+**Vaste browserproeven:** `tests/recovery-browser.mjs` draait in de CI met de echte schil, Core en IndexedDB, de proefversie met schema 2, nagebootst GitHub en verzonnen gegevens. De opzet is gedeeld met `tests/workspace-browser.mjs` via `tests/fixtures/workspace-harness.mjs`; de proeven in dat bestand zijn inhoudelijk gelijk gebleven.
+
+| Proef | Wat vaststaat |
+|---|---|
+| Oude back-up | Nieuwere titel blijft staan. Bekijken, annuleren, een fout wachtwoord en een beschadigd bestand wijzigen geen byte. Het maker-ID blijft gelijk en het andere apparaat krijgt alles |
+| Conflict in back-up | Staat in het voorbeeld en is daarna te kiezen |
+| Afgebroken herstel | Sluiten bij het voorbeeld, een mislukte opslag en sluiten zonder antwoord geven de oude of de volledige nieuwe stand. Opnieuw proberen lukt |
+| Leeg apparaat en QR | Volledige historie, elk apparaat een eigen maker-ID, vier apparaten eindigen gelijk. De koppeling gebruikt de link uit de QR-code; scannen met een camera is niet getest |
+| Sleutels | Wachtwoordwijziging en virtuele passkey blijven werken na synchroniseren, een back-up van vóór de wijziging en een back-up uit een andere kluis |
+
+Niet getest: iPhone, iPad, Safari, Windows, echte passkeys en echt GitHub. Schema 2 blijft uit. WP2.5 blijft open; formeel 31%.

@@ -227,8 +227,8 @@ test('isolated workspace cross-key restore preview discloses conflicts, cancel i
   const bytes=sa.snapshot(),rev=a.getRevision(),puts=remote.puts,wrap=a.getEnvelope().wrappedKey;
   const preview=await a.prepareRestorePreview(backup.getEnvelope(),backupPassword);
   assert.equal(preview.sameKey,false);
-  assert.equal(preview.summary.find(x=>x.label==='Conflictgroepen na herstel').value,1);
-  assert.equal(preview.summary.find(x=>x.label==='Verloren bestaande events').value,0);
+  assert.equal(preview.summary.find(x=>x.label==='Conflicten waarover je een keuze maakt').value,1);
+  assert.equal(preview.summary.find(x=>x.label==='Wijzigingen die verdwijnen').value,0);
   assert.ok(!JSON.stringify(preview.summary).includes('private title'));
   assert.equal(sa.snapshot(),bytes);assert.equal(a.getRevision(),rev);assert.equal(remote.puts,puts);
   a.cancelRestorePreview(preview);await assert.rejects(a.commitRestorePreview(preview));assert.equal(sa.snapshot(),bytes);

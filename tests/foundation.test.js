@@ -33,6 +33,7 @@ test('all PNG icon headers and dimensions',async()=>{
 
 test('foundation preview is opt-in and accurately describes only empty schema 1',()=>{
  const rows=summarizeRestore(initialData(),initialData(),initialData());
- assert.equal(rows[0].value,0);assert.equal(rows[2].value,0);
+ assert.match(rows[0].value,/^Vult alleen aan\. .*Oude waarden komen niet terug\.$/);
+ assert.equal(rows[1].value,0);assert.equal(rows[2].value,0);assert.equal(rows[3].value,'Nog niet in gebruik in deze versie.');
  assert.throws(()=>summarizeRestore(initialData(),{...initialData(),schema:2},initialData()));
 });

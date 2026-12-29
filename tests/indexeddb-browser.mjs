@@ -87,7 +87,7 @@ try{
   await settings(page,'backup');await page.locator('[data-action=backup-restore]').click();
   const restore=form(page,'prepare-restore-preview');await restore.locator('[name=restoreFile]').setInputFiles({name:'b.json',mimeType:'application/json',buffer:backup});
   await restore.locator('[name=restorePassword]').fill(password);await restore.locator('[type=submit]').click();
-  await page.getByText('Lege foundation; historie nog niet actief').waitFor();await page.locator('[data-action=confirm-restore-preview]').click();
+  await page.getByText(/^Vult alleen aan\./).waitFor();await page.locator('[data-action=confirm-restore-preview]').click();
   await page.getByText('Back-up lokaal samengevoegd.').waitFor();await home(page);assert.equal(await autoLock(page),12);
   console.log('PASS: versleutelde back-up bewaren, voorbeeld bekijken en samenvoegen');
   // Sync through the shell, then a second, empty device from GitHub.
