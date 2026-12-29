@@ -569,3 +569,7 @@ Na de [onafhankelijke beoordeling van stap 2](https://github.com/Gertjun/Project
 - De opdracht krijgt `STORAGE_UNCERTAIN`. Na bevestiging en herladen is er geen ontgrendelformulier. IndexedDB bevat uitsluitend de markering `reset-tombstone` zonder gegevenskopie. Een nieuwe kluis maken is mogelijk. **PASS** voor dit overlapmoment. Herstel van de gewiste inhoud vereist een afzonderlijke bron.
 
 Beide proeven zijn herhaalbaar met bovenstaand commando en controleren hun foutmoment en eindtoestand. Deze uitkomst zegt niets over de andere opslagroute van Core. Geen generieke reparatie. Echte apparaten (iPhone, iPad en Windows), Safari, echte passkeys en echt GitHub blijven open. Geen snelheidsmeting van synchronisatie uit stap 4. WP2.5 blijft open, 31% (17/54), schema 1 actief.
+
+## M2.9d — WP2.5 stap 4, diagnostiek (29 december 2026)
+
+Na #20 op `50afbdce1f3530ca688c65ec1e1d58fe80321647`, [merge-CI](https://github.com/Gertjun/Project-Tracker/actions/runs/52527999353/job/162513886953) geslaagd. [Reservering #21](https://github.com/Gertjun/Project-Tracker/issues/21). Zie [meetmethode en beoordelingsmatrix](SYNC-SPEED.md). Geert koos voor eerst uitsluitend diagnostisch meten. De oorspronkelijke PT-D23-grens blijft staan. Resultaten per head horen in het CI-log en de PR. Geen formele acceptatie, 31% (17/54), schema 1 en Core v1.12.3 ongewijzigd.
