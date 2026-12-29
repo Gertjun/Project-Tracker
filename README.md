@@ -1,5 +1,19 @@
 # Project Tracker
-> **Stand 29 december 2026:** distributiekandidaat 0.2.3 met officiële Core v1.12.3. Van WP2.5 is stap 1 gemerged (PR #17); stap 2, herstel, is een kandidaat. Geert gaf akkoord op zes besluiten over herstel en synchronisatie (PT-D23). Formeel blijft het 31% (17/54 WP); WP2.5 en WP2.6 zijn open. Schema 1 blijft actief en de app is niet geschikt voor eigen gegevens. De alinea's hieronder zijn eerdere standen.
+> **Stand 29 december 2026:** distributiekandidaat 0.2.3 met officiële Core v1.12.3. Van WP2.5 zijn stappen 1 en 2 gemerged (#17 en #18). Stap 3, synchronisatie, is in beoordeling. Geert gaf akkoord op zes besluiten over herstel en synchronisatie (PT-D23). Formeel blijft het 31% (17/54 WP); WP2.5 en WP2.6 zijn open. Schema 1 blijft actief en de app is niet geschikt voor eigen gegevens. De alinea's hieronder zijn eerdere standen.
+
+## Als een gekopieerd testapparaat niet meer synchroniseert
+
+Na het kopiëren kunnen twee apparaten hetzelfde maker-ID hebben. Als beide daarna apart verder werken, kunnen twee verschillende wijzigingen hetzelfde volgnummer krijgen. De app weigert dan de geschiedenissen blijvend te combineren, ook via een back-up. De algemene foutmelding alleen bewijst deze oorzaak niet. Controleer eerst of het origineel veilig is en de gedeelde kluis de juiste gegevens bevat. Stop bij twijfel.
+
+1. Bekijk de gegevens op de **kopie** en vergelijk ze met het origineel.
+2. Noteer vóór het wissen al het werk dat alleen op de kopie staat. Controleer of je daarmee alles opnieuw kunt invoeren. Alleen de back-up is hiervoor onvoldoende.
+3. Kies uitsluitend op de lokale testkopie **Instellingen → Dit apparaat wissen**. Controleer nogmaals het apparaat en bevestig het wissen. Laat het origineel en de gedeelde kluis ongemoeid.
+4. Koppel het gewiste apparaat opnieuw aan de gedeelde kluis. Controleer of het werk van het origineel aanwezig is.
+5. Voer het ontbrekende werk uit je aantekeningen opnieuw in en controleer na synchronisatie beide apparaten.
+
+In fase 2 gebeurt de vergelijking in de proefopstelling. Er is nog geen projectscherm. Opnieuw koppelen maakt een nieuwe lokale identiteit aan. Bestaande wijzigingen houden hun maker en volgnummer.
+
+## Eerdere standen
 
 > **Distributiekandidaat 0.2.1** met officiële Core v1.12.2 voor automatische synchronisatie (#96). De opslagkeuze van PT-D17 en schema 1 blijven gelijk. Ingebruikname wacht op afzonderlijke acceptatie van Films en akkoord van Geert. De eigen instellingenschermen van Core en opslaan tijdens vensterwissel kunnen geplande synchronisatie nog annuleren.
 > **Stand 28 december 2026:** 31% formeel (17/54 WP). WP2.1 (schema en controle), WP2.2 (opdrachten), WP2.3 (samenvoegen en conflicten) en WP2.4 (projectie en meetpunten) zijn geaccepteerd. Open in fase 2: WP2.5 (herstel en synchronisatie) en WP2.6 (privacy en upgrade). PR #2 tot en met #10, #13 en #14 zijn samengevoegd. De app is v0.2.1 met schema 1, zonder projectregistratie, en niet geschikt voor eigen gegevens. Alles hieronder is een eerdere stand.

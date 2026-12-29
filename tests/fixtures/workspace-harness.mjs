@@ -82,8 +82,8 @@ export async function syncNow(page){
  await action(page,'settings-sync-now').click();await page.getByText(/Synchronisatie bevestigd/).waitFor();
  await page.locator('.app-nav-btn[data-screen=portfolio]').click();await ready(page);
 }
-export async function device(remote,hash=''){
- const context=await browser.newContext({viewport:{width:900,height:800}}),errors=[];
+export async function device(remote,hash='',storageState){
+ const context=await browser.newContext({storageState,viewport:{width:900,height:800}}),errors=[];
  await context.route(url=>!url.href.startsWith(origin+'/'),async route=>{
   const request=route.request(),url=new URL(request.url());
   if(url.origin!=='https://api.github.com'||!url.pathname.startsWith('/repos/fixture/data'))return route.abort();
@@ -108,10 +108,27 @@ export async function create(page){
 }
 // A second device that fetches the vault from the imitated GitHub.
 export async function second(remote){
- const b=await device(remote),{page}=b;await page.locator('details[data-fold=restoreRemote] summary').click();const get=form(page,'restoreRemote');
+ const b=await device(remote);await link(b.page);return b;
+}
+export async function link(page){
+ await page.locator('details[data-fold=restoreRemote] summary').click();const get=form(page,'restoreRemote');
  for(const [k,v] of Object.entries({owner:github.owner,repo:github.repo,token:github.token,password}))await get.locator('[name='+k+']').fill(v);
  await get.locator('[type=submit]').click();await page.getByText(/Je kluis is teruggezet/).waitFor();await unlock(page);await setSync(page,false);
- return b;
 }
 export const github0=()=>({content:null,serial:1,puts:0});
 export async function close(){await browser.close();await new Promise(r=>server.close(r));}
+
+export const go=async(page,screen)=>page.locator('.app-nav-btn[data-screen='+screen+']').click();
+export const settings=async(page,name)=>{await go(page,'settings');await action(page,'settings-page-'+name).click();};
+export const reveal=async page=>{await action(page,'reveal').click();if(!await page.locator('#probe-count').isVisible())await go(page,'portfolio');await ready(page);};
+export const known=async(page,...titles)=>assert.deepEqual(await view(page),{status:'known',titles});
+export async function backup(page){
+ await settings(page,'backup');
+ const [file]=await Promise.all([page.waitForEvent('download'),action(page,'save-backup').click()]);
+ const bytes=await readFile(await file.path());await reveal(page);return bytes;
+}
+export async function offer(page,buffer,secret=password){
+ await settings(page,'backup');await action(page,'backup-restore').click();const f=form(page,'prepare-restore-preview');
+ await f.locator('[name=restoreFile]').setInputFiles({name:'b.json',mimeType:'application/json',buffer});
+ await f.locator('[name=restorePassword]').fill(secret);await f.locator('[type=submit]').click();
+}
