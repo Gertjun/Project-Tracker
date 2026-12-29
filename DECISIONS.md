@@ -201,3 +201,14 @@ Geert accepteert op 28 december 2026 werkpakket WP2.2 (opdrachten) op `ba0a9c6d3
 - **Apart te meten vóór schema 2 (R19):** historie met veel archiveringen, heropeningen of afhankelijkheden, samen met de iPhone en zware kluizen.
 - Niet getest: iPhone, iPad, Safari, Windows, echte passkeys en echt GitHub.
 - Schema 2 blijft uit. Activering, fase 3, release en publicatie vragen apart akkoord.
+
+### PT-D23 — Herstel en synchronisatie, WP2.5 (29 december 2026)
+Geert gaf op 29 december 2026 akkoord op zes adviezen na een inventarisatie op `13a5c4a`. De bevindingen staan in M2.9a van de [voortgang](docs/phase-2/PROGRESS.md).
+- **Core v1.12.3 eerst**, in een aparte distributie-PR.
+- **Gekopieerd apparaat:** twee kopieën met hetzelfde maker-ID die los van elkaar doorwerkten, worden blijvend geweigerd. De app beschrijft een uitweg: de kopie bekijken, lokaal wissen en opnieuw koppelen. Werk dat alleen op de kopie staat, voert de gebruiker opnieuw in. Omnummeren of de maker wijzigen blijft verboden.
+- **Punten voor Core:** vage foutmeldingen, onnodig afschermen na een synchronisatiefout en uploads zonder nieuws worden gemeld. Zij moeten vóór schema 2 zijn opgelost. WP2.5 wacht er niet op.
+- **Back-up vult aan:** herstel zet niets terug. Het voorbeeld zegt dat in gewone taal. Een oude waarde terugzetten wordt later een gewone nieuwe wijziging, te ontwerpen in fase 3.
+- **Snelheid:** synchroniseren duurt hoogstens 10 s bij 10.000 wijzigingen, op de testmachine van GitHub (CI). De iPhone wordt vóór schema 2 gemeten.
+- **Bewijs:** nagebootst GitHub en een virtuele passkey volstaan voor WP2.5. Echte apparaten, echte passkeys en echt GitHub blijven verplicht vóór schema 2.
+
+Stappen, elk een eigen PR met onafhankelijke beoordeling: 1 Core v1.12.3 en deze besluiten, 2 herstel, 3 synchronisatie, 4 snelheid. WP2.5 blijft open tot Geert het apart accepteert. Schema 2 blijft uit. Merge, release en publicatie vragen apart akkoord.

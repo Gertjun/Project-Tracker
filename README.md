@@ -1,4 +1,6 @@
 # Project Tracker
+> **Stand 29 december 2026:** distributiekandidaat 0.2.2 met officiële Core v1.12.3, stap 1 van WP2.5. Geert gaf akkoord op zes besluiten over herstel en synchronisatie (PT-D23). Formeel blijft het 31% (17/54 WP); WP2.5 en WP2.6 zijn open. Schema 1 blijft actief en de app is niet geschikt voor eigen gegevens. De alinea's hieronder zijn eerdere standen.
+
 > **Distributiekandidaat 0.2.1** met officiële Core v1.12.2 voor automatische synchronisatie (#96). De opslagkeuze van PT-D17 en schema 1 blijven gelijk. Ingebruikname wacht op afzonderlijke acceptatie van Films en akkoord van Geert. De eigen instellingenschermen van Core en opslaan tijdens vensterwissel kunnen geplande synchronisatie nog annuleren.
 > **Stand 28 december 2026:** 31% formeel (17/54 WP). WP2.1 (schema en controle), WP2.2 (opdrachten), WP2.3 (samenvoegen en conflicten) en WP2.4 (projectie en meetpunten) zijn geaccepteerd. Open in fase 2: WP2.5 (herstel en synchronisatie) en WP2.6 (privacy en upgrade). PR #2 tot en met #10, #13 en #14 zijn samengevoegd. De app is v0.2.1 met schema 1, zonder projectregistratie, en niet geschikt voor eigen gegevens. Alles hieronder is een eerdere stand.
 

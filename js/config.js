@@ -8,13 +8,13 @@ export const APP = {
 
   // Semver. Bij ELKE release ook VERSION in sw.js gelijk ophogen,
   // anders krijgen geïnstalleerde apps de update niet.
-  version: '0.2.1',
+  version: '0.2.2',
   syncDetails: true,
   validatePayload,
   reconcilePayload,
   summarizeRestore,
   restoreMode: 'merge',
-  coreVersion: '1.12.2',
+  coreVersion: '1.12.3',
   revisionBoundUpdates: true,
 
   // UNIEK PER APP. Alle GitHub Pages-sites onder <gebruiker>.github.io

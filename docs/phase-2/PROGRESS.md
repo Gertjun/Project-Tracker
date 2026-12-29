@@ -503,3 +503,21 @@ Kleine punten uit de beoordelingen, niet blokkerend, voor een volgende codewijzi
 - Een test voor de foutcode bij een meetpunt tijdens een open conflict ([PR #8, O1](https://github.com/Gertjun/Project-Tracker/pull/8#issuecomment-8164719954)).
 - `reason: undefined` ook bij een nieuwe opdracht weigeren als `prepareWorkspaceMutation` rechtstreeks wordt aangeroepen (PR #8, O3). De adapter weigert dit al.
 - `createReplay().apply([null])` geeft een `TypeError` en `same([,1],[5,1])` geeft `true` ([PR #14, B3 en B4](https://github.com/Gertjun/Project-Tracker/pull/14#issuecomment-8161532086)). Beide zijn nu niet bereikbaar.
+
+## M2.9a — inventarisatie WP2.5 en stap 1 (29 december 2026)
+Inventarisatie op `13a5c4a` met Core v1.12.2. Losse proeven in Chromium met de echte schil, Core, IndexedDB, de proefversie met schema 2, nagebootst GitHub en verzonnen gegevens. De proefscripts staan niet in de repo; vaste tests volgen in stap 2 tot en met 4. In alle proeven bleven de projectgegevens behouden.
+
+| Bevinding | Vervolg |
+|---|---|
+| H1: een gekopieerd apparaat dat los doorwerkt, kan niet meer synchroniseren; ook zijn back-up wordt geweigerd | Stap 3: uitweg beschrijven en vaste test |
+| H2: elke synchronisatiefout geeft dezelfde melding, ook bij een verlopen token of een beschadigd bestand | Core |
+| H3: na een synchronisatiefout schermt de app zich af, ook bij elke keer openen zolang de fout bestaat | Core |
+| H4: twee apparaten die om de beurt synchroniseren, uploaden zonder nieuws telkens de hele kluis (8 uploads in 4 rondes) | Core |
+| H5: het voorbeeld zegt niet dat een back-up alleen aanvult, en gebruikt vaktaal | Stap 2 |
+| H6: Core v1.12.2 kan bij een wachtwoordwijziging nieuwe gegevens met oude overschrijven | Stap 1 |
+
+Zonder fout: back-up samenvoegen met dezelfde en een andere sleutel, met conflict, annuleren, een virtuele passkey na synchroniseren en herstel, en elf storingen met een nieuwe poging. Eén meting per handeling bij 10.000 wijzigingen: 2,4 tot 6,1 s.
+
+**Stap 1:** de app gebruikt officiële Core v1.12.3 (`db352379669b480d168285e5e0c8712fa5aa0877`). Archief, checksums, pin en precache zijn gecontroleerd. Besluiten: PT-D23 in [DECISIONS](../../DECISIONS.md). Drie Core-bestanden wijzigen; schema 1 en de opslagroute blijven gelijk.
+
+Nog niet als vaste test: back-up met historie in de browser, back-up op een leeg apparaat, afgebroken herstel, passkey, QR met historie, storingen, gekopieerd apparaat en synchronisatietijd. Niet getest: iPhone, iPad, Safari, Windows, echte passkeys en echt GitHub.

@@ -1,4 +1,4 @@
-// The shipped configuration: Core 1.12.2 with the vault in IndexedDB.
+// The shipped configuration: Core 1.12.3 with the vault in IndexedDB.
 // Schema 1 is still empty, so device settings and the sync administration
 // prove that something was really stored. Synthetic data and GitHub only.
 import assert from 'node:assert/strict';
