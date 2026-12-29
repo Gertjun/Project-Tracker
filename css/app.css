@@ -8,3 +8,6 @@
 /* Start- en herstelschermen van de IndexedDB-schil: gecentreerd, met ruimte. */
 #indexeddb-shell-root > .auth-card {margin:32px auto;padding:0 16px;box-sizing:border-box;}
 #indexeddb-shell-root > p[role=status] {margin:0 auto;padding:0 16px;max-width:400px;text-align:center;}
+/* Voorbeeld van een back-up: elke waarde direct onder haar label. */
+#indexeddb-shell-root > .auth-card dl {margin:0;text-align:left;}
+#indexeddb-shell-root > .auth-card dd {margin:0 0 10px;font-weight:600;overflow-wrap:anywhere;}

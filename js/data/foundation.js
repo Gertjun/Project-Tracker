@@ -33,8 +33,11 @@ export function reconcilePayload(current,incoming,{operation}={}) {
 }
 export function getMutationTimestamp(data) { requireValid(data); return null; }
 
+// A backup only adds. The first line of every preview says so (PT-D23).
+export const RESTORE_ADDS='Vult alleen aan. Wat je na de back-up hebt gewijzigd, blijft staan. Oude waarden komen niet terug.';
+export const RESTORE_NOTHING_NEW='Deze back-up bevat niets nieuws. Je gegevens blijven zoals ze zijn. Oude waarden komen niet terug.';
 // Foundation has no domain records. Never imply that unimplemented history is restored.
 export function summarizeRestore(current,incoming,candidate){
   for(const payload of [current,incoming,candidate])requireValid(payload);
-  return [{label:'Projectgegevens in huidige kluis',value:0},{label:'Projectgegevens in back-up',value:0},{label:'Historische events',value:0},{label:'Gegevensschema',value:'Lege foundation; historie nog niet actief'}];
+  return [{label:'Wat samenvoegen doet',value:RESTORE_ADDS},{label:'Projectgegevens in deze kluis',value:0},{label:'Projectgegevens in de back-up',value:0},{label:'Geschiedenis van wijzigingen',value:'Nog niet in gebruik in deze versie.'}];
 }

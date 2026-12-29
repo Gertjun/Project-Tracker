@@ -50,7 +50,7 @@ test('actual foundation opt-in preview validates backup, cancel and confirm with
   const before=storage.snapshot(),rev=v.getRevision(),wrapping=v.getEnvelope().wrappedKey;
   await assert.rejects(v.prepareRestorePreview(foreignVault.getEnvelope(),backupPw),PayloadValidationError);
   const p=await v.prepareRestorePreview(b.getEnvelope(),backupPw);
-  assert.equal(p.summary.find(row=>row.label==='Historische events').value,0);
+  assert.match(p.summary[0].value,/^Vult alleen aan\. .*Oude waarden komen niet terug\.$/);
   assert.equal(storage.snapshot(),before);assert.equal(v.getRevision(),rev);
   assert.equal(v.cancelRestorePreview(p),true);await assert.rejects(v.commitRestorePreview(p));assert.equal(storage.snapshot(),before);
   const q=await v.prepareRestorePreview(b.getEnvelope(),backupPw);

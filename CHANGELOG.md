@@ -1,7 +1,11 @@
 # Changelog
 
+## 0.2.3 — distributiekandidaat
+- Het voorbeeld van een back-up zegt in gewone taal dat samenvoegen alleen aanvult en dat oude waarden niet terugkomen. Elke waarde staat links onder haar label. Geen wijziging van schema, opslagroute of het samenvoegen zelf.
+- Geïsoleerde schema-2-kandidaat: het voorbeeld telt nieuwe, bekende en verdwijnende wijzigingen, meetpunten en conflicten, en meldt wanneer een back-up niets nieuws bevat; geen wijziging aan de actieve app.
+
 ## 0.2.2 — distributiekandidaat
-- Core v1.12.3 voorkomt dat een wachtwoordwijziging tijdens een lopende opslag, of na een mislukte opslag, nieuwe gegevens met oude overschrijft. Vergrendelen of een back-up herstellen breekt een lopende wachtwoordwijziging af met een melding. Geen wijziging van schema of opslagroute.
+- Core v1.12.3 voorkomt dat een wachtwoordwijziging tijdens een lopende opslag, of na een mislukte opslag, nieuwe gegevens met oude overschrijft. Vergrendelen of een back-up herstellen breekt een lopende wachtwoordwijziging af met een melding. Ook wijzigt Core bij een geweigerde samenvoeging de geopende gegevens niet meer (`deletions.js`). Geen wijziging van schema of opslagroute.
 
 ## 0.2.1 — distributiekandidaat
 - Core v1.12.2 bewaart geplande automatische synchronisatie bij geweigerde appopdrachten. De eigen Core-instellingenschermen en opslaan tijdens vensterwissel blijven uitzonderingen. Geen wijziging van schema of opslagroute.

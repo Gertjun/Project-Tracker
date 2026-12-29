@@ -1,7 +1,7 @@
 // Isolated schema-2 workspace contract for encrypted integration fixtures.
 // Accept only fully validated supported conflicts. Unsupported histories and
 // corruption still fail closed. NOT connected to APP or a production vault.
-import {validatePayload as validateFoundation} from './foundation.js';
+import {validatePayload as validateFoundation,RESTORE_ADDS,RESTORE_NOTHING_NEW} from './foundation.js';
 import {assertDraft,migrateCandidate,unionCandidate} from './candidate.js';
 import {equal,requireThat,same} from './schema.js';
 // Full inspection is the only supported read boundary for schema-2 clients.
@@ -35,18 +35,19 @@ export function reconcileWorkspace(current,incoming,{operation}={}){
 export function summarizeWorkspaceRestore(current,incoming,candidate){
   const a=migrateWorkspace(current),b=migrateWorkspace(incoming),c=migrateWorkspace(candidate);
   const expected=unionCandidate(a,b),old=new Set(a.events.map(e=>e.eventId));
-  const added=b.events.filter(e=>!old.has(e.eventId)).length;
+  const added=b.events.filter(e=>!old.has(e.eventId)).length,newPoints=c.checkpoints.length-a.checkpoints.length;
   const domain=structuredClone(c);delete domain.__pwaSync;
   requireThat(equal(domain,expected.data),'PREVIEW_MISMATCH','Herstelvoorbeeld wijkt af van volledige historie-union.');
   const result=expected.projection;
   return [
-    {label:'Bestaande historische events',value:a.events.length},
-    {label:'Aanvullende events uit back-up',value:added},
-    {label:'Dubbele events',value:b.events.length-added},
-    {label:'Verloren bestaande events',value:0},
-    {label:'Observatiepunten na herstel',value:c.checkpoints.length},
-    {label:'Conflictgroepen na herstel',value:result.status==='conflict'?result.conflicts.length:0},
-    {label:'Afgeschermde entiteiten',value:result.status==='conflict'?result.unknownEntityIds.length:0},
-    {label:'Historiedekking',value:'Alleen vastgelegde observaties; wereldwijde volledigheid onbekend'}
+    {label:'Wat samenvoegen doet',value:added||newPoints?RESTORE_ADDS:RESTORE_NOTHING_NEW},
+    {label:'Wijzigingen in deze kluis',value:a.events.length},
+    {label:'Nieuwe wijzigingen uit de back-up',value:added},
+    {label:'Wijzigingen die je al had',value:b.events.length-added},
+    {label:'Wijzigingen die verdwijnen',value:0},
+    {label:'Nieuwe meetpunten uit de back-up',value:newPoints},
+    {label:'Conflicten waarover je een keuze maakt',value:result.status==='conflict'?result.conflicts.length:0},
+    {label:'Onderdelen die op die keuze wachten',value:result.status==='conflict'?result.unknownEntityIds.length:0},
+    {label:'Volledigheid',value:'Telt alleen deze kluis en deze back-up. Een ander apparaat kan meer wijzigingen hebben.'}
   ];
 }
