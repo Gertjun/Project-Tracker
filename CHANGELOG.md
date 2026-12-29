@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.2 — distributiekandidaat
+- Core v1.12.3 voorkomt dat een wachtwoordwijziging tijdens een lopende opslag, of na een mislukte opslag, nieuwe gegevens met oude overschrijft. Vergrendelen of een back-up herstellen breekt een lopende wachtwoordwijziging af met een melding. Geen wijziging van schema of opslagroute.
+
 ## 0.2.1 — distributiekandidaat
 - Core v1.12.2 bewaart geplande automatische synchronisatie bij geweigerde appopdrachten. De eigen Core-instellingenschermen en opslaan tijdens vensterwissel blijven uitzonderingen. Geen wijziging van schema of opslagroute.
 
