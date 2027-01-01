@@ -1,5 +1,5 @@
 # Project Tracker
-> **Stand 29 december 2026:** distributiekandidaat 0.2.3 met officiële Core v1.12.3. Van WP2.5 zijn stappen 1 en 2 gemerged (#17 en #18). Stap 3, synchronisatie, is in beoordeling. Geert gaf akkoord op zes besluiten over herstel en synchronisatie (PT-D23). Formeel blijft het 31% (17/54 WP); WP2.5 en WP2.6 zijn open. Schema 1 blijft actief en de app is niet geschikt voor eigen gegevens. De alinea's hieronder zijn eerdere standen.
+> **Stand 1 januari 2027:** distributiekandidaat 0.2.3 met officiële Core v1.12.3. Van WP2.5 zijn stappen 1–3 gemerged (#17, #18 en #20). [Stap 4](docs/phase-2/SYNC-SPEED.md) toetst op GitHub CI maximaal 10 seconden per actie in elk van drie nieuwe profielparen. De totale uitwisseling wordt apart gemeten. Formele acceptatie staat open. Geert gaf akkoord op zes besluiten over herstel en synchronisatie (PT-D23). Formeel blijft het 31% (17/54 WP); WP2.5 en WP2.6 zijn open. Schema 1 blijft actief en de app is niet geschikt voor eigen gegevens. De alinea's hieronder zijn eerdere standen.
 
 ## Als een gekopieerd testapparaat niet meer synchroniseert
 

@@ -20,10 +20,12 @@ function served(path,bytes){
  }
  return Buffer.from(text);
 }
+let instrument=(_path,body)=>body;
+export function instrumentApp(transform){instrument=transform;}
 const server=createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost'),path=url.pathname.startsWith('/Project-Tracker/')?url.pathname.slice(17)||'index.html':'',type=mime[extname(path)];
  if(!type||!/^[-a-zA-Z0-9._/]+$/.test(path)||path.split('/').includes('..'))return res.writeHead(404).end();
- try{const body=served(path,await readFile(path==='js/app.js'?'tests/fixtures/workspace-app.js':path));res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'}).end(body);}catch{res.writeHead(404).end();}
+ try{const body=served(path,await readFile(path==='js/app.js'?'tests/fixtures/workspace-app.js':path));res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'}).end(instrument(path,body));}catch{res.writeHead(404).end();}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const executablePath=process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;

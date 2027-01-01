@@ -212,3 +212,7 @@ Geert gaf op 29 december 2026 akkoord op zes adviezen na een inventarisatie op `
 - **Bewijs:** nagebootst GitHub en een virtuele passkey volstaan voor WP2.5. Echte apparaten, echte passkeys en echt GitHub blijven verplicht vóór schema 2.
 
 Stappen, elk een eigen PR met onafhankelijke beoordeling: 1 Core v1.12.3 en deze besluiten, 2 herstel, 3 synchronisatie, 4 snelheid. WP2.5 blijft open tot Geert het apart accepteert. Schema 2 blijft uit. Merge, release en publicatie vragen apart akkoord.
+
+### WP2.5 stap 4 — PT-D23, meetregel van 1 januari 2027
+
+[Geert heeft de meetregel goedgekeurd](https://github.com/Gertjun/Project-Tracker/pull/22#issuecomment-8277051600). Toets iedere afzonderlijke synchronisatieactie op GitHub CI aan maximaal 10.000 ms in elk van drie nieuwe profielparen. Behoud alle metingen en controleer de volledige inhoud en offline heropening. Meet de doorlooptijd van de hele uitwisseling rechtstreeks en rapporteer apart. Er is geen acceptatie op eerdere diagnostische resultaten. WP2.5 en de onafhankelijke eindbeoordeling blijven open. Schema 1 en 17/54 blijven ongewijzigd.
