@@ -573,3 +573,7 @@ Beide proeven zijn herhaalbaar met bovenstaand commando en controleren hun foutm
 ## M2.9d — WP2.5 stap 4, diagnostiek (29 december 2026)
 
 Na #20 op `50afbdce1f3530ca688c65ec1e1d58fe80321647`, [merge-CI](https://github.com/Gertjun/Project-Tracker/actions/runs/52527999353/job/162513886953) geslaagd. [Reservering #21](https://github.com/Gertjun/Project-Tracker/issues/21). Zie [meetmethode en beoordelingsmatrix](SYNC-SPEED.md). Geert koos voor eerst uitsluitend diagnostisch meten. De oorspronkelijke PT-D23-grens blijft staan. Resultaten per head horen in het CI-log en de PR. Geen formele acceptatie, 31% (17/54), schema 1 en Core v1.12.3 ongewijzigd.
+
+### WP2.5 stap 4 — PT-D23, meetregel van 1 januari 2027
+
+[Geert heeft de meetregel goedgekeurd](https://github.com/Gertjun/Project-Tracker/pull/22#issuecomment-8277051600). Toets iedere afzonderlijke synchronisatieactie op GitHub CI aan maximaal 10.000 ms in elk van drie nieuwe profielparen. Behoud alle metingen en controleer de volledige inhoud en offline heropening. Meet de doorlooptijd van de hele uitwisseling rechtstreeks en rapporteer apart. Er is geen acceptatie op eerdere diagnostische resultaten. WP2.5 en de onafhankelijke eindbeoordeling blijven open. Schema 1 en 17/54 blijven ongewijzigd.

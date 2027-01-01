@@ -1,4 +1,4 @@
-// PT-D23 diagnostic. Correctness is mandatory. No statistical acceptance rule yet.
+// PT-D23: three fresh profile pairs. Gate each action separately on GitHub Actions.
 import assert from 'node:assert/strict';
 import {reference,id} from './fixtures/reference-volume.mjs';
 import {instrumentApp,device,create,link,setSync,github0,settings,action,go,ready,close,
@@ -125,6 +125,7 @@ async function trial(round){
   const expected=[...events,...delta(left),...delta(right)].sort(byId);
   assert.equal(new Set(expected.map(e=>e.eventId)).size,10000);
   const before=remote.reads;
+  const exchangeStart=performance.now();
   await measure(A,remote,round,'publish');
   console.log('SYNC_PREP '+JSON.stringify({round,wallMs:performance.now()-start,
    historyBytes:bytes(expected),browser:A.context().browser().version()}));
@@ -132,6 +133,7 @@ async function trial(round){
   assert.equal(remote.reads,before+2);
   await verify(B,expected);
   await measure(A,remote,round,'readback');
+  console.log('SYNC_EXCHANGE '+JSON.stringify({round,ms:performance.now()-exchangeStart}));
   await verify(A,expected);
   if(round===1){
    await measure(B,remote,round,'unchanged-B');
@@ -152,4 +154,14 @@ try{
   console.log('SYNC_DIAGNOSTIC '+JSON.stringify({stage,min,median,max,range:max-min,
    above10000ms:values.filter(ms=>ms>10000).length}));
  }
+ const required=['first','publish','merge','readback'];
+ for(let round=1;round<=3;round++){
+  const stages=round===1?[...required,'unchanged-B','unchanged-A']:required;
+  assert.deepEqual(rows.filter(r=>r.round===round).map(r=>r.stage),stages);
+ }
+ assert.equal(rows.length,14);
+ assert.ok(rows.every(r=>Number.isFinite(r.ms)&&r.ms>0));
+ const exceeded=rows.filter(r=>r.ms>10000).map(({round,stage,ms})=>({round,stage,ms}));
+ console.log('SYNC_LIMIT '+JSON.stringify({actions:rows.length,exceeded}));
+ if(process.env.GITHUB_ACTIONS==='true')assert.deepEqual(exceeded,[],'PT-D23: actie langer dan 10.000 ms');
 }finally{await close();}

@@ -1,6 +1,8 @@
 # WP2.5 stap 4 — synchronisatie bij 10.000 wijzigingen
 
-PT-D23 houdt de grens op **hoogstens 10.000 ms op GitHub CI**. Op 29 december 2026 koos Geert voor eerst alleen diagnostisch meten. De onderstaande invulling is een proefvoorstel. CI controleert de uitvoering en de gegevens en telt alle overschrijdingen. Groen alleen geeft geen snelheidsoordeel. De verdeling over apparaten, de precieze tijdgrenzen en de beslisregel voor herhalingen vragen nog een besluit.
+[Besluit van 1 januari 2027](https://github.com/Gertjun/Project-Tracker/pull/22#issuecomment-8277051600) na de diagnostiek van 29 december. Op GitHub CI mag elke afzonderlijke synchronisatieactie maximaal **10.000 ms** duren. Drie nieuwe profielparen, alle drie verplicht. De eerste ronde bevat ook twee handmatige synchronisaties zonder wijziging. Alle veertien acties tellen individueel. Een onvolledige reeks of ongeldige meetwaarde faalt. De lokale looptijden zijn diagnostisch.
+
+SYNC_EXCHANGE meet per ronde rechtstreeks de tijd vanaf de start van publiceren door A tot na teruglezen door A. Deze tijd omvat het samenvoegen door B en de tussentijdse controles, zonder de eerste inrichting en de latere offline heropening. Rapporteer die duur apart. SYNC_LIMIT toont per overschrijding de ronde, actie en ongeronde tijd. De beoordeling van eerdere diagnostische runs verandert niet.
 
 ## Herhalen
 
@@ -42,6 +44,6 @@ Na de metingen controleert de proef de volledige gebeurtenisinhoud op ID tegen b
 | 1 · [#17](https://github.com/Gertjun/Project-Tracker/pull/17) | PT-D23 en officiële v1.12.3, archief, pin, precache | Behoud contract en schema 1 |
 | 2 · [#18](https://github.com/Gertjun/Project-Tracker/pull/18) | Aanvullend herstel, annuleren, onderbreken, sleutels, virtuele passkey, koppellink | Geen terugdraaien van recent werk |
 | 3 · [#20](https://github.com/Gertjun/Project-Tracker/pull/20) | Identieke maker geweigerd, uitweg, storingen, offline en hervatten, #39–40 op IndexedDB | Elf oorspronkelijke losse scripts niet beschikbaar. #41–42 afzonderlijke Core-risico's. #43–45 open vóór schema 2 |
-| 4 · deze proef | Meetreeksen en inhoudscontroles op exacte head | Meetprotocol, snelheid en WP2.5 nog niet geaccepteerd |
+| 4 · deze proef | Meetreeksen en inhoudscontroles op exacte head | Meetprotocol vastgesteld, formeel snelheidsbewijs en WP2.5 nog open |
 
 Vóór schema 2 blijven echte iPhone inclusief snelheid, iPad, Safari, Windows, camera, passkeys, echt GitHub, offline gebruik met meerdere apparaten en zware kluizen afzonderlijk te toetsen. Geen start van WP2.6.
