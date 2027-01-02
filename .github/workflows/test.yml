@@ -67,6 +67,13 @@ jobs:
         run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/pwa-browser/node_modules/playwright-core/index.mjs" node tests/recovery-browser.mjs
       - name: Toets synchronisatie en gekopieerd apparaat in IndexedDB
         run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/pwa-browser/node_modules/playwright-core/index.mjs" node tests/sync-browser.mjs
+      - name: Toets privacy, oude versie, versiewissel en onderbroken omzetting naar schema 2 (WP2.6)
+        run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/pwa-browser/node_modules/playwright-core/index.mjs"
+          node tests/privacy-upgrade-browser.mjs
+          node tests/privacy-client-browser.mjs
+          node tests/upgrade-worker-browser.mjs
+          node tests/upgrade-interrupted-browser.mjs
       - name: Checkout exacte R09-referentie
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
