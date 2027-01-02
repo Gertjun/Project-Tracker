@@ -1,144 +1,39 @@
-# PWA-Template
+# Project Tracker
+> **Stand 1 januari 2027:** distributiekandidaat 0.2.3 met officiële Core v1.12.3. Van WP2.5 zijn stappen 1–3 gemerged (#17, #18 en #20). [Stap 4](docs/phase-2/SYNC-SPEED.md) toetst op GitHub CI maximaal 10 seconden per actie in elk van drie nieuwe profielparen. De totale uitwisseling wordt apart gemeten. Formele acceptatie staat open. Geert gaf akkoord op zes besluiten over herstel en synchronisatie (PT-D23). Formeel blijft het 31% (17/54 WP); WP2.5 en WP2.6 zijn open. Schema 1 blijft actief en de app is niet geschikt voor eigen gegevens. De alinea's hieronder zijn eerdere standen.
 
-De [fase-3-ontwikkelstandaard](docs/ONTWIKKELSTANDAARD.md) beschrijft de demo, de bronstructuur en de tests op de officiële Core-pin.
+## Als een gekopieerd testapparaat niet meer synchroniseert
 
-Officiële startbasis voor nieuwe, installeerbare Progressive Web Apps op GitHub Pages. De template levert de app-schil, een demo-app en de lokale gedeelde kernbestanden.
+Na het kopiëren kunnen twee apparaten hetzelfde maker-ID hebben. Als beide daarna apart verder werken, kunnen twee verschillende wijzigingen hetzelfde volgnummer krijgen. De app weigert dan de geschiedenissen blijvend te combineren, ook via een back-up. De algemene foutmelding alleen bewijst deze oorzaak niet. Controleer eerst of het origineel veilig is en de gedeelde kluis de juiste gegevens bevat. Stop bij twijfel.
 
-## Stand
+1. Bekijk de gegevens op de **kopie** en vergelijk ze met het origineel.
+2. Noteer vóór het wissen al het werk dat alleen op de kopie staat. Controleer of je daarmee alles opnieuw kunt invoeren. Alleen de back-up is hiervoor onvoldoende.
+3. Kies uitsluitend op de lokale testkopie **Instellingen → Dit apparaat wissen**. Controleer nogmaals het apparaat en bevestig het wissen. Laat het origineel en de gedeelde kluis ongemoeid.
+4. Koppel het gewiste apparaat opnieuw aan de gedeelde kluis. Controleer of het werk van het origineel aanwezig is.
+5. Voer het ontbrekende werk uit je aantekeningen opnieuw in en controleer na synchronisatie beide apparaten.
 
-Bijgewerkt: 3 december 2026 · gepubliceerd 1.6.0/Core 1.4.0; ontwikkelkandidaat 1.6.1/Core 1.6.0 in [PR #6](https://github.com/Gertjun/PWA-Template/pull/6). Technisch gevalideerde broncommit `0c973147a4b2a317d1387aed237563d27e9548a9`: [CI #41](https://github.com/Gertjun/PWA-Template/actions/runs/47200483395) groen (17/17 Node, demo-browser, echte upgrade/offline heropening, pin/precache en vergelijkende prestatiemeting). [Portfolio-compatibiliteit #3](https://github.com/Gertjun/PWA-Core/actions/runs/47211374216) geslaagd op dezelfde broncommit. Ondersteunde lege legacyvormen behouden, vreemde payload zonder items geweigerd; geen absolute app-identiteitsgarantie. D1 blijft van kracht. Fysieke praktijkcontrole na publicatie; geen merge, formele kandidaatacceptatie of publicatie. 
+In fase 2 gebeurt de vergelijking in de proefopstelling. Er is nog geen projectscherm. Opnieuw koppelen maakt een nieuwe lokale identiteit aan. Bestaande wijzigingen houden hun maker en volgnummer.
 
-## Architectuur in het kort
+## Eerdere standen
 
-De gedeelde kern wordt centraal onderhouden in [PWA-Core](https://github.com/Gertjun/PWA-Core). De browser laadt de kern niet rechtstreeks uit PWA-Core: de JavaScript-modules en basis-CSS staan lokaal in de app-repository en worden vanaf de eigen GitHub Pages-origin geladen.
+> **Distributiekandidaat 0.2.1** met officiële Core v1.12.2 voor automatische synchronisatie (#96). De opslagkeuze van PT-D17 en schema 1 blijven gelijk. Ingebruikname wacht op afzonderlijke acceptatie van Films en akkoord van Geert. De eigen instellingenschermen van Core en opslaan tijdens vensterwissel kunnen geplande synchronisatie nog annuleren.
+> **Stand 28 december 2026:** 31% formeel (17/54 WP). WP2.1 (schema en controle), WP2.2 (opdrachten), WP2.3 (samenvoegen en conflicten) en WP2.4 (projectie en meetpunten) zijn geaccepteerd. Open in fase 2: WP2.5 (herstel en synchronisatie) en WP2.6 (privacy en upgrade). PR #2 tot en met #10, #13 en #14 zijn samengevoegd. De app is v0.2.1 met schema 1, zonder projectregistratie, en niet geschikt voor eigen gegevens. Alles hieronder is een eerdere stand.
 
-Deze ontwikkelkandidaat gebruikt de officiële PWA-Core v1.6.0-release. `core-manifest.json` en `pwa-core.lock.json` leggen de versie en checksums vast. CI controleert de pin en volledige service-worker-precache. Nieuwe apps erven deze bestanden.
+> **Stand 26 december 2026:** kandidaat v0.2.0 op [Core v1.12.1](https://github.com/Gertjun/PWA-Core/releases/tag/v1.12.1) met de kluis in IndexedDB (PT-D17). Getest met verzonnen gegevens; nog niet door een andere sessie beoordeeld. De app heeft nog geen projectregistratie en is niet geschikt voor eigen gegevens. iPhone, iPad, Safari, Windows, echte passkeys en echt GitHub zijn niet getest. De tekst hieronder over v0.1.2 en Core v1.11.0 is de eerdere stand.
 
-**Belangrijk:** pas generieke kernbestanden niet zelfstandig in deze repository aan als app-specifieke oplossing. Een generieke wijziging hoort thuis in PWA-Core en wordt daarna gecontroleerd via aparte PR's naar ontvangende apps verspreid.
+Nederlandstalige offline-first PWA voor persoonlijke, technische en professionele projecten. Gebaseerd op [PWA-Template](https://github.com/Gertjun/PWA-Template) en [PWA-Core](https://github.com/Gertjun/PWA-Core).
+## Stand 9 december 2026
+PT-D16 geaccepteerd; [sjablooncontract](docs/phase-2/TEMPLATE-CONTRACT.md) geïmplementeerd als geïsoleerde schema-2 kandidaat. M2.7d exact `1a96ad817da8dbca88f2183a9c9f5a72ac4c4342` / tree `8f558d85651e9bb67d5bb63ec19ff1e6c41b2881`, [CI 48321945116](https://github.com/Gertjun/Project-Tracker/actions/runs/48321945116), job 148366564748 success: 140/140 Node, 0 fail/skip, distributie/pin/precache, foundation en volledige R09-vergelijkingscyclus groen. Subtests 129/130 acyclische besluitvervanging en concurrente union behouden alle events. Mediane hele procespiek RSS KiB referentie/kandidaat 585564/553336 (1 actor), 601768/606620 (2), 173172/163680 (branched). Geen native bewijs, geen R08/R09-sluiting. M2.7e aanvullende WP2.1-exitregressies; exacte CI vereist.
 
-## Wat bevat de template?
+**Actueel: 22% formeel en volledig technisch afgerond (14/54 WP).** WP2.4 geaccepteerd op `fd02b2d9e4b8fc1b5401353692d66ed5d68ededa`; [CI 48061913939](https://github.com/Gertjun/Project-Tracker/actions/runs/48061913939), job 147461901008, 132/132 Node, 0 fail/skip, officiële distributie/pin/precache, Chromium-foundation en 45 meetprocessen groen. [acceptatievoorstel PR #1](https://github.com/Gertjun/Project-Tracker/pull/1#issuecomment-7517448629). Fase 2 open, overige vijf WP's in uitvoering; Core D33 nog niet officieel. Geen schema-activering of fase 3.
 
-- Versleutelde lokale kluis (AES-256-GCM; PBKDF2-SHA256 voor wachtwoordafleiding).
-- Synchronisatie tussen apparaten via één versleuteld bestand in een eigen private GitHub-repository.
-- Ontgrendelen met Face ID / Touch ID / Windows Hello / passkey (WebAuthn PRF), met wachtwoord als terugval.
-- Offline werking en gecontroleerde updates via de service worker.
-- Automatisch vergrendelen, privacyscherm, back-up en herstel, dark mode en iPhone-safe-areas.
-- Bescherming bij meerdere tabbladen en verschillende app-versies.
-- Apparaatregistratie, bevestiging van verwijderingen en bescherming tegen terugzetten via oude back-ups.
-- QR- en tekstkoppeling zonder pincode of wachtwoord (PAIR-3); oudere PAIR-2-codes en handmatige koppeling blijven ondersteund.
-- Geen framework, build-stap, CDN-script of externe runtime-library.
+### Historische stand 5 december 2026
+Fase 0 formeel geaccepteerd op fed524b32a1abc102ddf8d9b11246f44ddc3cb10; fase 1 formeel geaccepteerd op 5f326a7df7e446832d5fac38d65c2e40b26b32fd (0.1.0 / Core 1.8.0, 17/17 Node en Chromium); fase 2 in uitvoering (M2.1 CI 29/29; M2.2a CI 35/35; M2.2b CI 39/39; M2.3c CI 47/47; M2.4b CI 54/54; M2.5a CI 60/60; M2.5b CI 62/62; M2.5c CI 67/67; M2.5d CI 69/69; M2.5e CI groen; M2.5f CI 74/74; M2.5g CI 78/78; M2.6a CI 82/82; M2.6b CI 86/86 incl. bevestigde afwijking; M2.6c CI 90/90 incl. twee karakteriseringen; M2.6d CI 92/92; M2.6e CI 94/94; M2.6f CI 97/97; M2.6g PT-D14-regressie en distributie groen, één cachefixture faalde; M2.6h CI 100/100; M2.6i CI 102/102; M2.6j CI 105/105; M2.6k CI 108/108; M2.6l CI 112/112; M2.6m CI 112/112 incl. capaciteit-/diagnosekarakterisering; PT-D15 geaccepteerd, D33 Core PR #83; M2.6n CI 114/114; M2.6o CI 115/115; M2.6p CI 117/117; M2.6q CI 118/118, stressprestatierisico R09; M2.6r CI 119/119, M2.6s CI 120/120; M2.6t CI 47430843858 121/121; M2.6u CI 47497740055 122/122, atomaire late multi-record tekstcommando's). PT-D13 geaccepteerd, centrale [Core PR #79](https://github.com/Gertjun/PWA-Core/pull/79) gemerged; officiële v1.9.0 immutable gepubliceerd; pin 1.9.0, versie 0.1.1, onafhankelijke distributiecontrole geslaagd. PT-D14 geaccepteerd; centrale [D32 PR #82](https://github.com/Gertjun/PWA-Core/pull/82) op officiële v1.10.0, D32 technisch geaccepteerd, officiële immutable v1.11.0 gepubliceerd en tag/release-CI gecontroleerd; pin 1.11.0, versie 0.1.2, onafhankelijke distributie-/app-CI groen; actieve schema 1. Geen productiegebruik of publicatie.
+- [Ontwerpdossier](docs/phase-0/README.md)
+- [Roadmap](ROADMAP.md)
+- [Besluiten](DECISIONS.md)
+- [Voortgang fase 0](docs/phase-0/PROGRESS.md)
+- [Geërfde ontwikkelstandaard](docs/ONTWIKKELSTANDAARD.md) en [CLAUDE.md](CLAUDE.md)
 
-## Structuur
+- [Fase 1](docs/phase-1.md)
 
-```
-index.html              App-schil en schermen
-manifest.webmanifest    Naam, kleuren en installatie-iconen
-sw.js                   App-eigen service worker en PRECACHE
-css/base.css            Gedeelde basisstijl (PWA-Core)
-css/app.css             App-specifieke stijl
-js/config.js            Appnaam, versie, opslagprefix, datapad en timing
-js/app.js               App-eigen datamodel, merge en schermen
-js/main.js              Opstarten
-js/core/                Lokale kopie van de gedeelde PWA-Core-modules
-icons/                  App-iconen
-tools/setup.mjs         Nieuwe app instellen
-.github/workflows/      Setupworkflow voor Use this template
-docs/                   Projectinstructies en architectuurdocumentatie
-```
-
-De service worker blijft app-eigendom. De core-allowlist bevat geen volledige `sw.js`; de app beheert zelf zijn versie, scope en precache.
-
-## Een nieuwe app starten
-
-1. Open deze repository en kies **Use this template** → **Create a new repository**.
-2. Kies een duidelijke reponaam, bijvoorbeeld `energieverbruik`.
-3. Wacht tot de workflow **Nieuwe app instellen** klaar is. Deze stelt onder meer de naam, opslagprefix, datapad, app-versie, manifest en titels in en probeert GitHub Pages te activeren.
-4. Controleer de workflow-samenvatting. Als Pages niet automatisch is ingeschakeld: Settings → Pages en configureer de door de repository gebruikte deploymethode.
-5. Vul de projectinstructies uit `docs/CLAUDE-INSTRUCTIES.md` aan en start met `docs/STARTPROMPT.md`.
-6. Controleer vóór ingebruikname de geërfde release-pin met `node tools/pin.mjs verify` en `node tools/precache.mjs --manifest core-manifest.json --service-worker sw.js`.
-7. Test de app online en offline en voer de relevante beveiligings- en herstelcontroles uit voordat echte gegevens worden gebruikt.
-
-## App-specifieke ontwikkeling
-
-Vervang de demo in `js/app.js` en `css/app.css`. De app exporteert `app` met minimaal:
-
-```js
-export const app = {
-  schemaVersion: 1,
-  screens: [],
-  initialData() { return { schema: 1 }; },
-  migrate(data) { return data; },
-  merge(local, remote) { /* behoud gegevens aan beide kanten */ },
-  render(root, ctx) { /* teken het actieve scherm */ },
-};
-```
-
-- Lees gegevens via `ctx.data`; muteer deze niet rechtstreeks.
-- Wijzig gegevens uitsluitend via `await ctx.update(d => { ... })`.
-- Gebruik de contextmethodes voor navigatie, meldingen en instellingen.
-- Behoud onbekende velden, waaronder `__pwaSync`, in `migrate` en `merge`.
-- Gebruik de gedeelde recordhelpers voor record-ID's, timestamps en verwijdermarkeringen.
-- Bouw geen eigen generieke navigatie, instellingen of synchronisatie die al door de schil worden geleverd.
-
-## Configuratie (`js/config.js`)
-
-| Instelling | Betekenis |
-|---|---|
-| `name` | Zichtbare appnaam |
-| `version` | Appversie; staat los van de PWA-Core-versie |
-| `storagePrefix` | Unieke, blijvende lokale opslagnamespace; na ingebruikname niet wijzigen |
-| `defaultDataPath` | Pad van de versleutelde kluis in de private data-repository |
-| `autoLockMinutes` | Automatisch vergrendelen |
-| `syncDelaySeconds` | Wachttijd na laatste wijziging voordat sync start |
-| `minPasswordLength` | Minimale lengte voor nieuwe wachtwoorden |
-| `kdfIterations` | PBKDF2-iteraties |
-
-## Synchronisatie instellen
-
-1. Maak een private GitHub-repository voor de versleutelde data.
-2. Maak een fine-grained personal access token met toegang tot alleen die repository en alleen de benodigde Contents-rechten.
-3. Vul eigenaar, repository, branch, datapad en token in via de app-instellingen.
-4. Test synchronisatie en koppel daarna eventueel een tweede apparaat.
-
-Het token wordt lokaal versleuteld opgeslagen en niet gesynchroniseerd. De nieuwe QR- en tekstkoppelcode bevat wel de token én de datasleutel; deel die uitsluitend met je eigen apparaat. De app accepteert de code drie minuten; een gekopieerde sleutel of token blijft geldig. Deel of commit het token nooit. De ontwikkelworkflow benadert de data-repository, kluisbestanden of tokens niet.
-
-## Beveiligingsmodel
-
-| Onderdeel | Werking |
-|---|---|
-| Gegevens | AES-256-GCM |
-| Wachtwoordafleiding | PBKDF2-SHA256 met de ingestelde iteraties |
-| Passkey | WebAuthn PRF, met lokaal afgeleide sleutel |
-| GitHub-opslag | Alleen het versleutelde kluisbestand |
-| Token | Lokaal versleuteld; nooit in de repository of syncdata |
-| Offline | Lokale bestanden en service-worker-cache |
-| Herstel | Back-up/herstel volgens de app-contracten; wachtwoordherstel is niet mogelijk zonder beschikbare sleutel |
-
-Een passkey is apparaat-/credentialgebonden. Een andere passkey levert niet vanzelf hetzelfde PRF-geheim op. Houd de wachtwoordterugval en back-upinstructies beschikbaar.
-
-## Versies en updates
-
-- Appversie: verhoog `version` in `js/config.js` en `VERSION` in `sw.js` gelijk wanneer runtimecode wijzigt.
-- Nieuwe runtimebestanden: voeg ze toe aan de app-eigen `PRECACHE`.
-- Datamodel: verhoog `schemaVersion` en schrijf een compatibele migratie.
-- Core: wijzig generieke code via PWA-Core; distribueer een gekozen release via een afzonderlijke app-branch en PR.
-- Merge: nooit automatisch en nooit zonder expliciet akkoord van de eigenaar.
-
-Documentatie-only wijzigingen verhogen de appversie niet.
-
-## Lokaal testen
-
-```bash
-python3 -m http.server 8080
-# open http://localhost:8080
-```
-
-Service workers en Web Crypto werken alleen via HTTPS of localhost.
-
-## Documentatie
-
-- `docs/CLAUDE-INSTRUCTIES.md`: projectwerkwijze en technische regels.
-- `docs/STARTPROMPT.md`: startprompt voor een nieuw app-project.
-- `docs/PWA-CORE-ARCHITECTUUR.md`: relatie tussen template en centrale kern.
-- `docs/PWA-CORE-CONTRACTS.md`: technische contracten.
-- `docs/SHARED-CORE.md`: historische inventarisatie en migratieachtergrond.
+- [Fase 2](docs/phase-2/PROGRESS.md) · [Acceptatiegereedheid per werkpakket](docs/phase-2/ACCEPTANCE-READINESS.md)

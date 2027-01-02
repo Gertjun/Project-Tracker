@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.2.3 — distributiekandidaat
+- Het voorbeeld van een back-up zegt in gewone taal dat samenvoegen alleen aanvult en dat oude waarden niet terugkomen. Elke waarde staat links onder haar label. Geen wijziging van schema, opslagroute of het samenvoegen zelf.
+- Geïsoleerde schema-2-kandidaat: het voorbeeld telt nieuwe, bekende en verdwijnende wijzigingen, meetpunten en conflicten, en meldt wanneer een back-up niets nieuws bevat; geen wijziging aan de actieve app.
+
+## 0.2.2 — distributiekandidaat
+- Core v1.12.3 voorkomt dat een wachtwoordwijziging tijdens een lopende opslag, of na een mislukte opslag, nieuwe gegevens met oude overschrijft. Vergrendelen of een back-up herstellen breekt een lopende wachtwoordwijziging af met een melding. Ook wijzigt Core bij een geweigerde samenvoeging de geopende gegevens niet meer (`deletions.js`). Geen wijziging van schema of opslagroute.
+
+## 0.2.1 — distributiekandidaat
+- Core v1.12.2 bewaart geplande automatische synchronisatie bij geweigerde appopdrachten. De eigen Core-instellingenschermen en opslaan tijdens vensterwissel blijven uitzonderingen. Geen wijziging van schema of opslagroute.
+
+## 0.2.0 — Core v1.12.1 met de kluis in IndexedDB (ontwikkelkandidaat, niet gepubliceerd)
+- De versleutelde kluis staat in IndexedDB. Een bestaande kluis van 0.1.2 gaat pas over na een bewuste keuze met wachtwoord. Terug naar een oudere versie kan alleen via een back-up of GitHub.
+- Het open scherm blijft staan bij een ander venster; start- en herstelschermen staan in het midden.
+- Schema 1 blijft actief. Er is nog geen projectregistratie.
+- Geïsoleerde schema-2-kandidaat: formele registraties, een eerdere conflictkeuze, veel observatiepunten, een lang offline apparaat of losse wijzigingen bij een open conflict zetten een kluis niet meer vast; geen wijziging aan de actieve app.
+- Geïsoleerde schema-2-kandidaat: een gemiste of dubbele conflictkeuze blokkeert samenvoegen niet meer; geen wijziging aan de actieve app.
+- Geïsoleerde schema-2-kandidaat: een conflict is ook te kiezen nadat een apparaat verder heeft gewerkt; geen wijziging aan de actieve app.
+- Geïsoleerde schema-2-kandidaat: keuzes van apparaten met verschillende informatie zijn samen te voegen; geen wijziging aan de actieve app.
+- Geïsoleerde schema-2-kandidaat: een acceptatie blijft zeker na een opgelost conflict over ander werk en na veel latere wijzigingen; geen wijziging aan de actieve app.
+- Geïsoleerde schema-2-kandidaat: opdrachten kunnen historie alleen aanvullen, dezelfde opdracht opnieuw aanbieden is veilig en een onbekend veld wordt geweigerd; geen wijziging aan de actieve app.
+- Geïsoleerde kandidaat voor WP2.2 stap 2 gebruikt een eigen maker-ID, weigert ongeldige herhalingen en meldt wanneer eerst opslagherstel nodig is.
+- De geïsoleerde adapter onderscheidt wachten op een lopende bewerking van herstel na een opslagfout.
+
+## 0.1.2 — officiële Core v1.11.0 (ontwikkelkandidaat)
+- Geïsoleerde fase-2-kandidaat: besluitvervangingslinks mogen geen cyclus vormen, ook niet via archivering; geen actieve schema- of UI-wijziging.
+- Afzonderlijke schema-2 kandidaat: PT-D16 getypeerde immutable sjabloonversies; geen actieve appwijziging.
+- Afzonderlijke schema-2-kandidaat: compacte causale vectoren voor één actor; geen wijziging aan actieve app of schema.
+- Opt-in revisiegebonden appmutaties, officiële releasepin en bytegetrouwe Core-distributie. Afzonderlijke schema-2-tests met append-only guarded adapter en negatieve PT-D14-regressie. Schema 1 blijft actief.
+
+## 0.1.1 — officiële Core v1.9.0 (ontwikkelkandidaat)
+- Officiële releasepin en bytegetrouwe Core-distributie, opt-in herstelpreview voor lege foundation; cacheversie gelijk opgehoogd. Geen schema-2-activering.
+
+## 0.1.0 — Project Tracker foundation (niet gepubliceerd)
+- Unieke app-identiteit, lege strikte foundation-kluis, navigatie en thema's.
+- Officiële Core v1.8.0, opt-in validatie en merge-restore voor lege foundation; geen domeinmutaties of historiegarantie vóór fase 2.
+- App-specifieke Node/browser en distributiecontrole; 17/17 Node en Chromium, officiële distributie gecontroleerd; formeel geaccepteerd op 5f326a7df7e446832d5fac38d65c2e40b26b32fd.
+
+## Geërfde templatehistorie
+Onderstaande versies zijn geen Project Tracker releases.
+
 ## 1.6.1 — ontwikkelkandidaat (niet gepubliceerd)
 - Officiële Core 1.6.0, domeinmodule voor de demo, thema's, grafiekvergroting en synchronisatiedetails.
 - Demo-validator weigert vreemde domeingegevens zonder items; ondersteunde lege legacyvormen en onbekende velden bij geldige items behouden. Versleutelde regressies voor herstel en synchronisatie toegevoegd (CI #38 groen). Service worker weigert ook aanvragen buiten eigen app-pad vóór cachelookup.
