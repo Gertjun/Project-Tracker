@@ -71,3 +71,6 @@ Geert accepteert WP2.1 op `69b9400e8d31d88a3c228b0dd45128dda3f288ba`, na een [on
 
 ## Formele acceptatie WP2.2 — 28 december 2026
 Geert accepteert WP2.2 op `ba0a9c6d3fe1a7339a87f59d8fb3cafb52d3f16a`, na een onafhankelijke GO op elk van de vier stappen; zie [DECISIONS](../../DECISIONS.md). Formeel 31% (17/54 WP). Niet inbegrepen: schema-activering, platformbewijs, snelheid op de iPhone en de andere werkpakketten.
+
+## Formele acceptatie WP2.5 — 1 januari 2027
+Geert accepteerde WP2.5 na een onafhankelijke beoordeling van alle vier stappen, stap 3 achteraf; zie [DECISIONS](../../DECISIONS.md). Merge `7dafd9e6d6ae94c99af81547dbc09962cdfcf4b9`. Formeel 34% (18/54 WP). Niet inbegrepen: schema-activering, platformbewijs, snelheid op de iPhone en WP2.6.

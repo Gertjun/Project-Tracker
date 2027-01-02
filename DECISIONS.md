@@ -216,3 +216,19 @@ Stappen, elk een eigen PR met onafhankelijke beoordeling: 1 Core v1.12.3 en deze
 ### WP2.5 stap 4 — PT-D23, meetregel van 1 januari 2027
 
 [Geert heeft de meetregel goedgekeurd](https://github.com/Gertjun/Project-Tracker/pull/22#issuecomment-8277051600). Toets iedere afzonderlijke synchronisatieactie op GitHub CI aan maximaal 10.000 ms in elk van drie nieuwe profielparen. Behoud alle metingen en controleer de volledige inhoud en offline heropening. Meet de doorlooptijd van de hele uitwisseling rechtstreeks en rapporteer apart. Er is geen acceptatie op eerdere diagnostische resultaten. WP2.5 en de onafhankelijke eindbeoordeling blijven open. Schema 1 en 17/54 blijven ongewijzigd.
+
+### Acceptatie van WP2.5 (1 januari 2027)
+Geert accepteerde op 1 januari 2027 werkpakket WP2.5 (herstel en synchronisatie) en gaf akkoord op de merge van #23 ([vastlegging](https://github.com/Gertjun/Project-Tracker/pull/23#issuecomment-8287436659)). Dit vervangt de stand over WP2.5 in PT-D23 en de meetregel hierboven.
+
+| Stap | Beoordeelde commit | Onafhankelijke beoordeling | Merge |
+|---|---|---|---|
+| 1 Core v1.12.3 | `9fcdee2df59c383ae85bc91031e20399fbb641e4` | [GO, PR #17](https://github.com/Gertjun/Project-Tracker/pull/17#issuecomment-8171914987) | `760d372a047b8b1f8615f0ba7d204200dc44c45c` |
+| 2 Herstel | `fbd0ac4a0ccc620bb64c28a88428c5c17059846b` | [GO, PR #18](https://github.com/Gertjun/Project-Tracker/pull/18#issuecomment-8181726427) | `64c91ba70cd8a103f8ca24975f31f5f73230a9ab` |
+| 3 Synchronisatie | `814638d6360caf86c915571d67eea2a67e5fa9e9` | [achteraf, in PR #23](https://github.com/Gertjun/Project-Tracker/pull/23#issuecomment-8282977784) | `50afbdce1f3530ca688c65ec1e1d58fe80321647` |
+| 4 Snelheid | `26502fbe616fc37dbac84a1ff0f4577127dd7ac6` | [technisch akkoord, PR #23](https://github.com/Gertjun/Project-Tracker/pull/23#issuecomment-8282977784) | `7dafd9e6d6ae94c99af81547dbc09962cdfcf4b9` |
+
+- **Stap 3** is op 29 december gemerged zonder vastgelegde voorafgaande beoordeling en zonder vastgelegd mergeakkoord in PR #20. De eindbeoordeling van 1 januari dekt stap 3 alsnog, vóór de acceptatie.
+- **PR #22** is niet apart gemerged. GitHub sloot die als gemerged, omdat #23 op dezelfde commits verder bouwt.
+- **Snelheid:** 14 acties bleven op GitHub CI onder 10 s, de langste duurde 8,9 s ([meting](https://github.com/Gertjun/Project-Tracker/actions/runs/53118889320/job/164489401596)). Lokaal kwamen 11 van de 14 erboven. De hele uitwisseling duurde 21,7 tot 21,8 s; daarvoor geldt geen grens.
+- **Vóór schema 2** blijven nodig: [#16](https://github.com/Gertjun/Project-Tracker/issues/16), en proeven op iPhone, iPad, Safari en Windows, met camera, echte passkeys, echt GitHub en zware kluizen.
+- Schema 2 blijft uit. Activering, fase 3, release en publicatie vragen apart akkoord.

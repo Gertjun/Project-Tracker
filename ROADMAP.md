@@ -25,3 +25,6 @@ v0.2.0 op Core v1.12.1 staat klaar voor beoordeling. Dit wijzigt de formele voor
 
 ## WP2.5 — 29 december 2026
 Formeel ongewijzigd: 31%. Vier stappen, elk een eigen PR: 1 Core v1.12.3 en de besluiten (PT-D23), 2 herstel, 3 synchronisatie, 4 snelheid. Na acceptatie van WP2.5 wordt het 34%.
+
+## Actuele formele stand — 1 januari 2027
+34% (18/54 WP; 5/6 fase-2-WP's). WP2.1 tot en met WP2.5 zijn geaccepteerd. Open in fase 2: WP2.6 (privacy en upgrade), in voorbereiding in de concept-PR's #24, #25 en #26. Na acceptatie van WP2.6 wordt het 37%. Fase 3 vraagt een apart akkoord van Geert. Projecten invoeren kan pas na fase 3.
