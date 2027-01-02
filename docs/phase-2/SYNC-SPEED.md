@@ -1,5 +1,7 @@
 # WP2.5 stap 4 — synchronisatie bij 10.000 wijzigingen
 
+> **Stand 1 januari 2027:** de toets is op GitHub CI geslaagd en Geert accepteerde WP2.5; zie [DECISIONS](../../DECISIONS.md). "Nog open" en "geen start van WP2.6" hieronder beschrijven de stand van vóór die acceptatie.
+
 [Besluit van 1 januari 2027](https://github.com/Gertjun/Project-Tracker/pull/22#issuecomment-8277051600) na de diagnostiek van 29 december. Op GitHub CI mag elke afzonderlijke synchronisatieactie maximaal **10.000 ms** duren. Drie nieuwe profielparen, alle drie verplicht. De eerste ronde bevat ook twee handmatige synchronisaties zonder wijziging. Alle veertien acties tellen individueel. Een onvolledige reeks of ongeldige meetwaarde faalt. De lokale looptijden zijn diagnostisch.
 
 SYNC_EXCHANGE meet per ronde rechtstreeks de tijd vanaf de start van publiceren door A tot na teruglezen door A. Deze tijd omvat het samenvoegen door B en de tussentijdse controles, zonder de eerste inrichting en de latere offline heropening. Rapporteer die duur apart. SYNC_LIMIT toont per overschrijding de ronde, actie en ongeronde tijd. De beoordeling van eerdere diagnostische runs verandert niet.

@@ -1,5 +1,5 @@
 # Fase 2 – voortgang
-**Actuele stand 28 december 2026:** 31% formeel (17/54 WP), WP2.1 tot en met WP2.4 geaccepteerd. PR #14 is gemerged. Zie de laatste sectie.
+**Actuele stand 2 januari 2027:** 34% formeel (18/54 WP), WP2.1 tot en met WP2.5 geaccepteerd. WP2.6 is open. Zie de laatste sectie.
 
 **Stand 8 december 2026:** 22% formeel (14/54 WP), WP2.4 geaccepteerd. Zie formeel besluit onderaan. Onderstaande chronologie bevat historische standen.
 Fase 1 formeel geaccepteerd op 5f326a7df7e446832d5fac38d65c2e40b26b32fd. Technisch en formeel 19% bij start. Ontwikkelbranch blijft feature/phase-0-design, PR #1. Geen merge, publicatie of SyncData.
@@ -577,3 +577,16 @@ Na #20 op `50afbdce1f3530ca688c65ec1e1d58fe80321647`, [merge-CI](https://github.
 ### WP2.5 stap 4 — PT-D23, meetregel van 1 januari 2027
 
 [Geert heeft de meetregel goedgekeurd](https://github.com/Gertjun/Project-Tracker/pull/22#issuecomment-8277051600). Toets iedere afzonderlijke synchronisatieactie op GitHub CI aan maximaal 10.000 ms in elk van drie nieuwe profielparen. Behoud alle metingen en controleer de volledige inhoud en offline heropening. Meet de doorlooptijd van de hele uitwisseling rechtstreeks en rapporteer apart. Er is geen acceptatie op eerdere diagnostische resultaten. WP2.5 en de onafhankelijke eindbeoordeling blijven open. Schema 1 en 17/54 blijven ongewijzigd.
+
+## Acceptatie WP2.5 en start WP2.6 (1 januari 2027)
+Geert accepteerde WP2.5; zie [DECISIONS](../../DECISIONS.md). Stap 2, 3 en 4, hierboven nog kandidaat genoemd, zijn gemerged als `64c91ba`, `50afbdc` en `7dafd9e`. De [CI na de laatste merge](https://github.com/Gertjun/Project-Tracker/actions/runs/53177504736/job/164673396594) slaagde met 236/236 Node-tests en alle 14 synchronisatieacties onder 10 s. Formele voortgang: **34%** (18/54 WP; fase 2: 5/6).
+
+Geert gaf dezelfde dag [akkoord](https://github.com/Gertjun/Project-Tracker/pull/1#issuecomment-8288861864) op voorbereiding en ontwikkeling van WP2.6, zonder schema 2. Er is nog niets van gemerged of onafhankelijk beoordeeld:
+
+| Concept-PR | Inhoud | Nog open |
+|---|---|---|
+| [#24](https://github.com/Gertjun/Project-Tracker/pull/24) | Bewijsinventaris en volgorde | Beoordeling |
+| [#25](https://github.com/Gertjun/Project-Tracker/pull/25) | Browserproef: archief, privacy en ongeldige invoer, ook na heropenen | Beoordeling; draait nog niet in de CI |
+| [#26](https://github.com/Gertjun/Project-Tracker/pull/26) | Oude client weigert de nieuwe kluis; offline heropenen behoudt de historie | Beoordeling; draait nog niet in de CI |
+
+De groene CI van #25 en #26 bewijst alleen dat de bestaande proeven nog slagen. De nieuwe proeven zijn volgens de schrijver lokaal geslaagd. Daarnaast ontbreken voor WP2.6 nog: de wisseling van de service worker bij een upgrade, een onderbroken migratie en het herstel daarna.

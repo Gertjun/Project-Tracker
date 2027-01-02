@@ -18,3 +18,5 @@ Opdrachtgever heeft Work gestopt verklaard en Chat / PT-D33-20261206-01 exclusie
 2026-12-28: WP2.2 geaccepteerd door Geert op `ba0a9c6`; formeel 31% (17/54 WP). Zie DECISIONS en docs/phase-2/PROGRESS.md. Alleen documentatie, geen app- of cacheversie gewijzigd.
 
 2026-12-29 — WP2.5 stap 4, alleen meetcode, CI en documentatie. Geen runtime- of cachewijziging. Zie [M2.9d](docs/phase-2/PROGRESS.md#m29d--wp25-stap-4-diagnostiek-29-december-2026).
+
+2027-01-02: acceptatie van WP2.5 door Geert (1 januari 2027, merge `7dafd9e`) verwerkt in de statusdocumenten; formeel 34% (18/54 WP). Zie DECISIONS en docs/phase-2/PROGRESS.md. Alleen documentatie, geen app- of cacheversie gewijzigd.

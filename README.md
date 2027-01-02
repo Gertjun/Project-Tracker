@@ -1,5 +1,7 @@
 # Project Tracker
-> **Stand 1 januari 2027:** distributiekandidaat 0.2.3 met officiële Core v1.12.3. Van WP2.5 zijn stappen 1–3 gemerged (#17, #18 en #20). [Stap 4](docs/phase-2/SYNC-SPEED.md) toetst op GitHub CI maximaal 10 seconden per actie in elk van drie nieuwe profielparen. De totale uitwisseling wordt apart gemeten. Formele acceptatie staat open. Geert gaf akkoord op zes besluiten over herstel en synchronisatie (PT-D23). Formeel blijft het 31% (17/54 WP); WP2.5 en WP2.6 zijn open. Schema 1 blijft actief en de app is niet geschikt voor eigen gegevens. De alinea's hieronder zijn eerdere standen.
+> **Stand 2 januari 2027:** 34% formeel (18/54 WP, fase 2: 5/6). Geert accepteerde WP2.5 (herstel en synchronisatie) op 1 januari 2027, zie [DECISIONS](DECISIONS.md). Alle vier stappen zijn gemerged (#17, #18, #20 en #23). Alleen WP2.6 (privacy en upgrade) is open in fase 2. Daarvoor staan drie concept-PR's klaar voor onafhankelijke beoordeling: [#24](https://github.com/Gertjun/Project-Tracker/pull/24) bewijsinventaris, [#25](https://github.com/Gertjun/Project-Tracker/pull/25) browserproef en [#26](https://github.com/Gertjun/Project-Tracker/pull/26) proef met een oudere client. De CI voert de proeven uit #25 en #26 nog niet uit.
+>
+> De app is 0.2.3 met officiële Core v1.12.3 en schema 1, zonder projectregistratie, en niet geschikt voor eigen gegevens. Vóór schema 2 blijven nodig: [#16](https://github.com/Gertjun/Project-Tracker/issues/16) in Core en proeven op iPhone, iPad, Windows, met echte passkeys en echt GitHub. Geert stemde op 29 december 2026 in met een eigen beoordeling voor ingebruikname, los van Films; dat Core-besluit (D49) staat nog als concept in [PWA-Core #117](https://github.com/Gertjun/PWA-Core/pull/117).
 
 ## Als een gekopieerd testapparaat niet meer synchroniseert
 
@@ -14,6 +16,8 @@ Na het kopiëren kunnen twee apparaten hetzelfde maker-ID hebben. Als beide daar
 In fase 2 gebeurt de vergelijking in de proefopstelling. Er is nog geen projectscherm. Opnieuw koppelen maakt een nieuwe lokale identiteit aan. Bestaande wijzigingen houden hun maker en volgnummer.
 
 ## Eerdere standen
+
+> **Stand 1 januari 2027:** distributiekandidaat 0.2.3 met officiële Core v1.12.3. Van WP2.5 zijn stappen 1–3 gemerged (#17, #18 en #20). [Stap 4](docs/phase-2/SYNC-SPEED.md) toetst op GitHub CI maximaal 10 seconden per actie in elk van drie nieuwe profielparen. De totale uitwisseling wordt apart gemeten. Formele acceptatie staat open. Geert gaf akkoord op zes besluiten over herstel en synchronisatie (PT-D23). Formeel blijft het 31% (17/54 WP); WP2.5 en WP2.6 zijn open. Schema 1 blijft actief en de app is niet geschikt voor eigen gegevens. De alinea's hieronder zijn eerdere standen.
 
 > **Distributiekandidaat 0.2.1** met officiële Core v1.12.2 voor automatische synchronisatie (#96). De opslagkeuze van PT-D17 en schema 1 blijven gelijk. Ingebruikname wacht op afzonderlijke acceptatie van Films en akkoord van Geert. De eigen instellingenschermen van Core en opslaan tijdens vensterwissel kunnen geplande synchronisatie nog annuleren.
 > **Stand 28 december 2026:** 31% formeel (17/54 WP). WP2.1 (schema en controle), WP2.2 (opdrachten), WP2.3 (samenvoegen en conflicten) en WP2.4 (projectie en meetpunten) zijn geaccepteerd. Open in fase 2: WP2.5 (herstel en synchronisatie) en WP2.6 (privacy en upgrade). PR #2 tot en met #10, #13 en #14 zijn samengevoegd. De app is v0.2.1 met schema 1, zonder projectregistratie, en niet geschikt voor eigen gegevens. Alles hieronder is een eerdere stand.
